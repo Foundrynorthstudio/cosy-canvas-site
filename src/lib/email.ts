@@ -2,8 +2,12 @@ import { Resend } from 'resend';
 import type { BookingRecord } from './booking';
 import { kitEmailHtml } from './booking-kit';
 import { formatGbp, lineItemsEmailRows } from './booking-lines';
+import { runtimeSecret } from './cloud-kv';
 import { isRatRaceBooking } from './rat-race';
 import { readSecretEnv } from './stripe-client';
+
+export const COSY_HELLO_EMAIL = 'hello@cosycanvasco.com';
+export const COSY_FROM_DEFAULT = `The Cosy Canvas Co. <${COSY_HELLO_EMAIL}>`;
 
 export interface BookingDetails {
   bookingRef: string;
@@ -36,12 +40,12 @@ export interface BookingDetails {
   eventSlug?: string;
 }
 
-function resendKey(): string {
-  return readSecretEnv('RESEND_API_KEY');
+async function resendKeyAsync(): Promise<string> {
+  return runtimeSecret('RESEND_API_KEY');
 }
 
 function adminInbox(): string {
-  return readSecretEnv('ADMIN_NOTIFICATION_EMAIL') || 'bookings@cosycanvasco.com';
+  return readSecretEnv('ADMIN_NOTIFICATION_EMAIL') || COSY_HELLO_EMAIL;
 }
 
 export async function sendHtmlEmail(options: {
@@ -49,34 +53,50 @@ export async function sendHtmlEmail(options: {
   subject: string;
   html: string;
   from?: string;
+  bcc?: string | string[];
   attachments?: { filename: string; content: Buffer | Uint8Array; contentType?: string }[];
-}): Promise<{ success: boolean; mocked?: boolean; error?: string }> {
-  const apiKey = resendKey();
-  const from = options.from || 'The Cosy Canvas Co. <bookings@cosycanvasco.com>';
+}): Promise<{ success: boolean; mocked?: boolean; error?: string; id?: string }> {
+  const apiKey = (await resendKeyAsync()) || readSecretEnv('RESEND_API_KEY');
+  const from = options.from || COSY_FROM_DEFAULT;
   const attachments = options.attachments?.map((file) => ({
     filename: file.filename,
     content: Buffer.from(file.content),
     contentType: file.contentType,
   }));
 
+  const toNorm = options.to.trim().toLowerCase();
+  const bccList = (Array.isArray(options.bcc) ? options.bcc : options.bcc ? [options.bcc] : [])
+    .map((addr) => addr.trim())
+    .filter((addr) => addr && addr.toLowerCase() !== toNorm);
+
   if (apiKey && apiKey !== 're_placeholder_key' && !apiKey.startsWith('re_placeholder')) {
     try {
       const resend = new Resend(apiKey);
-      await resend.emails.send({
+      const { data, error } = await resend.emails.send({
         from,
         to: options.to,
         subject: options.subject,
         html: options.html,
         attachments,
+        ...(bccList.length ? { bcc: bccList } : {}),
       });
-      return { success: true };
+      if (error) {
+        const message = error.message || JSON.stringify(error);
+        console.error('[Email Error]', message, { to: options.to, subject: options.subject });
+        return { success: false, error: message };
+      }
+      return { success: true, id: data?.id };
     } catch (err: any) {
       console.error('[Email Error]', err);
       return { success: false, error: err.message };
     }
   }
 
-  console.log(`[Email Mock] ${options.subject} → ${options.to}${attachments?.length ? ` + ${attachments.map((file) => file.filename).join(', ')}` : ''}`);
+  console.log(
+    `[Email Mock] ${options.subject} → ${options.to}${bccList.length ? ` bcc:${bccList.join(',')}` : ''}${
+      attachments?.length ? ` + ${attachments.map((file) => file.filename).join(', ')}` : ''
+    }`,
+  );
   return { success: true, mocked: true };
 }
 
@@ -146,10 +166,9 @@ export async function sendAdminNewBookingAlert(booking: BookingDetails | Booking
   `;
 
   return sendHtmlEmail({
-    from: 'Cosy Canvas System <bookings@cosycanvasco.com>',
+    from: `Cosy Canvas System <${COSY_HELLO_EMAIL}>`,
     to: adminEmail,
     subject: `[NEW BOOKING] ${booking.bookingRef} - ${booking.customerName} (${booking.checkinDate})`,
     html: adminEmailHtml,
   });
 }
-

@@ -3,7 +3,7 @@ import { isDiyFulfillment } from './booking';
 import { composeGuestMail, MAIL_META, MAIL_TYPES, type MailType, type MailTemplate } from './booking-mail';
 import { getMailSettings } from './booking-mail-settings';
 import { getAllBookings, updateBooking } from './booking-store';
-import { sendAdminNewBookingAlert, sendHtmlEmail } from './email';
+import { COSY_HELLO_EMAIL, sendAdminNewBookingAlert, sendHtmlEmail } from './email';
 import { kitInventoryPublicUrl } from './kit-inventory-link';
 import { getStripe } from './stripe-client';
 
@@ -78,7 +78,7 @@ export async function sendBookingMail(options: {
   subject?: string;
   body?: string;
   headline?: string;
-}): Promise<{ ok: boolean; mocked?: boolean; error?: string }> {
+}): Promise<{ ok: boolean; mocked?: boolean; error?: string; id?: string }> {
   const { booking, type } = options;
   if (type === 'balance' && booking.paymentPlan === 'instalment') {
     return { ok: true };
@@ -100,16 +100,40 @@ export async function sendBookingMail(options: {
     to: composed.to,
     subject: composed.subject,
     html: composed.html,
+    bcc: [COSY_HELLO_EMAIL],
   });
-  if (!result.success) return { ok: false, error: result.error };
+  if (!result.success) {
+    console.error('[Booking mail failed]', {
+      ref: booking.bookingRef,
+      type,
+      error: result.error,
+      to: composed.to,
+    });
+    return { ok: false, error: result.error };
+  }
+
+  if (result.mocked) {
+    console.warn('[Booking mail mocked — not stamped]', {
+      ref: booking.bookingRef,
+      type,
+      to: composed.to,
+    });
+    return { ok: true, mocked: true };
+  }
 
   const settings = await getMailSettings();
   if (type === 'confirmation' && settings.rules.confirmation.notifyAdmin) {
-    await sendAdminNewBookingAlert(booking);
+    const adminResult = await sendAdminNewBookingAlert(booking);
+    if (!adminResult.success) {
+      console.error('[Admin booking alert failed]', {
+        ref: booking.bookingRef,
+        error: adminResult.error,
+      });
+    }
   }
 
   await updateBooking(booking.bookingRef, { emails: withSentFlag(booking, type) });
-  return { ok: true, mocked: result.mocked };
+  return { ok: true, id: result.id };
 }
 
 export async function runPaymentEmails(booking: BookingRecord, origin: string): Promise<BookingRecord['emails']> {
@@ -123,8 +147,16 @@ export async function runPaymentEmails(booking: BookingRecord, origin: string): 
     if (rule.requireBalance && current.remainingBalance <= 0.01) continue;
     if (type === 'balance' && current.paymentPlan === 'instalment') continue;
     if (alreadySent(current, type)) continue;
-    await sendBookingMail({ booking: current, type, origin });
-    current = { ...current, emails: withSentFlag(current, type) };
+    const result = await sendBookingMail({ booking: current, type, origin });
+    if (result.ok && !result.mocked) {
+      current = { ...current, emails: withSentFlag(current, type) };
+    } else if (!result.ok) {
+      console.error('[Payment emails] skipped stamp after failure', {
+        ref: current.bookingRef,
+        type,
+        error: result.error,
+      });
+    }
   }
 
   return current.emails;
@@ -148,7 +180,7 @@ export async function runScheduledBookingEmails(origin: string): Promise<{ sent:
       if (alreadySent(booking, type)) continue;
       if (days > rule.daysBefore || days < 1) continue;
       const result = await sendBookingMail({ booking, type, origin });
-      if (result.ok) sent += 1;
+      if (result.ok && !result.mocked) sent += 1;
     }
   }
 

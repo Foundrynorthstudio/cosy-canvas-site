@@ -10,6 +10,7 @@ const SECRET_KEYS = [
   'JOURNAL_SESSION_SECRET',
   'STUDIO_STAFF_INITIAL_PASSWORD',
   'BOOKING_CRON_SECRET',
+  // used by /api/cron/resend-booking-mail and booking-reminders
   'GOOGLE_PLACES_API_KEY',
   'GOOGLE_PLACES_PLACE_ID',
   'PUBLIC_STRIPE_PUBLISHABLE_KEY',
