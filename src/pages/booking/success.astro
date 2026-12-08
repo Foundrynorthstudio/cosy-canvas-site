@@ -314,7 +314,7 @@ if (isPreview) {
                       </div>
                       <span class="text-[11px] text-stone-600 block mt-1">
                         {isRatRaceBooking(booking)
-                          ? `Collected the week before (${booking.balanceDueDate || 'the week before arrival'}). An automated payment link will be sent to your email.`
+                          ? `${booking.balanceDueDate ? `Due by ${booking.balanceDueDate}` : 'Collected 8 weeks before the event'}. An automated payment link will be sent to your email.`
                           : `Due 28 days prior to check-in (${booking.balanceDueDate || '28 days before arrival'}). An automated payment link will be sent to your email.`}
                       </span>
                     </div>

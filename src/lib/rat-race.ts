@@ -41,6 +41,9 @@ export const RAT_RACE_2027 = {
 export const RAT_RACE_TENT_CAP = 20;
 export const RAT_RACE_GROUP_CAP = 3;
 export const SECURITY_PER_TENT = 200;
+/** Final deposit balance / Pay Up last charge must land this many weeks before Saturday night. */
+export const RAT_RACE_BALANCE_WEEKS_BEFORE = 8;
+export const RAT_RACE_BALANCE_DAYS_BEFORE = RAT_RACE_BALANCE_WEEKS_BEFORE * 7;
 
 export type RatRaceTentKind = 'bell' | 'group';
 
@@ -307,6 +310,30 @@ export function isRatRaceBooking(booking: { eventSlug?: string }): boolean {
   return Boolean(booking.eventSlug && RAT_RACE_EVENT_SLUGS.has(booking.eventSlug));
 }
 
+const SHORT_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** Parses the stored "17 Jul 2027" (or "17 Sept 2027") balance date. */
+function parseStoredBalanceDate(value: string): Date | null {
+  const match = value.trim().match(/^(\d{1,2})\s+([A-Za-z]{3,})\.?\s+(\d{4})$/);
+  if (!match) return null;
+  const month = SHORT_MONTHS.indexOf(match[2].slice(0, 3).toLowerCase());
+  if (month < 0) return null;
+  return new Date(Number(match[3]), month, Number(match[1]), 12);
+}
+
+/**
+ * Bookings keep the balance terms they were sold on: only those whose stored due date
+ * sits at least 8 weeks before check-in are on the 8-week schedule.
+ */
+export function isOnEightWeekBalanceTerms(booking: Pick<BookingRecord, 'eventSlug' | 'balanceDueDate' | 'checkinDate'>): boolean {
+  if (!isRatRaceBooking(booking) || !booking.balanceDueDate) return false;
+  const due = parseStoredBalanceDate(booking.balanceDueDate);
+  const checkin = new Date(`${booking.checkinDate}T12:00:00`);
+  if (!due || Number.isNaN(checkin.getTime())) return false;
+  const leadDays = Math.round((checkin.getTime() - due.getTime()) / 86400000);
+  return leadDays >= RAT_RACE_BALANCE_DAYS_BEFORE;
+}
+
 export interface RatRaceQuoteLine {
   title: string;
   price: number;
@@ -401,14 +428,13 @@ export function buildPayMonthlyPlan(total: number, checkinDate: string): RatRace
   today.setHours(0, 0, 0, 0);
   const checkin = new Date(`${checkinDate}T12:00:00`);
   const lastAllowed = new Date(checkin);
-  lastAllowed.setDate(lastAllowed.getDate() - 14);
+  lastAllowed.setDate(lastAllowed.getDate() - RAT_RACE_BALANCE_DAYS_BEFORE);
   const firstMonthly = addCalendarMonths(today, 1);
   const lastMonthly = addCalendarMonths(today, INSTALMENT_MONTHLY_COUNT);
   if (lastMonthly > lastAllowed) {
     return {
       available: false,
-      reason:
-        'Pay Up is two months of the stay today, then six interest-free months on a Stripe subscription — Klarna energy, not Klarna. Book earlier so the last charge lands before Saturday night. Pay the stay instead.',
+      reason: `Pay Up is two months of the stay today, then six interest-free months on a Stripe subscription — Klarna energy, not Klarna. Book earlier so the last charge lands at least ${RAT_RACE_BALANCE_WEEKS_BEFORE} weeks before Saturday night. Pay the stay instead.`,
       upfrontMonths: INSTALMENT_UPFRONT_MONTHS,
       monthlyCount: INSTALMENT_MONTHLY_COUNT,
       monthlyAmount: 0,
@@ -496,14 +522,14 @@ export function quoteRatRace(input: {
   today.setHours(0, 0, 0, 0);
   const checkin = new Date(`${RAT_RACE_2027.checkinDate}T12:00:00`);
   const daysUntilCheckin = Math.ceil((checkin.getTime() - today.getTime()) / 86400000);
-  const withinWeek = daysUntilCheckin < 7;
-  const depositPercent: 50 | 100 = withinWeek ? 100 : 50;
-  const depositAmount = withinWeek ? stayTotal : roundMoney(stayTotal * 0.5);
+  const withinBalanceWindow = daysUntilCheckin < RAT_RACE_BALANCE_DAYS_BEFORE;
+  const depositPercent: 50 | 100 = withinBalanceWindow ? 100 : 50;
+  const depositAmount = withinBalanceWindow ? stayTotal : roundMoney(stayTotal * 0.5);
   const remainingBalance = roundMoney(stayTotal - depositAmount);
   let balanceDueDate = '';
   if (remainingBalance > 0) {
     const due = new Date(checkin);
-    due.setDate(due.getDate() - 7);
+    due.setDate(due.getDate() - RAT_RACE_BALANCE_DAYS_BEFORE);
     balanceDueDate = due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 

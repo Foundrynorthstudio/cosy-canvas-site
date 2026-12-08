@@ -5,6 +5,7 @@ import { getMailSettings } from './booking-mail-settings';
 import { getAllBookings, updateBooking } from './booking-store';
 import { COSY_HELLO_EMAIL, sendAdminNewBookingAlert, sendHtmlEmail } from './email';
 import { kitInventoryPublicUrl } from './kit-inventory-link';
+import { isOnEightWeekBalanceTerms, RAT_RACE_BALANCE_DAYS_BEFORE } from './rat-race';
 import { getStripe } from './stripe-client';
 
 export async function createBalancePayUrl(booking: BookingRecord, origin: string): Promise<string> {
@@ -178,7 +179,11 @@ export async function runScheduledBookingEmails(origin: string): Promise<{ sent:
       if (rule.requireBalance && booking.remainingBalance <= 0.01) continue;
       if (type === 'balance' && booking.paymentPlan === 'instalment') continue;
       if (alreadySent(booking, type)) continue;
-      if (days > rule.daysBefore || days < 1) continue;
+      const daysBefore =
+        type === 'balance' && isOnEightWeekBalanceTerms(booking)
+          ? RAT_RACE_BALANCE_DAYS_BEFORE
+          : rule.daysBefore;
+      if (days > daysBefore || days < 1) continue;
       const result = await sendBookingMail({ booking, type, origin });
       if (result.ok && !result.mocked) sent += 1;
     }
