@@ -3,6 +3,7 @@ import OpsPaymentRow from '../../../../components/OpsPaymentRow.astro';
 import OpsShell from '../../../../components/OpsShell.astro';
 import { deriveBookingStatus } from '../../../../lib/booking';
 import { getAllBookings } from '../../../../lib/booking-store';
+import { assetDisplayName, jobAssetsOut, jobKitsOut, missingOnJobClose } from '../../../../lib/ops-assets';
 import {
   formatDate,
   formatGbp,
@@ -16,6 +17,7 @@ import {
 } from '../../../../lib/ops-metrics';
 import { getOpsStore } from '../../../../lib/ops-store';
 import {
+  ASSET_STATUSES,
   INVOICED_TYPES,
   JOB_STAGES,
   JOB_TYPES,
@@ -42,6 +44,9 @@ const clients = [...store.clients].sort((a, b) => a.name.localeCompare(b.name));
 const rates = [...store.rates].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
 const payments = store.payments.filter((payment) => payment.jobId === job.id).sort((a, b) => a.invoiceNo.localeCompare(b.invoiceNo, undefined, { numeric: true }));
 const allocations = store.allocations.filter((allocation) => allocation.jobId === job.id);
+const outAssets = jobAssetsOut(store, job.id);
+const outKits = jobKitsOut(store, job.id);
+const missingAssets = job.stage === 'closed' ? missingOnJobClose(store, job.id) : [];
 const itemById = new Map(store.inventory.map((item) => [item.id, item]));
 const tasks = store.tasks
   .filter((task) => task.jobId === job.id)
@@ -283,13 +288,44 @@ const stageIndex = JOB_STAGES.findIndex((stage) => stage.id === job.stage);
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 class="font-display text-lg font-black">Kit</h2>
-            <p class="text-[11px] text-stone-500 mt-1">Allocated kit counts toward capacity and the buy list. Without an allocation, quoted tents are counted instead.</p>
+            <p class="text-[11px] text-stone-500 mt-1">Scan serialized assets/kits out to this job, or keep using qty allocations for SKUs that are not tagged yet.</p>
           </div>
           <div class="flex gap-2">
+            <a href="/studio/ops/scan" class="ops-btn-ghost !py-2"><i class="fa-solid fa-qrcode"></i> Scan</a>
             <button type="button" class="ops-btn-ghost !py-2" data-ops-action data-endpoint={actionsEndpoint} data-payload={JSON.stringify({ action: 'allocate-from-quote' })}>Allocate tents from quote</button>
             <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}/pack-list`} class="ops-btn-ghost !py-2"><i class="fa-solid fa-print"></i> Pack list</a>
           </div>
         </div>
+
+        {
+          (outAssets.length > 0 || outKits.length > 0 || missingAssets.length > 0) && (
+            <div class="mt-4 rounded-2xl border border-[#7D6E23]/20 bg-[#FAF7EE] p-4 space-y-3">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-500">Serialized on this job</h3>
+              {outKits.map((kit) => (
+                <a href={`/studio/ops/kits/${encodeURIComponent(kit.id)}`} class="flex justify-between gap-3 text-sm">
+                  <span class="font-semibold">{kit.name}</span>
+                  <span class="font-mono text-xs">{kit.id} · Out</span>
+                </a>
+              ))}
+              {outAssets.map((asset) => (
+                <a href={`/studio/ops/assets/${encodeURIComponent(asset.id)}`} class="flex justify-between gap-3 text-sm">
+                  <span class="font-semibold">{assetDisplayName(asset, store)}</span>
+                  <span class="font-mono text-xs">{asset.id} · {labelFor(ASSET_STATUSES, asset.status)}</span>
+                </a>
+              ))}
+              {missingAssets.length > 0 && (
+                <div class="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+                  <p class="text-xs font-extrabold uppercase tracking-wider text-red-800">Missing after close</p>
+                  {missingAssets.map((asset) => (
+                    <a href={`/studio/ops/assets/${encodeURIComponent(asset.id)}`} class="block text-sm text-red-900 mt-1">
+                      {asset.id} · {assetDisplayName(asset, store)}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        }
         <div class="mt-4 overflow-x-auto">
           <table class="w-full text-sm">
             <thead class="text-[10px] uppercase tracking-widest text-stone-500">

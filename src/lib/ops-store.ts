@@ -17,6 +17,10 @@ const COLLECTIONS: OpsCollection[] = [
   'siteVisits',
   'inventory',
   'allocations',
+  'assets',
+  'kits',
+  'scanEvents',
+  'maintenanceLogs',
   'checklistTemplates',
   'tasks',
   'emailTemplates',
@@ -154,6 +158,17 @@ function assertLinks(store: OpsStore, collection: OpsCollection, record: AnyReco
   if (collection === 'allocations' && !store.inventory.some((item) => item.id === record.itemId)) {
     throw new OpsError('Pick an inventory item for this allocation.');
   }
+  if (collection === 'assets') {
+    if (!store.inventory.some((item) => item.id === record.skuId)) {
+      throw new OpsError('Pick a SKU for this asset.');
+    }
+    if (record.kitId && !store.kits.some((kit) => kit.id === record.kitId)) {
+      throw new OpsError('That kit no longer exists.');
+    }
+  }
+  if (collection === 'maintenanceLogs' && !store.assets.some((asset) => asset.id === record.assetId)) {
+    throw new OpsError('Pick an asset for this maintenance log.');
+  }
   if (collection === 'jobs' && record.clientId && !store.clients.some((client) => client.id === record.clientId)) {
     throw new OpsError('That client no longer exists.');
   }
@@ -161,6 +176,15 @@ function assertLinks(store: OpsStore, collection: OpsCollection, record: AnyReco
 
 export function createRecord(store: OpsStore, collection: OpsCollection, data: Record<string, unknown>): AnyRecord {
   const record = OPS_BLANKS[collection]() as AnyRecord;
+  // Assets/kits may use human IDs (CC-T5-001). Reject collisions.
+  if ((collection === 'assets' || collection === 'kits') && typeof data.id === 'string' && data.id.trim()) {
+    const customId = data.id.trim().toUpperCase().replace(/[^A-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    if (!customId) throw new OpsError('That ID is not valid.');
+    if (list(store, collection).some((entry) => entry.id === customId)) {
+      throw new OpsError('That ID is already in use.');
+    }
+    record.id = customId;
+  }
   applyPatch(collection, record, data);
   if (collection === 'payments') (record as unknown as OpsPayment).invoiceNo = nextInvoiceNo(store);
   assertLinks(store, collection, record);
@@ -219,8 +243,39 @@ export function deleteRecord(store: OpsStore, collection: OpsCollection, id: str
     store.allocations = store.allocations.filter((allocation) => allocation.jobId !== id);
     store.tasks = store.tasks.filter((task) => task.jobId !== id);
     for (const visit of store.siteVisits) if (visit.jobId === id) visit.jobId = '';
+    for (const asset of store.assets) {
+      if (asset.currentJobId === id) {
+        asset.currentJobId = '';
+        if (asset.status === 'out') {
+          asset.status = 'ready';
+          asset.statusSince = new Date().toISOString();
+        }
+      }
+    }
+    for (const kit of store.kits) {
+      if (kit.currentJobId === id) {
+        kit.currentJobId = '';
+        if (kit.status === 'out') {
+          kit.status = 'ready';
+          kit.statusSince = new Date().toISOString();
+        }
+      }
+    }
   }
-  if (collection === 'inventory') store.allocations = store.allocations.filter((allocation) => allocation.itemId !== id);
+  if (collection === 'inventory') {
+    if (store.assets.some((asset) => asset.skuId === id)) {
+      throw new OpsError('This SKU still has serialized assets. Retire or reassign them first.', 409);
+    }
+    store.allocations = store.allocations.filter((allocation) => allocation.itemId !== id);
+  }
+  if (collection === 'assets') {
+    const asset = record as unknown as import('./ops-types').OpsAsset;
+    if (asset.status === 'out') throw new OpsError('Scan this asset back in before deleting it.', 409);
+    store.maintenanceLogs = store.maintenanceLogs.filter((log) => log.assetId !== id);
+  }
+  if (collection === 'kits') {
+    for (const asset of store.assets) if (asset.kitId === id) asset.kitId = '';
+  }
   if (collection === 'emailTemplates') {
     for (const template of store.checklistTemplates) if (template.emailTemplateId === id) template.emailTemplateId = '';
     for (const task of store.tasks) if (task.emailTemplateId === id) task.emailTemplateId = '';
@@ -241,6 +296,10 @@ const COLLECTION_NOUN: Record<OpsCollection, string> = {
   siteVisits: 'site visit',
   inventory: 'item',
   allocations: 'kit allocation',
+  assets: 'asset',
+  kits: 'kit',
+  scanEvents: 'scan',
+  maintenanceLogs: 'maintenance log',
   checklistTemplates: 'checklist step',
   tasks: 'task',
   emailTemplates: 'template',

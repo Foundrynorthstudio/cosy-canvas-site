@@ -1,0 +1,177 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { assetDisplayName } from '../../../../lib/ops-assets';
+import { getOpsStore } from '../../../../lib/ops-store';
+import { ASSET_LOCATIONS, ASSET_STATUSES, labelFor } from '../../../../lib/ops-types';
+
+const store = await getOpsStore();
+const statusFilter = Astro.url.searchParams.get('status') || '';
+const assets = store.assets
+  .filter((asset) => !statusFilter || asset.status === statusFilter)
+  .sort((a, b) => a.id.localeCompare(b.id));
+const counts = Object.fromEntries(ASSET_STATUSES.map((status) => [status.id, store.assets.filter((asset) => asset.status === status.id).length]));
+---
+
+<OpsShell
+  title="Assets"
+  tab="assets"
+  heading="Serialized assets"
+  intro="Every physical unit with its own ID. Ready items can be scanned out to a job. Pegs and guy lines stay as counts on bag assets."
+  wide
+>
+  <a slot="actions" href="/studio/ops/assets/labels" class="ops-btn-ghost"><i class="fa-solid fa-print"></i> Labels</a>
+  <a slot="actions" href="/studio/ops/scan" class="ops-btn-ghost"><i class="fa-solid fa-qrcode"></i> Scan</a>
+  <a slot="actions" href="#new-asset" class="ops-btn"><i class="fa-solid fa-plus"></i> New asset</a>
+
+  <section class="ops-rise-2 flex flex-wrap gap-2">
+    <a href="/studio/ops/assets" class:list={['ops-chip', !statusFilter && 'ops-chip-on']}>All {store.assets.length}</a>
+    {ASSET_STATUSES.map((status) => (
+      <a href={`/studio/ops/assets?status=${status.id}`} class:list={['ops-chip', statusFilter === status.id && 'ops-chip-on']}>
+        {status.label} {counts[status.id] || 0}
+      </a>
+    ))}
+  </section>
+
+  <section class="studio-panel rounded-3xl overflow-hidden ops-rise-3">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-[10px] uppercase tracking-widest text-stone-500 bg-[#EFE8DA]/60">
+          <tr>
+            <th class="text-left px-5 py-2">ID</th>
+            <th class="text-left px-2 py-2">Item</th>
+            <th class="text-left px-2 py-2">Status</th>
+            <th class="text-left px-2 py-2">Location</th>
+            <th class="text-right px-2 py-2">Weight</th>
+            <th class="text-right px-2 py-2">Hires</th>
+            <th class="text-left px-2 py-2">Kit</th>
+            <th class="w-20"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone-200/70">
+          {assets.map((asset) => {
+            const sku = store.inventory.find((item) => item.id === asset.skuId);
+            const kit = store.kits.find((entry) => entry.id === asset.kitId);
+            return (
+              <tr>
+                <td class="px-5 py-2.5 font-mono text-xs font-bold">
+                  <a href={`/studio/ops/assets/${encodeURIComponent(asset.id)}`} class="hover:text-[#7D6E23]">{asset.id}</a>
+                </td>
+                <td class="px-2 py-2.5">
+                  <p class="font-semibold">{assetDisplayName(asset, store)}</p>
+                  <p class="text-[10px] text-stone-400">{sku?.name || asset.skuId}</p>
+                </td>
+                <td class="px-2 py-2.5">
+                  <span class="ops-chip">{labelFor(ASSET_STATUSES, asset.status)}</span>
+                </td>
+                <td class="px-2 py-2.5 text-stone-600">{asset.location || '—'}</td>
+                <td class="px-2 py-2.5 text-right tabular-nums">{asset.weightKg ? `${asset.weightKg} kg` : '—'}</td>
+                <td class="px-2 py-2.5 text-right tabular-nums">{asset.hireCount || 0}</td>
+                <td class="px-2 py-2.5 text-stone-600">{kit ? <a href={`/studio/ops/kits/${encodeURIComponent(kit.id)}`} class="hover:text-[#7D6E23]">{kit.name}</a> : '—'}</td>
+                <td class="px-2 py-2.5 text-right">
+                  <a href={`/studio/ops/assets/${encodeURIComponent(asset.id)}`} class="text-[11px] font-bold uppercase tracking-wider text-[#7D6E23]">Open</a>
+                </td>
+              </tr>
+            );
+          })}
+          {!assets.length && (
+            <tr><td colspan="8" class="px-5 py-10 text-center text-stone-400">No assets yet.</td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="new-asset" class="studio-panel rounded-3xl p-6 ops-rise-3 space-y-4">
+    <h2 class="font-display text-lg font-black">New asset</h2>
+    <form data-ops-save data-collection="assets" data-message="Asset created" data-reload class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <label class="ops-field">
+        <span>ID (e.g. CC-T5-003)</span>
+        <input name="id" class="ops-input" placeholder="CC-T5-003" required />
+      </label>
+      <label class="ops-field">
+        <span>SKU</span>
+        <select name="skuId" class="ops-input" required>
+          <option value="">Pick SKU</option>
+          {store.inventory.map((item) => <option value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <label class="ops-field">
+        <span>Label</span>
+        <input name="label" class="ops-input" placeholder="Optional display name" />
+      </label>
+      <label class="ops-field">
+        <span>Model</span>
+        <input name="model" class="ops-input" />
+      </label>
+      <label class="ops-field">
+        <span>Supplier</span>
+        <input name="supplier" class="ops-input" />
+      </label>
+      <label class="ops-field">
+        <span>Purchase date</span>
+        <input name="purchaseDate" type="date" class="ops-input" />
+      </label>
+      <label class="ops-field">
+        <span>Cost £</span>
+        <input name="cost" type="number" step="0.01" min="0" class="ops-input" value="0" />
+      </label>
+      <label class="ops-field">
+        <span>Weight kg</span>
+        <input name="weightKg" type="number" step="0.1" min="0" class="ops-input" value="0" />
+      </label>
+      <label class="ops-field">
+        <span>Packed L×W×H cm</span>
+        <div class="grid grid-cols-3 gap-2">
+          <input name="packedLcm" type="number" min="0" class="ops-input" placeholder="L" value="0" />
+          <input name="packedWcm" type="number" min="0" class="ops-input" placeholder="W" value="0" />
+          <input name="packedHcm" type="number" min="0" class="ops-input" placeholder="H" value="0" />
+        </div>
+      </label>
+      <label class="ops-field">
+        <span>Location</span>
+        <select name="location" class="ops-input">
+          {ASSET_LOCATIONS.map((location) => <option value={location}>{location}</option>)}
+        </select>
+      </label>
+      <label class="ops-field">
+        <span>Kit</span>
+        <select name="kitId" class="ops-input">
+          <option value="">None</option>
+          {store.kits.map((kit) => <option value={kit.id}>{kit.name}</option>)}
+        </select>
+      </label>
+      <label class="ops-field sm:col-span-2">
+        <span>Bag counts (if this is a kit bag)</span>
+        <div class="grid grid-cols-3 gap-2">
+          <input name="bagPegs" type="number" min="0" class="ops-input" placeholder="Pegs" value="0" />
+          <input name="bagGuyLines" type="number" min="0" class="ops-input" placeholder="Guy lines" value="0" />
+          <input name="bagSmallParts" class="ops-input" placeholder="Other small parts" />
+        </div>
+      </label>
+      <div class="sm:col-span-2 lg:col-span-3">
+        <button type="submit" class="ops-btn">Create asset</button>
+      </div>
+    </form>
+  </section>
+</OpsShell>
+
+<style>
+  .ops-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgb(125 110 35 / 0.2);
+    background: white;
+    padding: 0.35rem 0.75rem;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #57534e;
+  }
+  .ops-chip-on {
+    background: #f7ba1e;
+    border-color: #f7ba1e;
+    color: #111;
+  }
+</style>

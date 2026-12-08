@@ -1,0 +1,64 @@
+---
+import OpsShell from '../../../components/OpsShell.astro';
+import { LIVE_STAGES } from '../../../lib/ops-types';
+import { getOpsStore } from '../../../lib/ops-store';
+
+const store = await getOpsStore();
+const error = Astro.url.searchParams.get('error');
+const liveJobs = store.jobs.filter((job) => LIVE_STAGES.includes(job.stage));
+---
+
+<OpsShell
+  title="Scan"
+  tab="scan"
+  heading="Scan kit"
+  intro="Point the phone camera at a QR label, or type an asset / kit ID here. Crew accounts land on this page."
+>
+  {
+    error === 'crew' && (
+      <p class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        Crew logins can scan and log condition only — finance and customer pages stay locked.
+      </p>
+    )
+  }
+
+  <section class="studio-panel rounded-3xl p-6 space-y-4 max-w-xl">
+    <form method="get" action="/studio/ops/scan" class="hidden"></form>
+    <label class="ops-field">
+      <span>Asset or kit ID</span>
+      <input id="scan-id" class="ops-input text-lg font-mono" placeholder="CC-T5-001 or KIT-5M-01" autofocus />
+    </label>
+    <button type="button" id="scan-open" class="ops-btn w-full">Open</button>
+    <p class="text-xs text-stone-500">Tip: save this page to your phone home screen for faster loading on site.</p>
+  </section>
+
+  <section class="studio-panel rounded-3xl p-6 space-y-3 max-w-xl">
+    <h2 class="font-display text-lg font-black">Live jobs (for reference)</h2>
+    <ul class="space-y-2 text-sm">
+      {liveJobs.map((job) => (
+        <li>
+          <a class="font-semibold hover:text-[#7D6E23]" href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`}>{job.title}</a>
+          <span class="text-stone-400"> · {job.stage}</span>
+        </li>
+      ))}
+      {!liveJobs.length && <li class="text-stone-400">No live jobs.</li>}
+    </ul>
+  </section>
+</OpsShell>
+
+<script>
+  const input = document.getElementById('scan-id') as HTMLInputElement | null;
+  const open = () => {
+    const raw = (input?.value || '').trim().toUpperCase();
+    if (!raw) return;
+    if (raw.startsWith('KIT')) location.href = `/studio/ops/kits/${encodeURIComponent(raw)}`;
+    else location.href = `/studio/ops/assets/${encodeURIComponent(raw)}`;
+  };
+  document.getElementById('scan-open')?.addEventListener('click', open);
+  input?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      open();
+    }
+  });
+</script>

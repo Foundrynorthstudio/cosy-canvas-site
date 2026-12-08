@@ -1,0 +1,48 @@
+---
+import OpsShell from '../../../components/OpsShell.astro';
+import { assetReportRows } from '../../../lib/ops-assets';
+import { formatGbp } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+import { ASSET_STATUSES, labelFor } from '../../../lib/ops-types';
+
+const store = await getOpsStore();
+const rows = assetReportRows(store);
+---
+
+<OpsShell
+  title="Kit reports"
+  tab="asset-reports"
+  heading="Hires & repair cost"
+  intro="Per serialized asset: how many times it has gone out, and maintenance cost logged against it."
+>
+  <section class="studio-panel rounded-3xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-[10px] uppercase tracking-widest text-stone-500 bg-[#EFE8DA]/60">
+          <tr>
+            <th class="text-left px-5 py-2">Asset</th>
+            <th class="text-left px-2 py-2">SKU</th>
+            <th class="text-left px-2 py-2">Status</th>
+            <th class="text-right px-2 py-2">Hires</th>
+            <th class="text-right px-5 py-2">Repair / maint. cost</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone-200/70">
+          {rows.map((row) => (
+            <tr>
+              <td class="px-5 py-2.5">
+                <a href={`/studio/ops/assets/${encodeURIComponent(row.asset.id)}`} class="font-mono font-bold hover:text-[#7D6E23]">{row.asset.id}</a>
+                <p class="text-[11px] text-stone-400">{row.name}</p>
+              </td>
+              <td class="px-2 py-2.5 text-stone-600">{row.skuName}</td>
+              <td class="px-2 py-2.5">{labelFor(ASSET_STATUSES, row.asset.status)}</td>
+              <td class="px-2 py-2.5 text-right tabular-nums font-semibold">{row.hires}</td>
+              <td class="px-5 py-2.5 text-right tabular-nums">{formatGbp(row.repairCost)}</td>
+            </tr>
+          ))}
+          {!rows.length && <tr><td colspan="5" class="px-5 py-10 text-center text-stone-400">No serialized assets yet.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</OpsShell>

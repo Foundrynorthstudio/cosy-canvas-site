@@ -1,0 +1,72 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { kitMembers, kitWeightKg } from '../../../../lib/ops-assets';
+import { getOpsStore } from '../../../../lib/ops-store';
+import { ASSET_LOCATIONS, ASSET_STATUSES, labelFor } from '../../../../lib/ops-types';
+
+const store = await getOpsStore();
+const kits = [...store.kits].sort((a, b) => a.name.localeCompare(b.name));
+---
+
+<OpsShell
+  title="Kits"
+  tab="kits"
+  heading="Kits"
+  intro="Named groups of assets, e.g. a furnished 5m kit. Scan the kit out to move every member onto a job."
+>
+  <a slot="actions" href="#new-kit" class="ops-btn"><i class="fa-solid fa-plus"></i> New kit</a>
+
+  <section class="studio-panel rounded-3xl overflow-hidden ops-rise-3">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-[10px] uppercase tracking-widest text-stone-500 bg-[#EFE8DA]/60">
+          <tr>
+            <th class="text-left px-5 py-2">Kit</th>
+            <th class="text-left px-2 py-2">Status</th>
+            <th class="text-left px-2 py-2">Location</th>
+            <th class="text-right px-2 py-2">Items</th>
+            <th class="text-right px-2 py-2">Weight</th>
+            <th class="w-20"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone-200/70">
+          {kits.map((kit) => {
+            const members = kitMembers(store, kit.id);
+            return (
+              <tr>
+                <td class="px-5 py-2.5">
+                  <a href={`/studio/ops/kits/${encodeURIComponent(kit.id)}`} class="font-semibold hover:text-[#7D6E23]">{kit.name}</a>
+                  <p class="text-[10px] font-mono text-stone-400">{kit.id}</p>
+                </td>
+                <td class="px-2 py-2.5">{labelFor(ASSET_STATUSES, kit.status)}</td>
+                <td class="px-2 py-2.5 text-stone-600">{kit.location || '—'}</td>
+                <td class="px-2 py-2.5 text-right tabular-nums">{members.length}</td>
+                <td class="px-2 py-2.5 text-right tabular-nums">{kitWeightKg(store, kit) || '—'}{kitWeightKg(store, kit) ? ' kg' : ''}</td>
+                <td class="px-2 py-2.5 text-right">
+                  <a href={`/studio/ops/kits/${encodeURIComponent(kit.id)}`} class="text-[11px] font-bold uppercase tracking-wider text-[#7D6E23]">Open</a>
+                </td>
+              </tr>
+            );
+          })}
+          {!kits.length && <tr><td colspan="6" class="px-5 py-10 text-center text-stone-400">No kits yet.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="new-kit" class="studio-panel rounded-3xl p-6 space-y-4">
+    <h2 class="font-display text-lg font-black">New kit</h2>
+    <form data-ops-save data-collection="kits" data-message="Kit created" data-reload class="grid sm:grid-cols-2 gap-3">
+      <label class="ops-field"><span>ID (optional)</span><input name="id" class="ops-input" placeholder="KIT-5M-02" /></label>
+      <label class="ops-field"><span>Name</span><input name="name" class="ops-input" required placeholder="5m furnished kit 02" /></label>
+      <label class="ops-field">
+        <span>Location</span>
+        <select name="location" class="ops-input">
+          {ASSET_LOCATIONS.map((location) => <option value={location}>{location}</option>)}
+        </select>
+      </label>
+      <label class="ops-field"><span>Notes</span><input name="notes" class="ops-input" /></label>
+      <div class="sm:col-span-2"><button type="submit" class="ops-btn">Create kit</button></div>
+    </form>
+  </section>
+</OpsShell>

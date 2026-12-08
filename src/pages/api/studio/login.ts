@@ -27,12 +27,17 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       if (!staff || !verifyPassword(password, staff.passwordHash)) {
         return redirect(`/studio/login?error=invalid&next=${encodeURIComponent(safeNext)}`);
       }
+      const role = staff.role === 'crew' ? 'crew' : 'admin';
+      const nextForRole =
+        role === 'crew' && !safeNext.startsWith('/studio/ops/scan') && !safeNext.startsWith('/studio/ops/assets')
+          ? '/studio/ops/scan'
+          : safeNext;
       cookies.set(
         STUDIO_COOKIE,
-        createStudioToken({ email: staff.email, name: staff.name, role: 'admin' }),
+        createStudioToken({ email: staff.email, name: staff.name, role }),
         studioCookieOptions(import.meta.env.PROD),
       );
-      return redirect(safeNext);
+      return redirect(nextForRole);
     }
 
     // Break-glass: password only (no email)

@@ -7,11 +7,13 @@ import { kitPrice } from './kit-catalog';
 import { RAT_RACE_2027 } from './rat-race';
 import {
   blankAllocation,
+  blankAsset,
   blankChecklistTemplate,
   blankClient,
   blankEmailTemplate,
   blankInventoryItem,
   blankJob,
+  blankKit,
   blankPayment,
   blankQuoteLine,
   blankRate,
@@ -19,7 +21,17 @@ import {
   blankTask,
   blankWeddingSite,
 } from './ops-schema';
-import { INVOICED_TYPES, type JobType, type OpsInventoryItem, type OpsOwner, type OpsRate, type OpsStore, type TaskType } from './ops-types';
+import {
+  INVOICED_TYPES,
+  type JobType,
+  type OpsAsset,
+  type OpsInventoryItem,
+  type OpsKit,
+  type OpsOwner,
+  type OpsRate,
+  type OpsStore,
+  type TaskType,
+} from './ops-types';
 
 const IMPORT_NOTE = 'Imported from Airtable (Dec 2026) with 7 Dec meeting notes applied.';
 
@@ -127,6 +139,88 @@ function seedInventory(): OpsInventoryItem[] {
     item('inv-starlink', { name: 'Starlink kit', sku: 'starlink', fleetKey: 'starlinks', category: 'Add-ons', unitCost: cost('starlink') }),
     item('inv-beach', { name: 'Beach kit', fleetKey: 'beachkits', category: 'Add-ons', unitCost: cost('boards', 'beach_games') }),
   ];
+}
+
+/** A few example serialized units so Assets/QR are usable before the full tagging day. */
+function seedAssetsAndKits(): { assets: OpsAsset[]; kits: OpsKit[] } {
+  const stamp = new Date().toISOString();
+  const kits = [
+    blankKit({
+      id: 'KIT-5M-01',
+      name: '5m furnished kit 01',
+      location: 'Container, Falkirk',
+      status: 'ready',
+      statusSince: stamp,
+      notes: 'Example kit for Phase 2 tagging.',
+    }),
+  ];
+  const assets = [
+    blankAsset({
+      id: 'CC-T5-001',
+      skuId: 'inv-tent-5m',
+      label: '5m canvas 001',
+      model: 'Bell 5m',
+      weightKg: 28,
+      packedLcm: 90,
+      packedWcm: 40,
+      packedHcm: 40,
+      kitId: 'KIT-5M-01',
+      status: 'ready',
+      statusSince: stamp,
+    }),
+    blankAsset({
+      id: 'CC-T5-002',
+      skuId: 'inv-tent-5m',
+      label: '5m canvas 002',
+      model: 'Bell 5m',
+      weightKg: 28,
+      packedLcm: 90,
+      packedWcm: 40,
+      packedHcm: 40,
+      status: 'ready',
+      statusSince: stamp,
+    }),
+    blankAsset({
+      id: 'CC-FL-001',
+      skuId: 'inv-flooring',
+      label: 'Coir mat 001',
+      weightKg: 12,
+      packedLcm: 80,
+      packedWcm: 40,
+      packedHcm: 25,
+      kitId: 'KIT-5M-01',
+      status: 'ready',
+      statusSince: stamp,
+    }),
+    blankAsset({
+      id: 'CC-JB-001',
+      skuId: 'inv-jaybe',
+      label: 'Jay-Be 001',
+      weightKg: 14,
+      packedLcm: 100,
+      packedWcm: 30,
+      packedHcm: 15,
+      kitId: 'KIT-5M-01',
+      status: 'ready',
+      statusSince: stamp,
+    }),
+    blankAsset({
+      id: 'CC-BAG-001',
+      skuId: 'inv-poles',
+      label: 'Pitching bag 001',
+      weightKg: 8,
+      packedLcm: 70,
+      packedWcm: 30,
+      packedHcm: 30,
+      bagPegs: 40,
+      bagGuyLines: 12,
+      bagSmallParts: '2 mallets, spare pole sections',
+      kitId: 'KIT-5M-01',
+      status: 'ready',
+      statusSince: stamp,
+    }),
+  ];
+  return { assets, kits };
 }
 
 function seedEmailTemplates() {
@@ -501,6 +595,8 @@ export function buildOpsSeed(): OpsStore {
     ratTask('task-rr-15', 'Close out: payments, security deposits, commission, profit check', 'trystan', 'internal', '2027-09-25', 'ct-close-out'),
   ];
 
+  const { assets, kits } = seedAssetsAndKits();
+
   return {
     version: 1,
     seededAt: stamp,
@@ -513,6 +609,10 @@ export function buildOpsSeed(): OpsStore {
     siteVisits,
     inventory: seedInventory(),
     allocations,
+    assets,
+    kits,
+    scanEvents: [],
+    maintenanceLogs: [],
     checklistTemplates: seedChecklistTemplates().map((template) => ({ ...template, usedFor: expandEvent(template.usedFor) })),
     tasks,
     emailTemplates: seedEmailTemplates().map((template) => ({ ...template, usedFor: expandEvent(template.usedFor) })),

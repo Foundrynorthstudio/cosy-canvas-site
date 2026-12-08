@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
-import { isValidStudioToken, STUDIO_COOKIE } from './lib/journal-auth';
+import { isValidStudioToken, parseStudioSession, STUDIO_COOKIE } from './lib/journal-auth';
+import { crewMayAccess, denyCrewHtml, denyCrewJson, isCrewSession } from './lib/studio-access';
 
 const SECRET_KEYS = [
   'STRIPE_SECRET_KEY',
@@ -51,6 +52,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
       status: 401,
       headers: { 'Content-Type': 'application/json' },
     });
+  }
+
+  const session = parseStudioSession(token);
+  if (isCrewSession(session) && !crewMayAccess(pathname)) {
+    if (pathname.startsWith('/api/')) return denyCrewJson();
+    return denyCrewHtml();
   }
 
   return next();

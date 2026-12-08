@@ -310,6 +310,129 @@ export interface OpsKitAllocation {
   notes: string;
 }
 
+/** Physical unit statuses. Only `ready` can be allocated / scanned out. */
+export type AssetStatus = 'ready' | 'out' | 'drying' | 'cleaning' | 'repair' | 'retired';
+
+export const ASSET_STATUSES: { id: AssetStatus; label: string }[] = [
+  { id: 'ready', label: 'Ready' },
+  { id: 'out', label: 'Out' },
+  { id: 'drying', label: 'Drying' },
+  { id: 'cleaning', label: 'Cleaning' },
+  { id: 'repair', label: 'Repair' },
+  { id: 'retired', label: 'Retired' },
+];
+
+export const ASSET_LOCATIONS = [
+  'Container, Falkirk',
+  'Cobleland cubby',
+  'Unit',
+  'Van',
+  'On job',
+  'Workshop',
+] as const;
+
+export type ScanAction = 'out' | 'in' | 'swap' | 'status';
+export type ReturnCheck = '' | 'dry_clean' | 'wet' | 'dirty' | 'damaged' | 'beyond_repair';
+
+export const RETURN_CHECKS: { id: Exclude<ReturnCheck, ''>; label: string; status: AssetStatus }[] = [
+  { id: 'dry_clean', label: 'Dry and clean', status: 'ready' },
+  { id: 'wet', label: 'Wet', status: 'drying' },
+  { id: 'dirty', label: 'Dirty', status: 'cleaning' },
+  { id: 'damaged', label: 'Damaged', status: 'repair' },
+  { id: 'beyond_repair', label: 'Beyond repair', status: 'retired' },
+];
+
+export type MaintenanceAction = 'dried' | 'cleaned' | 'reproofed' | 'repaired' | 'inspected' | 'other';
+
+export const MAINTENANCE_ACTIONS: { id: MaintenanceAction; label: string }[] = [
+  { id: 'dried', label: 'Dried' },
+  { id: 'cleaned', label: 'Cleaned' },
+  { id: 'reproofed', label: 'Reproofed' },
+  { id: 'repaired', label: 'Repaired' },
+  { id: 'inspected', label: 'Inspected' },
+  { id: 'other', label: 'Other' },
+];
+
+/** One physical unit (canvas, pole set, bed, bag…). ID e.g. CC-T5-001. */
+export interface OpsAsset {
+  id: string;
+  /** Links to OpsInventoryItem.id (the SKU). */
+  skuId: string;
+  label: string;
+  model: string;
+  supplier: string;
+  purchaseDate: string;
+  cost: number;
+  weightKg: number;
+  packedLcm: number;
+  packedWcm: number;
+  packedHcm: number;
+  location: string;
+  status: AssetStatus;
+  conditionNotes: string;
+  /** Newline-separated photo URLs. */
+  photoUrls: string;
+  kitId: string;
+  currentJobId: string;
+  hireCount: number;
+  lastReproofAt: string;
+  /** ISO timestamp when status became drying / cleaning / repair. */
+  statusSince: string;
+  retiredReason: string;
+  /** Counts of small parts kept in this bag (not individually QR’d). */
+  bagPegs: number;
+  bagGuyLines: number;
+  bagSmallParts: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Named kit grouping assets (e.g. "5m furnished kit 07"). */
+export interface OpsKit {
+  id: string;
+  name: string;
+  location: string;
+  status: AssetStatus;
+  currentJobId: string;
+  statusSince: string;
+  /** Override weight/size; 0 = sum members. */
+  weightKgOverride: number;
+  packedLcmOverride: number;
+  packedWcmOverride: number;
+  packedHcmOverride: number;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpsScanEvent {
+  id: string;
+  at: string;
+  actor: string;
+  action: ScanAction;
+  assetId: string;
+  kitId: string;
+  jobId: string;
+  /** For swap: the asset that came off the job. */
+  swappedAssetId: string;
+  returnCheck: ReturnCheck;
+  note: string;
+  photoUrls: string;
+  vehicleId: string;
+}
+
+export interface OpsMaintenanceLog {
+  id: string;
+  assetId: string;
+  at: string;
+  action: MaintenanceAction;
+  who: string;
+  photoUrls: string;
+  cost: number;
+  notes: string;
+  jobId: string;
+}
+
 export type TaskType = 'client_comms' | 'internal';
 export type TaskStatus = 'todo' | 'doing' | 'done';
 
@@ -374,6 +497,10 @@ export interface OpsStore {
   siteVisits: OpsSiteVisit[];
   inventory: OpsInventoryItem[];
   allocations: OpsKitAllocation[];
+  assets: OpsAsset[];
+  kits: OpsKit[];
+  scanEvents: OpsScanEvent[];
+  maintenanceLogs: OpsMaintenanceLog[];
   checklistTemplates: OpsChecklistTemplate[];
   tasks: OpsTask[];
   emailTemplates: OpsEmailTemplate[];

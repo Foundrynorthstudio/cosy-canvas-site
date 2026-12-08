@@ -1,0 +1,194 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { assetDisplayName, kitMembers, kitPackedCm, kitWeightKg, qrImageUrl } from '../../../../lib/ops-assets';
+import { getOpsStore } from '../../../../lib/ops-store';
+import { ASSET_LOCATIONS, ASSET_STATUSES, LIVE_STAGES, RETURN_CHECKS, labelFor } from '../../../../lib/ops-types';
+
+const id = decodeURIComponent(Astro.params.id || '');
+const store = await getOpsStore();
+const kit = store.kits.find((entry) => entry.id === id);
+if (!kit) return Astro.redirect('/studio/ops/kits');
+
+const members = kitMembers(store, kit.id);
+const liveJobs = store.jobs.filter((entry) => LIVE_STAGES.includes(entry.stage));
+const packed = kitPackedCm(store, kit);
+const pageUrl = new URL(`/studio/ops/kits/${encodeURIComponent(kit.id)}`, Astro.url.origin).toString();
+const unassigned = store.assets.filter((asset) => !asset.kitId && asset.status === 'ready');
+---
+
+<OpsShell title={kit.name} tab="kits" eyebrow="Kit" heading={kit.name} intro={kit.id}>
+  <a slot="actions" href="/studio/ops/kits" class="ops-btn-ghost">All kits</a>
+  <a slot="actions" href={`/studio/ops/assets/labels?ids=${members.map((asset) => asset.id).join(',')}`} class="ops-btn-ghost">Member labels</a>
+
+  <section class="grid lg:grid-cols-[minmax(0,1fr)_16rem] gap-6">
+    <div class="space-y-6">
+      <div class="studio-panel rounded-3xl p-5 space-y-3">
+        <p class="ops-chip inline-flex">{labelFor(ASSET_STATUSES, kit.status)}</p>
+        {
+          kit.status === 'ready' && (
+            <form id="kit-out-form" class="grid sm:grid-cols-[1fr_auto] gap-3 items-end" onsubmit="return false">
+              <label class="ops-field">
+                <span>Scan kit out to job</span>
+                <select name="jobId" class="ops-input" required>
+                  <option value="">Pick job</option>
+                  {liveJobs.map((job) => <option value={job.id}>{job.title}</option>)}
+                </select>
+              </label>
+              <button
+                type="button"
+                class="ops-btn"
+                data-ops-action
+                data-endpoint="/api/studio/ops/scan"
+                data-form="kit-out-form"
+                data-payload={JSON.stringify({ action: 'out', kitId: kit.id })}
+              >
+                Scan out
+              </button>
+            </form>
+          )
+        }
+        {
+          kit.status === 'out' && (
+            <form id="kit-in-form" class="space-y-3" onsubmit="return false">
+              <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Scan kit in</p>
+              {RETURN_CHECKS.map((check) => (
+                <label class="flex gap-3 items-center rounded-2xl border border-stone-200 px-3 py-2">
+                  <input type="radio" name="returnCheck" value={check.id} required class="accent-[#F7BA1E]" />
+                  <span class="text-sm font-semibold">{check.label}</span>
+                </label>
+              ))}
+              <textarea name="note" class="ops-input" rows="2" placeholder="Note" />
+              <button
+                type="button"
+                class="ops-btn"
+                data-ops-action
+                data-endpoint="/api/studio/ops/scan"
+                data-form="kit-in-form"
+                data-payload={JSON.stringify({ action: 'in', kitId: kit.id })}
+              >
+                Scan in
+              </button>
+            </form>
+          )
+        }
+      </div>
+
+      <section class="studio-panel rounded-3xl p-5 space-y-3">
+        <h2 class="font-display text-lg font-black">Contents ({members.length})</h2>
+        {members.map((asset) => (
+          <div class="flex items-center justify-between gap-3 border-b border-stone-100 py-2 text-sm">
+            <div>
+              <a href={`/studio/ops/assets/${encodeURIComponent(asset.id)}`} class="font-mono font-bold hover:text-[#7D6E23]">{asset.id}</a>
+              <p class="text-stone-500">{assetDisplayName(asset, store)} · {labelFor(ASSET_STATUSES, asset.status)}</p>
+            </div>
+            <button type="button" class="text-[11px] font-bold uppercase text-stone-500" data-remove-from-kit={asset.id}>
+              Remove
+            </button>
+          </div>
+        ))}
+        {!members.length && <p class="text-stone-400 text-sm">No assets in this kit yet.</p>}
+
+        {
+          unassigned.length > 0 && (
+            <div class="pt-3 grid sm:grid-cols-[1fr_auto] gap-3 items-end">
+              <label class="ops-field">
+                <span>Add Ready asset</span>
+                <select id="add-kit-asset" class="ops-input">
+                  <option value="">Pick asset</option>
+                  {unassigned.map((asset) => (
+                    <option value={asset.id}>
+                      {asset.id} · {assetDisplayName(asset, store)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                class="ops-btn-ghost"
+                id="add-kit-btn"
+                data-kit-id={kit.id}
+              >
+                Add
+              </button>
+            </div>
+          )
+        }
+      </section>
+
+      <form data-ops-save data-collection="kits" data-id={kit.id} data-message="Saved" class="studio-panel rounded-3xl p-5 grid sm:grid-cols-2 gap-3">
+        <h2 class="font-display text-lg font-black sm:col-span-2">Details</h2>
+        <label class="ops-field"><span>Name</span><input name="name" class="ops-input" value={kit.name} required /></label>
+        <label class="ops-field">
+          <span>Location</span>
+          <select name="location" class="ops-input">
+            {[...new Set([...ASSET_LOCATIONS, kit.location].filter(Boolean))].map((location) => (
+              <option value={location} selected={location === kit.location}>{location}</option>
+            ))}
+          </select>
+        </label>
+        <label class="ops-field"><span>Weight override kg (0 = sum)</span><input name="weightKgOverride" type="number" class="ops-input" value={kit.weightKgOverride} /></label>
+        <label class="ops-field">
+          <span>Packed override L×W×H</span>
+          <div class="grid grid-cols-3 gap-2">
+            <input name="packedLcmOverride" type="number" class="ops-input" value={kit.packedLcmOverride} />
+            <input name="packedWcmOverride" type="number" class="ops-input" value={kit.packedWcmOverride} />
+            <input name="packedHcmOverride" type="number" class="ops-input" value={kit.packedHcmOverride} />
+          </div>
+        </label>
+        <label class="ops-field sm:col-span-2"><span>Notes</span><textarea name="notes" class="ops-input" rows="3">{kit.notes}</textarea></label>
+        <div class="sm:col-span-2"><button type="submit" class="ops-btn">Save</button></div>
+      </form>
+    </div>
+
+    <aside class="space-y-4">
+      <div class="studio-panel rounded-3xl p-4 text-center space-y-3">
+        <img src={qrImageUrl(pageUrl, 200)} alt={`QR for ${kit.id}`} width="200" height="200" class="mx-auto rounded-xl" />
+        <p class="font-mono text-xs font-bold">{kit.id}</p>
+      </div>
+      <div class="studio-panel rounded-3xl p-4 text-sm space-y-2">
+        <p><span class="text-stone-400">Weight</span> {kitWeightKg(store, kit) || '—'} kg</p>
+        <p><span class="text-stone-400">Packed</span> {packed.l || '—'}×{packed.w || '—'}×{packed.h || '—'} cm</p>
+      </div>
+    </aside>
+  </section>
+</OpsShell>
+
+<script>
+  async function setKit(assetId: string, kitId: string) {
+    const res = await fetch(`/api/studio/ops/assets/${encodeURIComponent(assetId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kitId }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert((data as { error?: string }).error || 'Could not update kit membership');
+      return;
+    }
+    location.reload();
+  }
+
+  document.getElementById('add-kit-btn')?.addEventListener('click', () => {
+    const select = document.getElementById('add-kit-asset') as HTMLSelectElement | null;
+    const kitId = (document.getElementById('add-kit-btn') as HTMLElement | null)?.dataset.kitId;
+    if (select?.value && kitId) void setKit(select.value, kitId);
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-remove-from-kit]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const assetId = button.dataset.removeFromKit;
+      if (assetId) void setKit(assetId, '');
+    });
+  });
+</script>
+
+<style>
+  .ops-chip {
+    border-radius: 999px;
+    background: #f7ba1e;
+    padding: 0.35rem 0.75rem;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+</style>

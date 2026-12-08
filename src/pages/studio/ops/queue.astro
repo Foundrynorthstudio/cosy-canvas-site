@@ -1,0 +1,60 @@
+---
+import OpsShell from '../../../components/OpsShell.astro';
+import { assetDisplayName } from '../../../lib/ops-assets';
+import { formatDate } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+import { ASSET_STATUSES, labelFor } from '../../../lib/ops-types';
+
+const store = await getOpsStore();
+const queues = (['drying', 'cleaning', 'repair'] as const).map((status) => ({
+  status,
+  label: labelFor(ASSET_STATUSES, status),
+  assets: store.assets
+    .filter((asset) => asset.status === status)
+    .sort((a, b) => (a.statusSince || '').localeCompare(b.statusSince || '')),
+}));
+---
+
+<OpsShell
+  title="Drying & repair"
+  tab="queue"
+  heading="Drying, cleaning & repair"
+  intro="Return checks land items here. Open an item to log maintenance and mark it Ready again."
+>
+  <div class="grid lg:grid-cols-3 gap-4">
+    {
+      queues.map((queue) => (
+        <section class="studio-panel rounded-3xl p-5 space-y-3">
+          <div class="flex items-baseline justify-between gap-2">
+            <h2 class="font-display text-lg font-black">{queue.label}</h2>
+            <span class="font-mono text-sm font-bold text-[#7D6E23]">{queue.assets.length}</span>
+          </div>
+          {queue.assets.map((asset) => {
+            const hours = asset.statusSince
+              ? Math.floor((Date.now() - new Date(asset.statusSince).getTime()) / 3_600_000)
+              : null;
+            return (
+              <a
+                href={`/studio/ops/assets/${encodeURIComponent(asset.id)}`}
+                class:list={[
+                  'block rounded-2xl border px-3 py-3 hover:border-[#F7BA1E]',
+                  queue.status === 'drying' && hours != null && hours >= 48
+                    ? 'border-amber-300 bg-amber-50'
+                    : 'border-stone-200 bg-white',
+                ]}
+              >
+                <p class="font-mono text-xs font-bold">{asset.id}</p>
+                <p class="text-sm font-semibold">{assetDisplayName(asset, store)}</p>
+                <p class="text-[11px] text-stone-400 mt-1">
+                  Since {asset.statusSince ? formatDate(asset.statusSince.slice(0, 10)) : '—'}
+                  {hours != null ? ` · ${hours}h` : ''}
+                </p>
+              </a>
+            );
+          })}
+          {!queue.assets.length && <p class="text-sm text-stone-400 py-6 text-center">Nothing here.</p>}
+        </section>
+      ))
+    }
+  </div>
+</OpsShell>

@@ -1,0 +1,277 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { assetDisplayName, photoUrlList, qrImageUrl } from '../../../../lib/ops-assets';
+import { formatDate, formatGbp } from '../../../../lib/ops-metrics';
+import { getOpsStore } from '../../../../lib/ops-store';
+import {
+  ASSET_LOCATIONS,
+  ASSET_STATUSES,
+  LIVE_STAGES,
+  MAINTENANCE_ACTIONS,
+  RETURN_CHECKS,
+  labelFor,
+} from '../../../../lib/ops-types';
+
+const id = decodeURIComponent(Astro.params.id || '');
+const store = await getOpsStore();
+const asset = store.assets.find((entry) => entry.id === id);
+if (!asset) return Astro.redirect('/studio/ops/assets');
+
+const sku = store.inventory.find((item) => item.id === asset.skuId);
+const kit = store.kits.find((entry) => entry.id === asset.kitId);
+const job = store.jobs.find((entry) => entry.id === asset.currentJobId);
+const liveJobs = store.jobs.filter((entry) => LIVE_STAGES.includes(entry.stage)).sort((a, b) => a.title.localeCompare(b.title));
+const readySwaps = store.assets.filter((entry) => entry.status === 'ready' && !entry.kitId && entry.id !== asset.id);
+const scans = store.scanEvents.filter((event) => event.assetId === asset.id).slice(0, 20);
+const logs = store.maintenanceLogs.filter((log) => log.assetId === asset.id).slice(0, 20);
+const pageUrl = new URL(`/studio/ops/assets/${encodeURIComponent(asset.id)}`, Astro.url.origin).toString();
+const photos = photoUrlList(asset.photoUrls);
+---
+
+<OpsShell
+  title={asset.id}
+  tab="assets"
+  eyebrow={sku?.name || 'Asset'}
+  heading={asset.id}
+  intro={assetDisplayName(asset, store)}
+>
+  <a slot="actions" href="/studio/ops/assets" class="ops-btn-ghost">All assets</a>
+  <a slot="actions" href={`/studio/ops/assets/labels?ids=${encodeURIComponent(asset.id)}`} class="ops-btn-ghost"><i class="fa-solid fa-print"></i> Label</a>
+
+  <section class="grid lg:grid-cols-[minmax(0,1fr)_16rem] gap-6 items-start">
+    <div class="space-y-6">
+      <div class="studio-panel rounded-3xl p-5 space-y-3">
+        <div class="flex flex-wrap gap-2 items-center justify-between">
+          <span class="ops-chip">{labelFor(ASSET_STATUSES, asset.status)}</span>
+          <p class="text-sm text-stone-500">{asset.location || 'Location TBC'}{job ? ` · ${job.title}` : ''}</p>
+        </div>
+        {
+          asset.status === 'ready' && (
+            <form id="scan-out-form" class="grid sm:grid-cols-[1fr_auto] gap-3 items-end" onsubmit="return false">
+              <label class="ops-field">
+                <span>Scan out to job</span>
+                <select name="jobId" class="ops-input" required>
+                  <option value="">Pick job</option>
+                  {liveJobs.map((entry) => <option value={entry.id}>{entry.title}</option>)}
+                </select>
+              </label>
+              <button
+                type="button"
+                class="ops-btn"
+                data-ops-action
+                data-endpoint="/api/studio/ops/scan"
+                data-form="scan-out-form"
+                data-payload={JSON.stringify({ action: 'out', assetId: asset.id })}
+              >
+                Scan out
+              </button>
+            </form>
+          )
+        }
+        {
+          asset.status === 'out' && (
+            <div class="space-y-4">
+              <form id="scan-in-form" class="space-y-3 rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4" onsubmit="return false">
+                <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Scan in · return check</p>
+                <div class="grid gap-2">
+                  {RETURN_CHECKS.map((check) => (
+                    <label class="flex gap-3 items-center rounded-2xl bg-white border border-stone-200 px-3 py-2.5">
+                      <input type="radio" name="returnCheck" value={check.id} required class="accent-[#F7BA1E]" />
+                      <span class="text-sm font-semibold">{check.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <label class="ops-field">
+                  <span>Note</span>
+                  <textarea name="note" class="ops-input" rows="2" />
+                </label>
+                <label class="ops-field">
+                  <span>Photo URLs (optional)</span>
+                  <textarea name="photoUrls" class="ops-input" rows="2" placeholder="One URL per line" />
+                </label>
+                <label class="ops-field">
+                  <span>Return location</span>
+                  <select name="location" class="ops-input">
+                    {ASSET_LOCATIONS.map((location) => (
+                      <option value={location} selected={location === 'Container, Falkirk'}>
+                        {location}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  class="ops-btn w-full"
+                  data-ops-action
+                  data-endpoint="/api/studio/ops/scan"
+                  data-form="scan-in-form"
+                  data-payload={JSON.stringify({ action: 'in', assetId: asset.id })}
+                >
+                  Scan in
+                </button>
+              </form>
+              {
+                readySwaps.length > 0 && job && (
+                  <form id="scan-swap-form" class="grid sm:grid-cols-[1fr_auto] gap-3 items-end" onsubmit="return false">
+                    <label class="ops-field">
+                      <span>Swap for another Ready item</span>
+                      <select name="toAssetId" class="ops-input" required>
+                        <option value="">Pick replacement</option>
+                        {readySwaps.map((entry) => (
+                          <option value={entry.id}>
+                            {entry.id} · {assetDisplayName(entry, store)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      class="ops-btn-ghost"
+                      data-ops-action
+                      data-endpoint="/api/studio/ops/scan"
+                      data-form="scan-swap-form"
+                      data-payload={JSON.stringify({ action: 'swap', jobId: job.id, fromAssetId: asset.id })}
+                    >
+                      Swap
+                    </button>
+                  </form>
+                )
+              }
+            </div>
+          )
+        }
+        {
+          (asset.status === 'drying' || asset.status === 'cleaning' || asset.status === 'repair') && (
+            <form id="maint-form" class="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4" onsubmit="return false">
+              <p class="text-xs font-bold uppercase tracking-wider text-amber-900">Log maintenance and mark Ready</p>
+              <label class="ops-field">
+                <span>Action</span>
+                <select name="maintenanceAction" class="ops-input">
+                  {MAINTENANCE_ACTIONS.map((action) => (
+                    <option value={action.id}>{action.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label class="ops-field">
+                <span>Cost £</span>
+                <input name="cost" type="number" step="0.01" min="0" class="ops-input" value="0" />
+              </label>
+              <label class="ops-field">
+                <span>Notes</span>
+                <textarea name="note" class="ops-input" rows="2" />
+              </label>
+              <button
+                type="button"
+                class="ops-btn"
+                data-ops-action
+                data-endpoint="/api/studio/ops/scan"
+                data-form="maint-form"
+                data-payload={JSON.stringify({ action: 'maintenance', assetId: asset.id, markReady: true })}
+              >
+                Save & mark Ready
+              </button>
+            </form>
+          )
+        }
+      </div>
+
+      <form data-ops-save data-collection="assets" data-id={asset.id} data-message="Saved" class="studio-panel rounded-3xl p-5 grid sm:grid-cols-2 gap-3">
+        <h2 class="font-display text-lg font-black sm:col-span-2">Details</h2>
+        <label class="ops-field"><span>Label</span><input name="label" class="ops-input" value={asset.label} /></label>
+        <label class="ops-field">
+          <span>SKU</span>
+          <select name="skuId" class="ops-input">
+            {store.inventory.map((item) => <option value={item.id} selected={item.id === asset.skuId}>{item.name}</option>)}
+          </select>
+        </label>
+        <label class="ops-field"><span>Model</span><input name="model" class="ops-input" value={asset.model} /></label>
+        <label class="ops-field"><span>Supplier</span><input name="supplier" class="ops-input" value={asset.supplier} /></label>
+        <label class="ops-field"><span>Purchase date</span><input name="purchaseDate" type="date" class="ops-input" value={asset.purchaseDate} /></label>
+        <label class="ops-field"><span>Cost £</span><input name="cost" type="number" step="0.01" class="ops-input" value={asset.cost} /></label>
+        <label class="ops-field"><span>Weight kg</span><input name="weightKg" type="number" step="0.1" class="ops-input" value={asset.weightKg} /></label>
+        <label class="ops-field">
+          <span>Packed L×W×H cm</span>
+          <div class="grid grid-cols-3 gap-2">
+            <input name="packedLcm" type="number" class="ops-input" value={asset.packedLcm} />
+            <input name="packedWcm" type="number" class="ops-input" value={asset.packedWcm} />
+            <input name="packedHcm" type="number" class="ops-input" value={asset.packedHcm} />
+          </div>
+        </label>
+        <label class="ops-field">
+          <span>Location</span>
+          <select name="location" class="ops-input">
+            {[...new Set([...ASSET_LOCATIONS, asset.location].filter(Boolean))].map((location) => (
+              <option value={location} selected={location === asset.location}>{location}</option>
+            ))}
+          </select>
+        </label>
+        <label class="ops-field">
+          <span>Kit</span>
+          <select name="kitId" class="ops-input">
+            <option value="">None</option>
+            {store.kits.map((entry) => <option value={entry.id} selected={entry.id === asset.kitId}>{entry.name}</option>)}
+          </select>
+        </label>
+        <label class="ops-field"><span>Last reproof</span><input name="lastReproofAt" type="date" class="ops-input" value={asset.lastReproofAt} /></label>
+        <label class="ops-field"><span>Hire count</span><input name="hireCount" type="number" class="ops-input" value={asset.hireCount} /></label>
+        <label class="ops-field sm:col-span-2"><span>Condition notes</span><textarea name="conditionNotes" class="ops-input" rows="3">{asset.conditionNotes}</textarea></label>
+        <label class="ops-field sm:col-span-2"><span>Photo URLs</span><textarea name="photoUrls" class="ops-input" rows="2">{asset.photoUrls}</textarea></label>
+        <label class="ops-field"><span>Bag pegs</span><input name="bagPegs" type="number" class="ops-input" value={asset.bagPegs} /></label>
+        <label class="ops-field"><span>Bag guy lines</span><input name="bagGuyLines" type="number" class="ops-input" value={asset.bagGuyLines} /></label>
+        <label class="ops-field sm:col-span-2"><span>Bag small parts</span><input name="bagSmallParts" class="ops-input" value={asset.bagSmallParts} /></label>
+        <label class="ops-field sm:col-span-2"><span>Retired reason</span><input name="retiredReason" class="ops-input" value={asset.retiredReason} /></label>
+        <div class="sm:col-span-2"><button type="submit" class="ops-btn">Save details</button></div>
+      </form>
+
+      <section class="studio-panel rounded-3xl p-5 space-y-3">
+        <h2 class="font-display text-lg font-black">Scan history</h2>
+        {scans.map((event) => (
+          <div class="text-sm border-b border-stone-100 pb-2">
+            <p class="font-semibold">{event.action} · {event.actor}</p>
+            <p class="text-[11px] text-stone-400">{event.at.slice(0, 16).replace('T', ' ')}{event.returnCheck ? ` · ${event.returnCheck}` : ''}{event.note ? ` · ${event.note}` : ''}</p>
+          </div>
+        ))}
+        {!scans.length && <p class="text-stone-400 text-sm">No scans yet.</p>}
+      </section>
+
+      <section class="studio-panel rounded-3xl p-5 space-y-3">
+        <h2 class="font-display text-lg font-black">Maintenance</h2>
+        {logs.map((log) => (
+          <div class="text-sm border-b border-stone-100 pb-2">
+            <p class="font-semibold">{labelFor(MAINTENANCE_ACTIONS, log.action)} · {log.who}{log.cost ? ` · ${formatGbp(log.cost)}` : ''}</p>
+            <p class="text-[11px] text-stone-400">{log.at.slice(0, 16).replace('T', ' ')}{log.notes ? ` · ${log.notes}` : ''}</p>
+          </div>
+        ))}
+        {!logs.length && <p class="text-stone-400 text-sm">No maintenance logged.</p>}
+      </section>
+    </div>
+
+    <aside class="space-y-4">
+      <div class="studio-panel rounded-3xl p-4 text-center space-y-3">
+        <img src={qrImageUrl(pageUrl, 200)} alt={`QR for ${asset.id}`} width="200" height="200" class="mx-auto rounded-xl bg-white" />
+        <p class="font-mono text-xs font-bold">{asset.id}</p>
+        <p class="text-[11px] text-stone-400">Phone camera opens this page. No app needed.</p>
+      </div>
+      <div class="studio-panel rounded-3xl p-4 space-y-2 text-sm">
+        <p><span class="text-stone-400">Packed</span> {asset.packedLcm || '—'}×{asset.packedWcm || '—'}×{asset.packedHcm || '—'} cm</p>
+        <p><span class="text-stone-400">Status since</span> {asset.statusSince ? formatDate(asset.statusSince.slice(0, 10)) : '—'}</p>
+        {kit && <p><span class="text-stone-400">Kit</span> <a class="font-semibold hover:text-[#7D6E23]" href={`/studio/ops/kits/${encodeURIComponent(kit.id)}`}>{kit.name}</a></p>}
+        {photos.map((url) => <a href={url} class="block text-[#7D6E23] underline break-all" target="_blank" rel="noreferrer">{url}</a>)}
+      </div>
+      <button type="button" class="ops-btn-ghost w-full text-red-700" data-ops-delete data-collection="assets" data-id={asset.id} data-redirect="/studio/ops/assets">Delete asset</button>
+    </aside>
+  </section>
+</OpsShell>
+
+<style>
+  .ops-chip {
+    display: inline-flex;
+    border-radius: 999px;
+    background: #f7ba1e;
+    padding: 0.35rem 0.75rem;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+</style>

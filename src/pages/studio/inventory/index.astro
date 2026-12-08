@@ -12,9 +12,10 @@ const categories = [...new Set([...INVENTORY_CATEGORIES, ...rows.map((row) => ro
 const grouped = categories
   .map((category) => ({ category, rows: rows.filter((row) => row.item.category === category) }))
   .filter((group) => group.rows.length > 0);
-const uncounted = rows.filter((row) => row.item.qtyOwned == null).length;
+const uncounted = rows.filter((row) => !row.serialized && row.item.qtyOwned == null).length;
 const kitValue = rows.reduce((sum, row) => sum + row.kitValue, 0);
-const inRepair = rows.reduce((sum, row) => sum + (row.item.qtyInRepair || 0), 0);
+const inRepair = rows.reduce((sum, row) => sum + row.inRepair, 0);
+const serializedSkus = rows.filter((row) => row.serialized).length;
 ---
 
 <OpsShell
@@ -23,9 +24,10 @@ const inRepair = rows.reduce((sum, row) => sum + (row.item.qtyInRepair || 0), 0)
   studioActive="inventory"
   eyebrow="Shelf & stock"
   heading="Inventory"
-  intro="What we own, what's in repair, and what's out today across jobs and guest stays. Type a count straight into the Owned column."
+  intro="SKU catalogue with counts. Once a SKU has serialized assets, Owned / Ready come from those units — not the hand count."
   wide
 >
+  <a slot="actions" href="/studio/ops/assets" class="ops-btn-ghost"><i class="fa-solid fa-barcode"></i> Assets</a>
   <a slot="actions" href="/studio/ops/capacity" class="ops-btn-ghost"><i class="fa-solid fa-calendar-days"></i> Capacity</a>
   <a slot="actions" href="/studio/ops/buy-list" class="ops-btn"><i class="fa-solid fa-cart-shopping"></i> Buy list</a>
 
@@ -43,8 +45,9 @@ const inRepair = rows.reduce((sum, row) => sum + (row.item.qtyInRepair || 0), 0)
       <p class="font-display text-2xl font-black mt-1">{inRepair}</p>
     </div>
     <div class="studio-tile rounded-2xl p-4">
-      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Kit value (counted)</p>
-      <p class="font-display text-2xl font-black mt-1 tabular-nums">{formatGbp(kitValue)}</p>
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Serialized SKUs</p>
+      <p class="font-display text-2xl font-black mt-1">{serializedSkus}</p>
+      <p class="text-[10px] text-stone-400 mt-1">Value {formatGbp(kitValue)}</p>
     </div>
   </section>
 
@@ -78,18 +81,29 @@ const inRepair = rows.reduce((sum, row) => sum + (row.item.qtyInRepair || 0), 0)
                     </p>
                   </td>
                   <td class="px-2 py-2">
-                    <input
-                      name="qtyOwned"
-                      inputmode="numeric"
-                      value={row.item.qtyOwned ?? ''}
-                      placeholder="Count"
-                      data-ops-autosave
-                      data-reload
-                      class:list={['ops-input !py-1.5 text-right', row.item.qtyOwned == null && '!border-amber-300 !bg-amber-50']}
-                    />
+                    {row.serialized ? (
+                      <div class="text-right">
+                        <p class="tabular-nums font-semibold">{row.owned}</p>
+                        <a href={`/studio/ops/assets?status=ready`} class="text-[10px] font-bold text-[#7D6E23]">{row.usable ?? 0} ready</a>
+                      </div>
+                    ) : (
+                      <input
+                        name="qtyOwned"
+                        inputmode="numeric"
+                        value={row.item.qtyOwned ?? ''}
+                        placeholder="Count"
+                        data-ops-autosave
+                        data-reload
+                        class:list={['ops-input !py-1.5 text-right', row.item.qtyOwned == null && '!border-amber-300 !bg-amber-50']}
+                      />
+                    )}
                   </td>
                   <td class="px-2 py-2">
-                    <input name="qtyInRepair" inputmode="numeric" value={row.item.qtyInRepair} data-ops-autosave data-reload class="ops-input !py-1.5 text-right" />
+                    {row.serialized ? (
+                      <p class="text-right tabular-nums py-1.5">{row.inRepair}</p>
+                    ) : (
+                      <input name="qtyInRepair" inputmode="numeric" value={row.item.qtyInRepair} data-ops-autosave data-reload class="ops-input !py-1.5 text-right" />
+                    )}
                   </td>
                   <td class="px-2 py-2.5 text-right tabular-nums">{row.outToday || '—'}</td>
                   <td class:list={['px-2 py-2.5 text-right tabular-nums font-semibold', row.available != null && row.available < 0 && 'text-red-700']}>

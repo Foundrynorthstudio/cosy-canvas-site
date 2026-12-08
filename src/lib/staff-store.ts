@@ -1,7 +1,7 @@
 import { hashPassword, readAuthEnv } from './journal-auth';
 import { readJsonStore, writeJsonStore } from './cloud-kv';
 
-export type StaffRole = 'admin';
+export type StaffRole = 'admin' | 'crew';
 
 export interface StaffUser {
   email: string;
@@ -107,5 +107,38 @@ export async function updateStaffPassword(email: string, password: string): Prom
     };
     await persist(users);
     return users[index];
+  });
+}
+
+export async function createStaffUser(input: {
+  email: string;
+  name: string;
+  password: string;
+  role: StaffRole;
+}): Promise<StaffUser> {
+  const email = normalizeEmail(input.email);
+  const name = input.name.trim().slice(0, 80);
+  if (!email || !email.includes('@')) throw new Error('Enter a valid email.');
+  if (!name) throw new Error('Enter a name.');
+  if (input.password.length < 12) throw new Error('Use at least 12 characters for the password.');
+  const role: StaffRole = input.role === 'crew' ? 'crew' : 'admin';
+
+  return enqueueWrite(async () => {
+    const users = await listStaff();
+    if (users.some((user) => normalizeEmail(user.email) === email)) {
+      throw new Error('That email already has a Studio login.');
+    }
+    const now = new Date().toISOString();
+    const user: StaffUser = {
+      email,
+      name,
+      role,
+      passwordHash: hashPassword(input.password),
+      createdAt: now,
+      updatedAt: now,
+    };
+    users.push(user);
+    await persist(users);
+    return user;
   });
 }

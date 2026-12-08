@@ -6,7 +6,7 @@ const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 export type StudioSession = {
   email: string | null;
   name: string;
-  role: 'admin';
+  role: 'admin' | 'crew';
 };
 
 export function readAuthEnv(name: string): string {
@@ -104,7 +104,8 @@ export function createStudioToken(session?: StudioSession): string {
     const payload = `studio.${exp}`;
     return `${payload}.${hmac(payload)}`;
   }
-  const payload = `staff.${b64url(session.email)}.${b64url(session.name)}.${exp}`;
+  const role = session.role === 'crew' ? 'crew' : 'admin';
+  const payload = `staff.${b64url(session.email)}.${b64url(session.name)}.${role}.${exp}`;
   return `${payload}.${hmac(payload)}`;
 }
 
@@ -123,14 +124,16 @@ export function parseStudioSession(token: string | undefined | null): StudioSess
     return { email: null, name: 'Break-glass admin', role: 'admin' };
   }
 
-  if (parts[0] === 'staff' && parts.length === 4) {
-    const exp = Number(parts[3]);
+  // staff.email.name.role.exp (current) or staff.email.name.exp (legacy = admin)
+  if (parts[0] === 'staff' && (parts.length === 4 || parts.length === 5)) {
+    const exp = Number(parts[parts.length - 1]);
     if (!Number.isFinite(exp) || Date.now() >= exp) return null;
     try {
       const email = fromB64url(parts[1]);
       const name = fromB64url(parts[2]);
       if (!email) return null;
-      return { email, name, role: 'admin' };
+      const role = parts.length === 5 && parts[3] === 'crew' ? 'crew' : 'admin';
+      return { email, name, role };
     } catch {
       return null;
     }

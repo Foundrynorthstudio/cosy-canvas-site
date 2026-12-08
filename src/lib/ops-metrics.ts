@@ -1,6 +1,7 @@
 import type { BookingRecord } from './booking';
 import { deriveBookingStatus } from './booking';
 import { bookingFleetDemand, type FleetKey } from './booking-ops-calendar';
+import { derivedSkuCounts, usableQtyForItem } from './ops-assets';
 import {
   COMMITTED_STAGES,
   INVOICED_TYPES,
@@ -553,7 +554,8 @@ export function demandByDay(sources: DemandSource[], from: string, to: string): 
   return byItem;
 }
 
-export function usableQty(item: OpsInventoryItem): number | null {
+export function usableQty(item: OpsInventoryItem, store?: OpsStore): number | null {
+  if (store) return usableQtyForItem(store, item);
   if (item.qtyOwned == null) return null;
   return Math.max(0, item.qtyOwned - (item.qtyInRepair || 0));
 }
@@ -565,6 +567,10 @@ export interface InventoryRow {
   outToday: number;
   available: number | null;
   kitValue: number;
+  serialized: boolean;
+  owned: number | null;
+  inRepair: number;
+  assetOut: number;
 }
 
 export function inventoryRows(store: OpsStore, bookings: BookingRecord[]): InventoryRow[] {
@@ -572,18 +578,26 @@ export function inventoryRows(store: OpsStore, bookings: BookingRecord[]): Inven
   const liveJobIds = new Set(store.jobs.filter((job) => LIVE_STAGES.includes(job.stage)).map((job) => job.id));
   const todayDemand = demandByDay(demandSources(store, bookings, LIVE_STAGES), today, today);
   return store.inventory.map((item) => {
+    const counts = derivedSkuCounts(store, item);
     const allocatedOpen = store.allocations
       .filter((allocation) => allocation.itemId === item.id && !allocation.returned && liveJobIds.has(allocation.jobId))
       .reduce((sum, allocation) => sum + allocation.qty, 0);
-    const outToday = todayDemand.get(item.id)?.get(today) || 0;
-    const usable = usableQty(item);
+    const assetAllocated = store.assets.filter(
+      (asset) => asset.skuId === item.id && asset.status === 'out' && liveJobIds.has(asset.currentJobId),
+    ).length;
+    const outToday = Math.max(todayDemand.get(item.id)?.get(today) || 0, counts.out);
+    const usable = counts.ready;
     return {
       item,
       usable,
-      allocatedOpen,
+      allocatedOpen: Math.max(allocatedOpen, assetAllocated),
       outToday,
-      available: usable == null ? null : usable - outToday,
-      kitValue: round2((item.qtyOwned || 0) * (item.unitCost || 0)),
+      available: usable == null ? null : usable - Math.max(0, outToday - counts.out),
+      kitValue: round2((counts.owned || 0) * (item.unitCost || 0)),
+      serialized: counts.serialized,
+      owned: counts.owned,
+      inRepair: counts.inRepair,
+      assetOut: counts.out,
     };
   });
 }
@@ -629,7 +643,7 @@ export function buyList(store: OpsStore, bookings: BookingRecord[], horizonDays 
     const committedPeak = peak(committed.get(item.id));
     const allPeak = peak(all.get(item.id));
     if (!allPeak.max) continue;
-    const usable = usableQty(item);
+    const usable = usableQty(item, store);
     const capacity = usable ?? 0;
     let firstShortDate = '';
     const committedDays = [...(committed.get(item.id) || [])].sort(([a], [b]) => a.localeCompare(b));
@@ -700,7 +714,7 @@ export function capacityMonth(store: OpsStore, bookings: BookingRecord[], year: 
       const allDays = all.get(item.id);
       return {
         item,
-        usable: usableQty(item),
+        usable: usableQty(item, store),
         committed: days.map((iso) => committedDays?.get(iso) || 0),
         pencilled: days.map((iso) => Math.max(0, (allDays?.get(iso) || 0) - (committedDays?.get(iso) || 0))),
       };

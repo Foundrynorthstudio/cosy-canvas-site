@@ -13,7 +13,13 @@ export type OpsTab =
   | 'clients'
   | 'rates'
   | 'templates'
-  | 'inventory';
+  | 'inventory'
+  | 'assets'
+  | 'kits'
+  | 'queue'
+  | 'asset-reports'
+  | 'labels'
+  | 'scan';
 
 interface Props {
   title: string;
@@ -33,12 +39,17 @@ const tabs: { id: OpsTab; label: string; href: string; icon: string }[] = [
   { id: 'tasks', label: 'Tasks', href: '/studio/ops/tasks', icon: 'fa-list-check' },
   { id: 'payments', label: 'Payments', href: '/studio/ops/payments', icon: 'fa-sterling-sign' },
   { id: 'inventory', label: 'Stock', href: '/studio/inventory', icon: 'fa-boxes-stacked' },
+  { id: 'assets', label: 'Assets', href: '/studio/ops/assets', icon: 'fa-barcode' },
+  { id: 'kits', label: 'Kits', href: '/studio/ops/kits', icon: 'fa-layer-group' },
+  { id: 'queue', label: 'Drying', href: '/studio/ops/queue', icon: 'fa-shirt' },
+  { id: 'scan', label: 'Scan', href: '/studio/ops/scan', icon: 'fa-qrcode' },
   { id: 'capacity', label: 'Capacity', href: '/studio/ops/capacity', icon: 'fa-calendar-days' },
   { id: 'buy-list', label: 'Buy list', href: '/studio/ops/buy-list', icon: 'fa-cart-shopping' },
   { id: 'site-visits', label: 'Site visits', href: '/studio/ops/site-visits', icon: 'fa-map-location-dot' },
   { id: 'clients', label: 'Clients', href: '/studio/ops/clients', icon: 'fa-address-book' },
   { id: 'rates', label: 'Rates', href: '/studio/ops/rates', icon: 'fa-tags' },
   { id: 'templates', label: 'Templates', href: '/studio/ops/templates', icon: 'fa-envelope-open-text' },
+  { id: 'asset-reports', label: 'Kit reports', href: '/studio/ops/asset-reports', icon: 'fa-chart-simple' },
 ];
 ---
 

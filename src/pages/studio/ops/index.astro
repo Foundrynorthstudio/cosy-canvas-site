@@ -1,6 +1,7 @@
 ---
 import OpsShell from '../../../components/OpsShell.astro';
 import { getAllBookings } from '../../../lib/booking-store';
+import { assetAlerts } from '../../../lib/ops-assets';
 import {
   addDays,
   daysBetween,
@@ -24,6 +25,7 @@ import { JOB_STAGES, JOB_TYPES, labelFor, OPS_OWNERS, SITE_VISIT_STATUSES } from
 const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
 const today = todayIso();
 const kpis = opsKpis(store, bookings);
+const kitAlerts = assetAlerts(store);
 const clientName = (id: string) => store.clients.find((client) => client.id === id)?.name || 'No client';
 const jobById = new Map(store.jobs.map((job) => [job.id, job]));
 
@@ -161,6 +163,30 @@ const tiles = [
     </section>
 
     <aside class="ops-rise-3 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section class="studio-panel rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-base font-black">Kit alerts</h2>
+          <a href="/studio/ops/queue" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">Queue</a>
+        </div>
+        {
+          kitAlerts.length === 0 ? (
+            <p class="text-sm text-stone-500">No drying, reproof or missing-kit flags.</p>
+          ) : (
+            <ul class="space-y-2">
+              {kitAlerts.slice(0, 6).map((alert) => (
+                <li class="rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
+                  <a href={alert.href} class="block">
+                    <p class="text-sm font-semibold text-[#111111] leading-snug">{alert.title}</p>
+                    <p class="text-[11px] text-amber-800 mt-0.5">{alert.detail}</p>
+                  </a>
+                </li>
+              ))}
+              {kitAlerts.length > 6 && <li class="text-[11px] text-stone-500 px-1">+{kitAlerts.length - 6} more</li>}
+            </ul>
+          )
+        }
+      </section>
+
       <section class="studio-panel rounded-3xl p-5">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-display text-base font-black">Overdue tasks</h2>

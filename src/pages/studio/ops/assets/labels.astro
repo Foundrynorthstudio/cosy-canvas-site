@@ -1,0 +1,56 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { assetDisplayName, qrImageUrl } from '../../../../lib/ops-assets';
+import { getOpsStore } from '../../../../lib/ops-store';
+
+const store = await getOpsStore();
+const idsParam = Astro.url.searchParams.get('ids') || '';
+const selected = new Set(idsParam.split(',').map((value) => value.trim()).filter(Boolean));
+const assets = (selected.size ? store.assets.filter((asset) => selected.has(asset.id)) : store.assets)
+  .slice()
+  .sort((a, b) => a.id.localeCompare(b.id));
+---
+
+<OpsShell
+  title="Labels"
+  tab="labels"
+  heading="QR labels"
+  intro="Print these, stick them on the kit, and the phone camera opens the asset page. No app needed."
+>
+  <button slot="actions" type="button" class="ops-btn" onclick="window.print()">Print</button>
+
+  <section class="print-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+    {
+      assets.map((asset) => {
+        const url = new URL(`/studio/ops/assets/${encodeURIComponent(asset.id)}`, Astro.url.origin).toString();
+        return (
+          <article class="label-card studio-panel rounded-2xl p-4 text-center break-inside-avoid">
+            <img src={qrImageUrl(url, 160)} alt="" width="160" height="160" class="mx-auto" />
+            <p class="font-mono text-sm font-black mt-2">{asset.id}</p>
+            <p class="text-[11px] text-stone-500 mt-1">{assetDisplayName(asset, store)}</p>
+          </article>
+        );
+      })
+    }
+  </section>
+</OpsShell>
+
+<style>
+  @media print {
+    :global(nav),
+    :global(header),
+    :global(.ops-tabs) {
+      display: none !important;
+    }
+    .print-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+    }
+    .label-card {
+      border: 1px solid #111;
+      box-shadow: none;
+      border-radius: 0.5rem;
+    }
+  }
+</style>
