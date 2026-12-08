@@ -2034,6 +2034,10 @@ const durnessSlots = upcomingDurnessSlots(takenDurnessMonthKeys(await getAllBook
             document.getElementById("modal-heading").innerText = "Secure Payment";
             document.getElementById("stripe-loading").classList.remove("hidden");
 
+            if (data.bookingRef && typeof window.trackMeta === "function") {
+                window.trackMeta("InitiateCheckout", undefined, { onceKey: `meta_ic_${data.bookingRef}` });
+            }
+
             const modalEl = document.getElementById("checkout-modal");
             const pk = modalEl.getAttribute("data-stripe-pk") || "";
 

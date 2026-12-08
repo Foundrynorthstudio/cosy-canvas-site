@@ -24,6 +24,8 @@ const isPreview = preview === "rat-race" && !sessionId;
 
 let booking: BookingDetails | null = null;
 let errorMsg = "";
+/** Stripe checkout metadata.type — Purchase only for initial booking pays. */
+let sessionType = "";
 const diyCollection = {
   hours: DEPOT.hoursShort,
   hoursNote: DEPOT.hoursNote,
@@ -58,6 +60,7 @@ if (isPreview) {
       const session = await stripe.checkout.sessions.retrieve(sessionId, {
         expand: ['payment_intent'],
       });
+      sessionType = String(session.metadata?.type || '');
       const captured = await capturePaidBooking(session, Astro.url.origin);
       if (captured) {
         booking = captured;
@@ -443,3 +446,21 @@ if (isPreview) {
     </div>
   </section>
 </Layout>
+
+{
+  booking && sessionId && !isPreview && sessionType !== 'balance' && sessionType !== 'concierge' && (
+    <script
+      define:vars={{
+        purchaseRef: booking.bookingRef,
+        purchaseValue: Number(booking.totalRentalPrice) || 0,
+      }}
+    >
+      import { trackMeta } from '../../scripts/meta-pixel';
+      trackMeta(
+        'Purchase',
+        { value: purchaseValue, currency: 'GBP' },
+        { onceKey: `meta_purchase_${purchaseRef}`, storage: 'local' },
+      );
+    </script>
+  )
+}
