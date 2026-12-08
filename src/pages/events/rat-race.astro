@@ -675,8 +675,17 @@ const group = RAT_RACE_TENT_META.group;
         document.getElementById('rr-stripe-placeholder').classList.remove('hidden');
         return;
       }
-      if (data.bookingRef && typeof window.trackMeta === 'function') {
-        window.trackMeta('InitiateCheckout', undefined, { onceKey: `meta_ic_${data.bookingRef}` });
+      if (data.bookingRef) {
+        if (typeof window.trackMeta === 'function') {
+          window.trackMeta('InitiateCheckout', undefined, { onceKey: `meta_ic_${data.bookingRef}` });
+        }
+        if (typeof window.trackGa === 'function') {
+          window.trackGa(
+            'begin_checkout',
+            { value: Number(data.totalDueToday) || 0, currency: 'GBP' },
+            { onceKey: `ga_ic_${data.bookingRef}` },
+          );
+        }
       }
       const pk = modal.getAttribute('data-stripe-pk') || '';
       const stripe = window.Stripe(pk);

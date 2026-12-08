@@ -455,11 +455,16 @@ if (isPreview) {
         purchaseValue: Number(booking.totalRentalPrice) || 0,
       }}
     >
-      import { trackMeta } from '../../scripts/meta-pixel';
+      import { trackGa, trackMeta } from '../../scripts/meta-pixel';
       trackMeta(
         'Purchase',
         { value: purchaseValue, currency: 'GBP' },
         { onceKey: `meta_purchase_${purchaseRef}`, storage: 'local' },
+      );
+      trackGa(
+        'purchase',
+        { transaction_id: purchaseRef, value: purchaseValue, currency: 'GBP' },
+        { onceKey: `ga_purchase_${purchaseRef}`, storage: 'local' },
       );
     </script>
   )
