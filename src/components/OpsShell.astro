@@ -1,0 +1,207 @@
+---
+import StudioLayout from '../layouts/StudioLayout.astro';
+import StudioNav from './StudioNav.astro';
+
+export type OpsTab =
+  | 'dashboard'
+  | 'jobs'
+  | 'capacity'
+  | 'buy-list'
+  | 'payments'
+  | 'tasks'
+  | 'site-visits'
+  | 'clients'
+  | 'rates'
+  | 'templates'
+  | 'inventory';
+
+interface Props {
+  title: string;
+  tab: OpsTab;
+  eyebrow?: string;
+  heading: string;
+  intro?: string;
+  wide?: boolean;
+  studioActive?: 'ops' | 'inventory';
+}
+
+const { title, tab, eyebrow = 'Cosy Ops', heading, intro, wide = false, studioActive = 'ops' } = Astro.props;
+
+const tabs: { id: OpsTab; label: string; href: string; icon: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', href: '/studio/ops', icon: 'fa-gauge-high' },
+  { id: 'jobs', label: 'Jobs', href: '/studio/ops/jobs', icon: 'fa-briefcase' },
+  { id: 'tasks', label: 'Tasks', href: '/studio/ops/tasks', icon: 'fa-list-check' },
+  { id: 'payments', label: 'Payments', href: '/studio/ops/payments', icon: 'fa-sterling-sign' },
+  { id: 'inventory', label: 'Stock', href: '/studio/inventory', icon: 'fa-boxes-stacked' },
+  { id: 'capacity', label: 'Capacity', href: '/studio/ops/capacity', icon: 'fa-calendar-days' },
+  { id: 'buy-list', label: 'Buy list', href: '/studio/ops/buy-list', icon: 'fa-cart-shopping' },
+  { id: 'site-visits', label: 'Site visits', href: '/studio/ops/site-visits', icon: 'fa-map-location-dot' },
+  { id: 'clients', label: 'Clients', href: '/studio/ops/clients', icon: 'fa-address-book' },
+  { id: 'rates', label: 'Rates', href: '/studio/ops/rates', icon: 'fa-tags' },
+  { id: 'templates', label: 'Templates', href: '/studio/ops/templates', icon: 'fa-envelope-open-text' },
+];
+---
+
+<StudioLayout title={`${title} · Cosy Ops`}>
+  <StudioNav active={studioActive} />
+  <div class:list={['mx-auto px-4 py-8 space-y-7', wide ? 'max-w-[96rem]' : 'max-w-7xl']}>
+    <nav class="ops-tabs -mx-4 px-4 overflow-x-auto" aria-label="Ops sections">
+      <div class="flex gap-2 min-w-max">
+        {
+          tabs.map((item) => (
+            <a
+              href={item.href}
+              aria-current={item.id === tab ? 'page' : undefined}
+              class:list={[
+                'inline-flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider border transition-colors',
+                item.id === tab
+                  ? 'bg-[#F7BA1E] border-[#F7BA1E] text-[#111111]'
+                  : 'bg-white/80 border-[#7D6E23]/20 text-stone-600 hover:border-[#F7BA1E]/60 hover:text-[#111111]',
+              ]}
+            >
+              <i class={`fa-solid ${item.icon} text-[10px]`}></i>
+              {item.label}
+            </a>
+          ))
+        }
+      </div>
+    </nav>
+
+    <header class="ops-rise flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+      <div>
+        <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">{eyebrow}</p>
+        <h1 class="font-display text-3xl md:text-4xl font-black mt-1 text-[#111111]">{heading}</h1>
+        {intro && <p class="text-stone-500 text-sm mt-2 max-w-3xl">{intro}</p>}
+      </div>
+      <div class="flex flex-wrap gap-3 items-center">
+        <slot name="actions" />
+      </div>
+    </header>
+
+    <slot />
+  </div>
+</StudioLayout>
+
+<script>
+  import '../scripts/ops-client';
+</script>
+
+<style is:global>
+  @keyframes ops-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .ops-rise {
+    animation: ops-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .ops-rise-2 {
+    animation: ops-rise 0.45s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .ops-rise-3 {
+    animation: ops-rise 0.45s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes ops-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .ops-bar {
+    transform-origin: left;
+    animation: ops-fill 0.8s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  [data-kanban-card] {
+    cursor: grab;
+  }
+  [data-kanban-card]:active {
+    cursor: grabbing;
+  }
+  .ops-input {
+    width: 100%;
+    border-radius: 0.75rem;
+    background: #fff;
+    border: 1px solid rgb(231 229 228);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: #111111;
+  }
+  .ops-input:focus {
+    outline: none;
+    border-color: #f7ba1e;
+    box-shadow: 0 0 0 3px rgb(247 186 30 / 0.25);
+  }
+  .ops-label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    color: rgb(120 113 108);
+    margin-bottom: 0.25rem;
+  }
+  .ops-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background: #f7ba1e;
+    color: #111111;
+    font-family: Montserrat, sans-serif;
+    font-weight: 800;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.75rem 1.25rem;
+    transition: filter 0.15s;
+  }
+  .ops-btn:hover {
+    filter: brightness(1.05);
+  }
+  .ops-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid rgb(125 110 35 / 0.3);
+    background: rgb(255 255 255 / 0.85);
+    color: #7d6e23;
+    font-family: Montserrat, sans-serif;
+    font-weight: 800;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.7rem 1.1rem;
+    transition: background 0.15s;
+  }
+  .ops-btn-ghost:hover {
+    background: rgb(247 186 30 / 0.12);
+  }
+  .ops-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 9999px;
+    color: rgb(185 28 28);
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.5rem 0.75rem;
+  }
+  .ops-btn-danger:hover {
+    background: rgb(254 226 226);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ops-rise,
+    .ops-rise-2,
+    .ops-rise-3,
+    .ops-bar {
+      animation: none;
+    }
+  }
+</style>

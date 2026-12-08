@@ -1,0 +1,79 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { formatDate, siteVisitProgress, tentsThatFit } from '../../../../lib/ops-metrics';
+import { getOpsStore } from '../../../../lib/ops-store';
+import { labelFor, LIVE_STAGES, SITE_VISIT_STATUSES } from '../../../../lib/ops-types';
+
+const store = await getOpsStore();
+const jobTitle = new Map(store.jobs.map((job) => [job.id, job.title]));
+const visits = [...store.siteVisits].sort((a, b) => (b.visitDate || '9999').localeCompare(a.visitDate || '9999'));
+const liveJobs = store.jobs.filter((job) => LIVE_STAGES.includes(job.stage)).sort((a, b) => a.title.localeCompare(b.title));
+const statusClass: Record<string, string> = {
+  to_book: 'bg-stone-100 text-stone-700',
+  booked: 'bg-sky-100 text-sky-900',
+  done: 'bg-amber-100 text-amber-900',
+  plan_sent: 'bg-emerald-100 text-emerald-800',
+};
+---
+
+<OpsShell title="Site visits" tab="site-visits" heading="Site visits" intro="Measure up, check ground and access, agree the practical things, then send the site plan.">
+  <section class="ops-rise-2 grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+    {visits.length === 0 && <p class="text-sm text-stone-500">No site visits yet.</p>}
+    {
+      visits.map((visit) => {
+        const progress = siteVisitProgress(visit);
+        const fit = tentsThatFit(visit.areaWidth, visit.areaLength);
+        return (
+          <a href={`/studio/ops/site-visits/${encodeURIComponent(visit.id)}`} class="studio-panel rounded-3xl p-5 block hover:border-[#F7BA1E]/60 transition-colors">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-display font-black text-[#111111]">{visit.title}</p>
+                <p class="text-[11px] text-stone-500 truncate">{visit.jobId ? jobTitle.get(visit.jobId) || 'Missing job' : 'No job linked'}</p>
+              </div>
+              <span class={`shrink-0 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${statusClass[visit.status]}`}>
+                {labelFor(SITE_VISIT_STATUSES, visit.status)}
+              </span>
+            </div>
+            <p class="text-sm text-stone-600 mt-3">{formatDate(visit.visitDate)}</p>
+            <p class="text-[11px] text-stone-500 mt-1">
+              {visit.areaWidth && visit.areaLength ? `${visit.areaWidth} × ${visit.areaLength} m · fits about ${fit} × 5m` : 'Area not measured'}
+            </p>
+            <div class="mt-3">
+              <div class="flex justify-between text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                <span>Checks</span>
+                <span>{progress.good}/{progress.total}</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-stone-200 mt-1 overflow-hidden">
+                <div class="ops-bar h-full bg-[#F7BA1E]" style={`width:${progress.pct}%`}></div>
+              </div>
+            </div>
+          </a>
+        );
+      })
+    }
+  </section>
+
+  <section class="ops-rise-3 studio-panel rounded-3xl p-6">
+    <h2 class="font-display text-lg font-black">New site visit</h2>
+    <form data-ops-save data-collection="siteVisits" data-message="Site visit created" data-redirect="/studio/ops/site-visits/{id}" class="mt-4 grid sm:grid-cols-4 gap-4 items-end">
+      <label class="sm:col-span-2">
+        <span class="ops-label">Title</span>
+        <input name="title" required class="ops-input" placeholder="Lintrose House site visit" />
+      </label>
+      <label>
+        <span class="ops-label">Job</span>
+        <select name="jobId" class="ops-input">
+          <option value="">— None —</option>
+          {liveJobs.map((job) => <option value={job.id}>{job.title}</option>)}
+        </select>
+      </label>
+      <label>
+        <span class="ops-label">Visit date</span>
+        <input type="date" name="visitDate" class="ops-input" />
+      </label>
+      <div class="sm:col-span-4">
+        <button type="submit" class="ops-btn"><i class="fa-solid fa-plus"></i> Create</button>
+      </div>
+    </form>
+  </section>
+</OpsShell>

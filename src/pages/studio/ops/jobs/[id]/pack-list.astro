@@ -1,0 +1,116 @@
+---
+import { formatDate, jobFinancials, vanLoad } from '../../../../../lib/ops-metrics';
+import { getOpsStore } from '../../../../../lib/ops-store';
+
+const store = await getOpsStore();
+const job = store.jobs.find((entry) => entry.id === Astro.params.id);
+if (!job) return Astro.redirect('/studio/ops/jobs');
+
+const fin = jobFinancials(store, job);
+const van = vanLoad(job, fin);
+const client = store.clients.find((entry) => entry.id === job.clientId);
+const itemById = new Map(store.inventory.map((item) => [item.id, item]));
+const groups = new Map<string, { name: string; qty: number; location: string; notes: string }[]>();
+for (const allocation of store.allocations.filter((entry) => entry.jobId === job.id)) {
+  const item = itemById.get(allocation.itemId);
+  const category = item?.category || 'Other';
+  const list = groups.get(category) || [];
+  list.push({ name: item?.name || 'Missing item', qty: allocation.qty, location: item?.location || '', notes: allocation.notes });
+  groups.set(category, list);
+}
+const latestVisit = store.siteVisits.filter((visit) => visit.jobId === job.id).sort((a, b) => b.visitDate.localeCompare(a.visitDate))[0];
+---
+
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Pack list · {job.title}</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f1ea; color: #111; }
+      .sheet { max-width: 820px; margin: 24px auto; background: #fff; padding: 40px 44px; border: 1px solid #e7e5e4; }
+      .kicker { color: #7d6e23; font-size: 11px; letter-spacing: 0.18em; font-weight: 800; text-transform: uppercase; margin: 0; }
+      h1 { font-size: 28px; margin: 8px 0 4px; }
+      .sub { color: #57534e; margin: 0 0 20px; }
+      .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 14px; margin-bottom: 24px; }
+      .meta span { color: #78716c; display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+      .group { break-inside: avoid; margin: 0 0 18px; padding-bottom: 12px; border-bottom: 1px solid #f0eee6; }
+      .group h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #7d6e23; margin: 0 0 8px; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px dotted #e7e5e4; font-size: 14px; }
+      .tick { width: 14px; height: 14px; border: 1.5px solid #111; margin-right: 10px; display: inline-block; vertical-align: -2px; }
+      .qty { font-weight: 700; white-space: nowrap; }
+      .muted { color: #78716c; font-size: 12px; }
+      .notes { background: #faf7ee; padding: 12px 14px; font-size: 13px; white-space: pre-wrap; }
+      .sign { display: flex; gap: 24px; margin-top: 28px; font-size: 12px; color: #57534e; }
+      .sign p { flex: 1; border-top: 1px solid #d6d3d1; padding-top: 8px; }
+      .toolbar { max-width: 820px; margin: 16px auto 0; display: flex; gap: 8px; justify-content: flex-end; }
+      .toolbar a, .toolbar button { border: 0; background: #f7ba1e; color: #111; font-weight: 800; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; padding: 10px 16px; border-radius: 999px; cursor: pointer; }
+      .toolbar .ghost { background: #111; color: #fff; }
+      @media print { body { background: #fff; } .toolbar { display: none; } .sheet { margin: 0; border: 0; padding: 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <a class="ghost" href={`/studio/ops/jobs/${encodeURIComponent(job.id)}#kit`}>Back to job</a>
+      <button type="button" onclick="window.print()">Print</button>
+    </div>
+    <main class="sheet">
+      <p class="kicker">Cosy Canvas Co. · Pack list</p>
+      <h1>{job.title}</h1>
+      <p class="sub">{client?.name}{client?.phone && ` · ${client.phone}`}</p>
+      <div class="meta">
+        <div><span>Set-up</span>{formatDate(job.setupDate)}</div>
+        <div><span>Arrival</span>{formatDate(job.arrivalDate)}</div>
+        <div><span>Take-down</span>{formatDate(job.takedownDate || job.departureDate)}</div>
+        <div><span>Van</span>{van.summary}</div>
+        <div><span>Venue</span>{job.venue || 'TBC'} {job.postcode}</div>
+        <div><span>what3words</span>{job.what3words || '—'}</div>
+        <div><span>Contact on the day</span>{job.contactOnDay || '—'}</div>
+        <div><span>Venue contact</span>{job.venueContact || '—'}</div>
+      </div>
+
+      {groups.size === 0 && <p class="muted">No kit allocated yet. Add kit on the job page.</p>}
+      {
+        [...groups.entries()].map(([category, items]) => (
+          <section class="group">
+            <h2>{category}</h2>
+            <ul>
+              {items.map((item) => (
+                <li>
+                  <span>
+                    <i class="tick"></i>
+                    {item.name}
+                    {item.notes && <span class="muted"> · {item.notes}</span>}
+                    {item.location && <span class="muted"> · {item.location}</span>}
+                  </span>
+                  <span class="qty">× {item.qty}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+
+      {
+        (job.venueRules || latestVisit?.agreedOnSite || latestVisit?.hazards) && (
+          <section class="group">
+            <h2>On site</h2>
+            {job.venueRules && <p class="notes">{job.venueRules}</p>}
+            {latestVisit?.agreedOnSite && <p class="notes">{latestVisit.agreedOnSite}</p>}
+            {latestVisit?.hazards && <p class="notes">Hazards: {latestVisit.hazards}</p>}
+          </section>
+        )
+      }
+
+      <div class="sign">
+        <p>Packed by</p>
+        <p>Checked by</p>
+        <p>Returned & counted</p>
+      </div>
+    </main>
+  </body>
+</html>

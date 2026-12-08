@@ -1,0 +1,118 @@
+---
+import StudioLayout from '../../layouts/StudioLayout.astro';
+import StudioNav from '../../components/StudioNav.astro';
+---
+
+<StudioLayout title="Meeting notes · Cosy Studio">
+  <StudioNav active="notes" />
+  <div class="max-w-3xl mx-auto px-4 py-10 space-y-8">
+    <div>
+      <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">Internal · unlisted</p>
+      <h1 class="font-display text-3xl md:text-4xl font-black mt-1 text-[#111111]">Meeting notes</h1>
+      <p class="text-stone-500 text-sm mt-2">
+        Cofounder catch-up — parked here until proper project tracking lands. Season year: 2027.
+      </p>
+    </div>
+
+    <a href="/studio/ops" class="flex items-center justify-between gap-4 rounded-3xl bg-[#111111] text-white p-5 hover:bg-black">
+      <span>
+        <span class="block text-[10px] uppercase tracking-[0.25em] font-bold text-[#F7BA1E]">Archived</span>
+        <span class="block text-sm mt-1 text-white/85">
+          These notes now live as jobs, tasks and payments in Cosy Ops, which replaces Airtable. Kept here for reference.
+        </span>
+      </span>
+      <span class="shrink-0 rounded-full bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider px-4 py-2">Open Ops</span>
+    </a>
+
+    <section class="studio-panel rounded-3xl p-6 space-y-4">
+      <h2 class="font-display text-lg font-black text-[#111111]">Confirmed — Gravel North</h2>
+      <dl class="grid sm:grid-cols-2 gap-3 text-sm text-stone-600">
+        <div class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
+          <dt class="font-bold text-[#111111] text-xs uppercase tracking-wider mb-1">Invoice</dt>
+          <dd>£29,250 total · deposit half (£14,625) · balance due 25 Jun 2027</dd>
+        </div>
+        <div class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
+          <dt class="font-bold text-[#111111] text-xs uppercase tracking-wider mb-1">Timeline</dt>
+          <dd>
+            Setup 16 Sep → handover ~midday 17 Sep → in use until teardown ~lunch 22 Sep (+ ~1 day tear-down).
+            Riders arrive Sun 19 Sep ~midday.
+          </dd>
+        </div>
+      </dl>
+      <div>
+        <p class="font-bold text-[#111111] text-xs uppercase tracking-wider mb-2">Kit</p>
+        <ul class="list-disc pl-5 text-sm text-stone-600 space-y-1">
+          <li>50× 5m bell tents including floor matting</li>
+          <li>100 single beds</li>
+          <li>13.5 tog duvet for each bed</li>
+          <li>Small mat next to each bed</li>
+          <li>100 bedside tables</li>
+          <li>5 fire pits</li>
+          <li>50 camping chairs</li>
+          <li>Lighting for all tents</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="studio-panel rounded-3xl p-6 space-y-2">
+      <h2 class="font-display text-lg font-black text-[#111111]">Confirmed — Rat Race</h2>
+      <p class="text-sm text-stone-600">
+        Already live on the site. Organiser chasing <strong class="text-[#111111]">10% commission</strong>.
+      </p>
+    </section>
+
+    <section class="studio-panel rounded-3xl p-6 space-y-5">
+      <h2 class="font-display text-lg font-black text-[#111111]">Weddings</h2>
+
+      <article class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-full bg-[#F7BA1E]/30 border border-[#F7BA1E]/50 px-2.5 py-0.5 text-[10px] uppercase tracking-wider font-bold text-[#111111]">Confirmed</span>
+          <h3 class="font-display font-black text-[#111111]">Charlotte &amp; Christopher</h3>
+        </div>
+        <p class="text-sm text-stone-600">
+          Weekend of 24 Jul · John Muir tipis. Guests check in Friday / leave Sunday → <strong class="text-[#111111]">setup Thursday</strong> (not Friday).
+          Baseline 5 tents; may grow depending on guest bookings sent out in advance.
+        </p>
+      </article>
+
+      <article class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-full bg-[#F7BA1E]/30 border border-[#F7BA1E]/50 px-2.5 py-0.5 text-[10px] uppercase tracking-wider font-bold text-[#111111]">Confirmed</span>
+          <h3 class="font-display font-black text-[#111111]">Connie &amp; Ben</h3>
+        </div>
+        <p class="text-sm text-stone-600">
+          28–30 May (setup 27 May) · Scoughall Farm, North Berwick (family farm). ~30 guests; booking link in place.
+        </p>
+        <ul class="list-disc pl-5 text-sm text-stone-600 space-y-1">
+          <li>4m — £300 for three nights (up to 2 guests)</li>
+          <li>5m — £375 for three nights (up to 4 guests)</li>
+          <li>6m — £450 for three nights (up to 6 guests)</li>
+          <li>Folding camp bed per guest, simple soft furnishings, lighting, matting included</li>
+        </ul>
+      </article>
+
+      <article class="rounded-2xl bg-white border border-dashed border-[#7D6E23]/30 p-4 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-full bg-white border border-[#7D6E23]/25 px-2.5 py-0.5 text-[10px] uppercase tracking-wider font-bold text-stone-500">Verbal</span>
+          <h3 class="font-display font-black text-[#111111]">Thomas &amp; Darcy</h3>
+        </div>
+        <p class="text-sm text-stone-600">
+          Same weekend as Charlotte &amp; Christopher · Lintrose House, Coupar Angus (family home).
+          ~20 tents (±10 → could be 10–30). Want a tent-setup demo; photograph for Cosy Canvas content as well.
+        </p>
+      </article>
+    </section>
+
+    <section class="studio-panel rounded-3xl p-6 space-y-3">
+      <h2 class="font-display text-lg font-black text-[#111111]">Open tasks</h2>
+      <ul class="space-y-2 text-sm text-stone-600">
+        <li class="flex gap-3 items-start"><span class="mt-0.5 text-[#7D6E23]">☐</span> Business cards</li>
+        <li class="flex gap-3 items-start"><span class="mt-0.5 text-[#7D6E23]">☐</span> PPE</li>
+        <li class="flex gap-3 items-start"><span class="mt-0.5 text-[#7D6E23]">☐</span> Uniforms</li>
+        <li class="flex gap-3 items-start"><span class="mt-0.5 text-[#7D6E23]">☐</span> Thomas &amp; Darcy tent demo (+ content photos)</li>
+        <li class="flex gap-3 items-start"><span class="mt-0.5 text-[#7D6E23]">☐</span> Charlotte &amp; Christopher guest booking flow → final tent count</li>
+        <li class="flex gap-3 items-start"><span class="mt-0.5 text-[#7D6E23]">☐</span> Connie &amp; Ben booking link / guest uptake</li>
+      </ul>
+    </section>
+  </div>
+</StudioLayout>

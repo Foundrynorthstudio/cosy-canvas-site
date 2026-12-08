@@ -1,0 +1,149 @@
+---
+import OpsShell from '../../../components/OpsShell.astro';
+import { addDays, daysBetween, formatDate, isTaskOverdue, taskDueDate, todayIso } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+import { LIVE_STAGES, OPS_OWNERS, TASK_STATUSES, type OpsOwner } from '../../../lib/ops-types';
+
+const store = await getOpsStore();
+const today = todayIso();
+const soon = addDays(today, 14);
+const ownerParam = Astro.url.searchParams.get('owner') || 'all';
+const owner = OPS_OWNERS.some((entry) => entry.id === ownerParam) ? (ownerParam as OpsOwner) : null;
+const jobById = new Map(store.jobs.map((job) => [job.id, job]));
+
+const tasks = store.tasks
+  .filter((task) => !owner || task.owner === owner)
+  .filter((task) => jobById.get(task.jobId)?.stage !== 'lost')
+  .map((task) => {
+    const job = jobById.get(task.jobId);
+    return { task, job, due: taskDueDate(task, job), overdue: isTaskOverdue(task, job, today) };
+  })
+  .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+
+const open = tasks.filter(({ task }) => task.status !== 'done');
+const columns = [
+  { id: 'overdue', title: 'Overdue', rows: open.filter((row) => row.overdue), tone: 'border-red-200 bg-red-50/60' },
+  { id: 'soon', title: 'Next 2 weeks', rows: open.filter((row) => !row.overdue && row.due && row.due <= soon), tone: 'border-amber-200 bg-amber-50/50' },
+  { id: 'later', title: 'Later', rows: open.filter((row) => !row.overdue && (!row.due || row.due > soon)), tone: 'border-[#7D6E23]/15 bg-[#EFE8DA]/50' },
+  {
+    id: 'done',
+    title: 'Done recently',
+    rows: tasks
+      .filter(({ task }) => task.status === 'done')
+      .sort((a, b) => b.task.completedAt.localeCompare(a.task.completedAt))
+      .slice(0, 15),
+    tone: 'border-stone-200 bg-stone-100/60',
+  },
+];
+const counts = Object.fromEntries(
+  OPS_OWNERS.map((entry) => [
+    entry.id,
+    store.tasks.filter(
+      (task) =>
+        task.owner === entry.id &&
+        jobById.get(task.jobId)?.stage !== 'lost' &&
+        isTaskOverdue(task, jobById.get(task.jobId), today),
+    ).length,
+  ]),
+);
+const liveJobs = store.jobs.filter((job) => LIVE_STAGES.includes(job.stage)).sort((a, b) => a.title.localeCompare(b.title));
+---
+
+<OpsShell title="Tasks" tab="tasks" heading="Tasks" intro="Checklist tasks from every job plus one-offs. Due dates count back from each job's arrival." wide>
+  <section class="ops-rise-2 flex flex-wrap gap-2">
+    <a
+      href="/studio/ops/tasks"
+      class:list={['rounded-full px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider border', !owner ? 'bg-[#111111] border-[#111111] text-white' : 'bg-white/80 border-[#7D6E23]/25 text-stone-600']}
+    >
+      Everyone
+    </a>
+    {
+      OPS_OWNERS.map((entry) => (
+        <a
+          href={`/studio/ops/tasks?owner=${entry.id}`}
+          class:list={[
+            'inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider border',
+            owner === entry.id ? 'bg-[#111111] border-[#111111] text-white' : 'bg-white/80 border-[#7D6E23]/25 text-stone-600',
+          ]}
+        >
+          {entry.label}
+          {counts[entry.id] > 0 && <span class="rounded-full bg-red-600 text-white px-1.5 text-[10px]">{counts[entry.id]}</span>}
+        </a>
+      ))
+    }
+  </section>
+
+  <section class="ops-rise-3 grid md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+    {
+      columns.map((column) => (
+        <div class={`rounded-3xl border p-3 ${column.tone}`}>
+          <div class="flex items-center justify-between px-1 pb-3">
+            <h2 class="font-display text-xs font-black uppercase tracking-wider">{column.title}</h2>
+            <span class="text-[11px] font-mono font-bold text-[#7D6E23]">{column.rows.length}</span>
+          </div>
+          <ul class="space-y-2">
+            {column.rows.length === 0 && <li class="text-[11px] text-stone-400 text-center py-6">Nothing here</li>}
+            {column.rows.map(({ task, job, due, overdue }) => (
+              <li class="rounded-2xl bg-white border border-stone-200 p-3" data-ops-record data-collection="tasks" data-id={task.id}>
+                <p class:list={['text-sm font-semibold leading-snug', task.status === 'done' && 'line-through text-stone-400']}>{task.title}</p>
+                {job && (
+                  <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}#tasks`} class="text-[11px] text-[#7D6E23] font-semibold hover:underline">
+                    {job.title}
+                  </a>
+                )}
+                <p class:list={['text-[11px] mt-0.5', overdue ? 'text-red-700 font-bold' : 'text-stone-500']}>
+                  {due ? (overdue ? `${daysBetween(due, today)}d late · ${formatDate(due, false)}` : `Due ${formatDate(due, false)}`) : 'No due date'}
+                </p>
+                {task.notes && task.status !== 'done' && (
+                  <details class="mt-1">
+                    <summary class="text-[11px] text-stone-500 cursor-pointer">How to</summary>
+                    <p class="text-[11px] text-stone-600 mt-1 whitespace-pre-line">{task.notes}</p>
+                  </details>
+                )}
+                {task.emailTemplateId && task.jobId && task.status !== 'done' && (
+                  <a
+                    href={`/studio/ops/templates/compose?job=${encodeURIComponent(task.jobId)}&template=${encodeURIComponent(task.emailTemplateId)}&task=${encodeURIComponent(task.id)}`}
+                    class="inline-block mt-1 text-[11px] font-bold text-[#7D6E23] hover:underline"
+                  >
+                    <i class="fa-solid fa-envelope mr-1"></i>Draft email
+                  </a>
+                )}
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                  <select name="owner" data-ops-autosave data-reload class="ops-input !py-1 !text-[11px]" aria-label="Owner">
+                    {OPS_OWNERS.map((entry) => <option value={entry.id} selected={entry.id === task.owner}>{entry.label}</option>)}
+                  </select>
+                  <select name="status" data-ops-autosave data-reload class="ops-input !py-1 !text-[11px]" aria-label="Status">
+                    {TASK_STATUSES.map((status) => <option value={status.id} selected={status.id === task.status}>{status.label}</option>)}
+                  </select>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </section>
+
+  <section class="studio-panel rounded-3xl p-6">
+    <h2 class="font-display text-lg font-black">Add a task</h2>
+    <form data-ops-save data-collection="tasks" data-message="Task added" class="mt-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      <label class="lg:col-span-2"><span class="ops-label">Task</span><input name="title" required class="ops-input" placeholder="Order business cards" /></label>
+      <label>
+        <span class="ops-label">Job</span>
+        <select name="jobId" class="ops-input">
+          <option value="">— Not job-specific —</option>
+          {liveJobs.map((job) => <option value={job.id}>{job.title}</option>)}
+        </select>
+      </label>
+      <label>
+        <span class="ops-label">Owner</span>
+        <select name="owner" class="ops-input">
+          {OPS_OWNERS.map((entry) => <option value={entry.id} selected={entry.id === (owner || 'jeremie')}>{entry.label}</option>)}
+        </select>
+      </label>
+      <label><span class="ops-label">Due</span><input type="date" name="dueDateOverride" class="ops-input" /></label>
+      <label class="sm:col-span-2 lg:col-span-5"><span class="ops-label">Notes</span><input name="notes" class="ops-input" /></label>
+      <div class="sm:col-span-2 lg:col-span-5"><button type="submit" class="ops-btn"><i class="fa-solid fa-plus"></i> Add task</button></div>
+    </form>
+  </section>
+</OpsShell>

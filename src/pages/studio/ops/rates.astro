@@ -1,0 +1,116 @@
+---
+import OpsShell from '../../../components/OpsShell.astro';
+import { formatGbp, rateUnitPrice } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+
+const store = await getOpsStore();
+const rates = [...store.rates].sort(
+  (a, b) => Number(b.active) - Number(a.active) || a.size.localeCompare(b.size) || a.name.localeCompare(b.name),
+);
+const usage = (rateId: string) => store.quoteLines.filter((line) => line.rateId === rateId).length;
+---
+
+<OpsShell title="Rates" tab="rates" heading="Rate card" intro="Per-night rates charge the first night plus each extra night. Package rates are a fixed price per tent, like the 3-night wedding package.">
+  <section class="ops-rise-2 studio-panel rounded-3xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-[#EFE8DA]/80 text-[10px] uppercase tracking-widest text-stone-600">
+          <tr>
+            <th class="text-left px-4 py-3">Name</th>
+            <th class="text-left px-2 py-3 w-20">Size</th>
+            <th class="text-left px-2 py-3 w-32">Pricing</th>
+            <th class="text-right px-2 py-3 w-24">1st night</th>
+            <th class="text-right px-2 py-3 w-24">Extra night</th>
+            <th class="text-right px-2 py-3 w-24">Package</th>
+            <th class="text-right px-2 py-3 w-20">Nights</th>
+            <th class="text-right px-2 py-3 w-20">Sleeps</th>
+            <th class="text-right px-2 py-3">2 nights</th>
+            <th class="text-center px-2 py-3">Active</th>
+            <th class="w-10"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone-200/70">
+          {
+            rates.map((rate) => (
+              <tr data-ops-record data-collection="rates" data-id={rate.id} class:list={[!rate.active && 'opacity-60']}>
+                <td class="px-4 py-2 min-w-[14rem]">
+                  <input name="name" value={rate.name} data-ops-autosave class="ops-input !py-1.5 font-semibold" />
+                  <input name="level" value={rate.level} placeholder="Level" data-ops-autosave class="ops-input !py-1 !text-xs mt-1" />
+                </td>
+                <td class="px-2 py-2">
+                  <select name="size" data-ops-autosave class="ops-input !py-1.5">
+                    {['4m', '5m', '6m'].map((size) => <option value={size} selected={size === rate.size}>{size}</option>)}
+                  </select>
+                </td>
+                <td class="px-2 py-2">
+                  <select name="pricingMode" data-ops-autosave data-reload class="ops-input !py-1.5">
+                    <option value="per_night" selected={rate.pricingMode === 'per_night'}>Per night</option>
+                    <option value="package" selected={rate.pricingMode === 'package'}>Package</option>
+                  </select>
+                </td>
+                <td class="px-2 py-2"><input name="firstNight" inputmode="decimal" value={rate.firstNight} data-ops-autosave data-reload class="ops-input !py-1.5 text-right" disabled={rate.pricingMode === 'package'} /></td>
+                <td class="px-2 py-2"><input name="extraNight" inputmode="decimal" value={rate.extraNight} data-ops-autosave data-reload class="ops-input !py-1.5 text-right" disabled={rate.pricingMode === 'package'} /></td>
+                <td class="px-2 py-2"><input name="packagePrice" inputmode="decimal" value={rate.packagePrice} data-ops-autosave data-reload class="ops-input !py-1.5 text-right" disabled={rate.pricingMode !== 'package'} /></td>
+                <td class="px-2 py-2"><input name="packageNights" type="number" min="0" value={rate.packageNights} data-ops-autosave class="ops-input !py-1.5 text-right" disabled={rate.pricingMode !== 'package'} /></td>
+                <td class="px-2 py-2"><input name="guestsPerTent" type="number" min="0" value={rate.guestsPerTent} data-ops-autosave class="ops-input !py-1.5 text-right" /></td>
+                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{formatGbp(rateUnitPrice(rate, 2))}</td>
+                <td class="px-2 py-2 text-center"><input type="checkbox" name="active" checked={rate.active} data-ops-autosave data-reload class="w-4 h-4 accent-[#7D6E23]" /></td>
+                <td class="px-2 py-2 text-right">
+                  {usage(rate.id) === 0 ? (
+                    <button type="button" data-ops-delete data-collection="rates" data-id={rate.id} data-confirm={`Delete ${rate.name}?`} class="text-stone-400 hover:text-red-600" aria-label="Delete rate">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  ) : (
+                    <span class="text-[10px] text-stone-400" title="Used on quotes">{usage(rate.id)}×</span>
+                  )}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ops-rise-3 grid lg:grid-cols-2 gap-6">
+    {
+      rates.filter((rate) => rate.active).length > 0 && (
+        <div class="studio-panel rounded-3xl p-6">
+          <h2 class="font-display text-lg font-black">What's included</h2>
+          <div class="mt-4 space-y-3">
+            {rates.filter((rate) => rate.active).map((rate) => (
+              <label class="block" data-ops-record data-collection="rates" data-id={rate.id}>
+                <span class="ops-label">{rate.name}</span>
+                <textarea name="whatsIncluded" rows="2" data-ops-autosave class="ops-input">{rate.whatsIncluded}</textarea>
+              </label>
+            ))}
+          </div>
+        </div>
+      )
+    }
+    <div class="studio-panel rounded-3xl p-6 self-start">
+      <h2 class="font-display text-lg font-black">Add rate</h2>
+      <form data-ops-save data-collection="rates" data-message="Rate added" class="mt-4 grid sm:grid-cols-2 gap-4">
+        <label class="sm:col-span-2"><span class="ops-label">Name</span><input name="name" required class="ops-input" placeholder="5m Deluxe" /></label>
+        <label>
+          <span class="ops-label">Size</span>
+          <select name="size" class="ops-input"><option>4m</option><option selected>5m</option><option>6m</option></select>
+        </label>
+        <label>
+          <span class="ops-label">Pricing</span>
+          <select name="pricingMode" class="ops-input">
+            <option value="per_night">Per night</option>
+            <option value="package">Package</option>
+          </select>
+        </label>
+        <label><span class="ops-label">First night £</span><input name="firstNight" inputmode="decimal" class="ops-input" /></label>
+        <label><span class="ops-label">Extra night £</span><input name="extraNight" inputmode="decimal" class="ops-input" /></label>
+        <label><span class="ops-label">Package £</span><input name="packagePrice" inputmode="decimal" class="ops-input" /></label>
+        <label><span class="ops-label">Package nights</span><input name="packageNights" type="number" min="0" class="ops-input" /></label>
+        <label><span class="ops-label">Sleeps</span><input name="guestsPerTent" type="number" min="0" class="ops-input" /></label>
+        <input type="hidden" name="active" value="true" />
+        <div class="sm:col-span-2"><button type="submit" class="ops-btn"><i class="fa-solid fa-plus"></i> Add rate</button></div>
+      </form>
+    </div>
+  </section>
+</OpsShell>

@@ -1,0 +1,185 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { getOpsStore } from '../../../../lib/ops-store';
+import { JOB_TYPES, labelFor, OPS_OWNERS } from '../../../../lib/ops-types';
+
+const store = await getOpsStore();
+const emailTemplates = [...store.emailTemplates].sort((a, b) => a.order - b.order);
+const checklist = [...store.checklistTemplates].sort((a, b) => a.order - b.order);
+const templateName = new Map(store.emailTemplates.map((template) => [template.id, template.name]));
+const timing = (weeks: number | null, days: number) =>
+  weeks == null ? `${days} day${days === 1 ? '' : 's'} after spawning` : weeks < 0 ? `${-weeks} week${weeks === -1 ? '' : 's'} after arrival` : weeks === 0 ? 'Arrival week' : `${weeks} week${weeks === 1 ? '' : 's'} before arrival`;
+const placeholders = [
+  'first name', 'first names', 'event name', 'date(s)', 'venue', 'deposit amount', 'deposit percent', 'invoice number', 'amount', 'due date', 'link',
+  'visit date', 'agreed on site', 'guest page link', 'bookings close', 'tents', 'balance amount', 'balance due date', 'setup date',
+  'arrival date', 'departure date',
+];
+---
+
+<OpsShell title="Templates" tab="templates" heading="Templates" intro="Email templates fill in from the job when you draft them. Checklist steps become tasks when you spawn a job's checklist.">
+  <section class="ops-rise-2 studio-panel rounded-3xl p-6">
+    <h2 class="font-display text-lg font-black">Email templates</h2>
+    <p class="text-[11px] text-stone-500 mt-1 max-w-3xl">
+      Placeholders that fill automatically: {placeholders.map((key) => `[${key}]`).join(' ')}. Wrap text in [Events: …] or [Weddings: …] to show it for that job type only. Anything else in brackets stays for you to fill in.
+    </p>
+    <div class="mt-4 space-y-2">
+      {
+        emailTemplates.map((template) => (
+          <details class="rounded-2xl bg-white border border-stone-200">
+            <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-semibold">{template.name}</span>
+              <span class="text-[11px] text-stone-500">{template.whenToSend} · {template.usedFor.map((type) => labelFor(JOB_TYPES, type)).join(', ')}</span>
+            </summary>
+            <form data-ops-save data-collection="emailTemplates" data-id={template.id} class="px-4 pb-4 space-y-3">
+              <div class="grid sm:grid-cols-3 gap-3">
+                <label><span class="ops-label">Name</span><input name="name" value={template.name} required class="ops-input" /></label>
+                <label><span class="ops-label">When to send</span><input name="whenToSend" value={template.whenToSend} class="ops-input" /></label>
+                <label><span class="ops-label">Order</span><input name="order" type="number" value={template.order} class="ops-input" /></label>
+              </div>
+              <fieldset>
+                <legend class="ops-label">Used for</legend>
+                <div class="flex flex-wrap gap-3">
+                  {JOB_TYPES.map((type) => (
+                    <label class="inline-flex items-center gap-1.5 text-sm">
+                      <input type="checkbox" name="usedFor" value={type.id} data-multi checked={template.usedFor.includes(type.id)} class="accent-[#7D6E23]" />
+                      {type.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label class="block"><span class="ops-label">Subject</span><input name="subject" value={template.subject} class="ops-input" /></label>
+              <label class="block"><span class="ops-label">Body</span><textarea name="body" rows="12" class="ops-input font-mono !text-[13px]">{template.body}</textarea></label>
+              <div class="flex items-center justify-between">
+                <button type="submit" class="ops-btn !py-2 !px-4">Save template</button>
+                <button type="button" class="ops-btn-danger" data-ops-delete data-collection="emailTemplates" data-id={template.id} data-confirm={`Delete ${template.name}?`}>
+                  Delete
+                </button>
+              </div>
+            </form>
+          </details>
+        ))
+      }
+    </div>
+    <details class="mt-4">
+      <summary class="text-xs font-bold text-[#7D6E23] cursor-pointer select-none">New email template</summary>
+      <form data-ops-save data-collection="emailTemplates" data-message="Template added" class="mt-3 space-y-3 rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
+        <div class="grid sm:grid-cols-2 gap-3">
+          <label><span class="ops-label">Name</span><input name="name" required class="ops-input" /></label>
+          <label><span class="ops-label">When to send</span><input name="whenToSend" class="ops-input" /></label>
+        </div>
+        <fieldset>
+          <legend class="ops-label">Used for</legend>
+          <div class="flex flex-wrap gap-3">
+            {JOB_TYPES.map((type) => (
+              <label class="inline-flex items-center gap-1.5 text-sm">
+                <input type="checkbox" name="usedFor" value={type.id} data-multi checked class="accent-[#7D6E23]" />
+                {type.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label class="block"><span class="ops-label">Subject</span><input name="subject" class="ops-input" /></label>
+        <label class="block"><span class="ops-label">Body</span><textarea name="body" rows="8" class="ops-input font-mono !text-[13px]">Hi [first name],</textarea></label>
+        <button type="submit" class="ops-btn !py-2 !px-4">Add template</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="ops-rise-3 studio-panel rounded-3xl p-6">
+    <h2 class="font-display text-lg font-black">Job checklist</h2>
+    <p class="text-[11px] text-stone-500 mt-1">Edits apply to checklists spawned from now on. Existing tasks keep their copy.</p>
+    <div class="mt-4 space-y-2">
+      {
+        checklist.map((step) => (
+          <details class="rounded-2xl bg-white border border-stone-200">
+            <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-semibold">{step.title}</span>
+              <span class="text-[11px] text-stone-500">
+                {timing(step.weeksBeforeArrival, step.daysAfterSpawn)} · {labelFor(OPS_OWNERS, step.owner)}
+                {step.emailTemplateId && ` · ${templateName.get(step.emailTemplateId) || 'email'}`}
+              </span>
+            </summary>
+            <form data-ops-save data-collection="checklistTemplates" data-id={step.id} class="px-4 pb-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <label class="sm:col-span-2"><span class="ops-label">Title</span><input name="title" value={step.title} required class="ops-input" /></label>
+              <label>
+                <span class="ops-label">Owner</span>
+                <select name="owner" class="ops-input">
+                  {OPS_OWNERS.map((owner) => <option value={owner.id} selected={owner.id === step.owner}>{owner.label}</option>)}
+                </select>
+              </label>
+              <label>
+                <span class="ops-label">Type</span>
+                <select name="type" class="ops-input">
+                  <option value="client_comms" selected={step.type === 'client_comms'}>Client comms</option>
+                  <option value="internal" selected={step.type === 'internal'}>Internal</option>
+                </select>
+              </label>
+              <label>
+                <span class="ops-label">Weeks before arrival</span>
+                <input name="weeksBeforeArrival" inputmode="numeric" value={step.weeksBeforeArrival ?? ''} placeholder="blank = after spawn" class="ops-input" />
+              </label>
+              <label>
+                <span class="ops-label">Or days after spawn</span>
+                <input name="daysAfterSpawn" type="number" min="0" value={step.daysAfterSpawn} class="ops-input" />
+              </label>
+              <label>
+                <span class="ops-label">Order</span>
+                <input name="order" type="number" value={step.order} class="ops-input" />
+              </label>
+              <label>
+                <span class="ops-label">Email template</span>
+                <select name="emailTemplateId" class="ops-input">
+                  <option value="">— None —</option>
+                  {emailTemplates.map((template) => <option value={template.id} selected={template.id === step.emailTemplateId}>{template.name}</option>)}
+                </select>
+              </label>
+              <fieldset class="sm:col-span-2 lg:col-span-4">
+                <legend class="ops-label">Used for</legend>
+                <div class="flex flex-wrap gap-3">
+                  {JOB_TYPES.map((type) => (
+                    <label class="inline-flex items-center gap-1.5 text-sm">
+                      <input type="checkbox" name="usedFor" value={type.id} data-multi checked={step.usedFor.includes(type.id)} class="accent-[#7D6E23]" />
+                      {type.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label class="sm:col-span-2 lg:col-span-4"><span class="ops-label">How to</span><textarea name="howTo" rows="3" class="ops-input">{step.howTo}</textarea></label>
+              <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-between">
+                <button type="submit" class="ops-btn !py-2 !px-4">Save step</button>
+                <button type="button" class="ops-btn-danger" data-ops-delete data-collection="checklistTemplates" data-id={step.id} data-confirm={`Delete ${step.title}?`}>
+                  Delete
+                </button>
+              </div>
+            </form>
+          </details>
+        ))
+      }
+    </div>
+    <details class="mt-4">
+      <summary class="text-xs font-bold text-[#7D6E23] cursor-pointer select-none">New checklist step</summary>
+      <form data-ops-save data-collection="checklistTemplates" data-message="Step added" class="mt-3 grid sm:grid-cols-4 gap-3 items-end rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
+        <label class="sm:col-span-2"><span class="ops-label">Title</span><input name="title" required class="ops-input" /></label>
+        <label><span class="ops-label">Weeks before arrival</span><input name="weeksBeforeArrival" inputmode="numeric" class="ops-input" /></label>
+        <label>
+          <span class="ops-label">Owner</span>
+          <select name="owner" class="ops-input">
+            {OPS_OWNERS.map((owner) => <option value={owner.id}>{owner.label}</option>)}
+          </select>
+        </label>
+        <fieldset class="sm:col-span-4">
+          <legend class="ops-label">Used for</legend>
+          <div class="flex flex-wrap gap-3">
+            {JOB_TYPES.map((type) => (
+              <label class="inline-flex items-center gap-1.5 text-sm">
+                <input type="checkbox" name="usedFor" value={type.id} data-multi checked class="accent-[#7D6E23]" />
+                {type.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button type="submit" class="ops-btn !py-2 !px-4">Add step</button>
+      </form>
+    </details>
+  </section>
+</OpsShell>

@@ -1,0 +1,188 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { getAllBookings } from '../../../../lib/booking-store';
+import { formatDate, formatGbp, jobFinancials } from '../../../../lib/ops-metrics';
+import { getOpsStore } from '../../../../lib/ops-store';
+import { JOB_STAGES, JOB_TYPES, labelFor, LIVE_STAGES } from '../../../../lib/ops-types';
+
+const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
+const view = Astro.url.searchParams.get('view') || 'live';
+const views = [
+  { id: 'live', label: 'Live' },
+  { id: 'closed', label: 'Closed' },
+  { id: 'lost', label: 'Lost' },
+  { id: 'all', label: 'All' },
+];
+const clients = [...store.clients].sort((a, b) => a.name.localeCompare(b.name));
+const clientName = (id: string) => store.clients.find((client) => client.id === id)?.name || '—';
+
+const rows = store.jobs
+  .filter((job) =>
+    view === 'all' ? true : view === 'live' ? LIVE_STAGES.includes(job.stage) : job.stage === view,
+  )
+  .map((job) => ({ job, fin: jobFinancials(store, job, bookings) }))
+  .sort((a, b) => (a.job.arrivalDate || '9999').localeCompare(b.job.arrivalDate || '9999'));
+
+const totals = rows.reduce(
+  (sum, { fin }) => ({
+    quote: sum.quote + fin.quoteTotal,
+    paid: sum.paid + fin.paidToDate,
+    collect: sum.collect + fin.stillToCollect,
+    tents: sum.tents + fin.tents,
+  }),
+  { quote: 0, paid: 0, collect: 0, tents: 0 },
+);
+const stageClass: Record<string, string> = {
+  enquiry: 'bg-stone-100 text-stone-700',
+  quote: 'bg-sky-100 text-sky-900',
+  agreement_sent: 'bg-amber-100 text-amber-900',
+  confirmed: 'bg-emerald-100 text-emerald-800',
+  closed: 'bg-stone-200 text-stone-700',
+  lost: 'bg-red-100 text-red-800',
+};
+---
+
+<OpsShell title="Jobs" tab="jobs" heading="Jobs" intro="Weddings, events, festivals and corporate work. Each job holds its quote, payments, kit, tasks and site visit.">
+  <section class="ops-rise-2 flex flex-wrap gap-2">
+    {
+      views.map((item) => (
+        <a
+          href={`/studio/ops/jobs?view=${item.id}`}
+          class:list={[
+            'rounded-full px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider border',
+            item.id === view ? 'bg-[#111111] border-[#111111] text-white' : 'bg-white/80 border-[#7D6E23]/25 text-stone-600 hover:text-[#111111]',
+          ]}
+        >
+          {item.label}
+        </a>
+      ))
+    }
+  </section>
+
+  <section class="ops-rise-2 studio-panel rounded-3xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-[#EFE8DA]/80 text-[10px] uppercase tracking-widest text-stone-600">
+          <tr>
+            <th class="text-left px-4 py-3">Job</th>
+            <th class="text-left px-3 py-3">Stage</th>
+            <th class="text-left px-3 py-3">Arrival</th>
+            <th class="text-right px-3 py-3">Tents</th>
+            <th class="text-right px-3 py-3">Total</th>
+            <th class="text-right px-3 py-3">Paid</th>
+            <th class="text-right px-4 py-3">To collect</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone-200/70">
+          {
+            rows.length === 0 && (
+              <tr>
+                <td colspan="7" class="px-4 py-10 text-center text-stone-500">
+                  No jobs in this view.
+                </td>
+              </tr>
+            )
+          }
+          {
+            rows.map(({ job, fin }) => (
+              <tr class="hover:bg-[#F7BA1E]/5">
+                <td class="px-4 py-3">
+                  <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="font-semibold text-[#111111] hover:text-[#7D6E23]">
+                    {job.title}
+                  </a>
+                  <p class="text-[11px] text-stone-500">
+                    {clientName(job.clientId)} · {labelFor(JOB_TYPES, job.type)}
+                    {job.venue && <> · {job.venue}</>}
+                  </p>
+                </td>
+                <td class="px-3 py-3">
+                  <span class={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${stageClass[job.stage]}`}>
+                    {labelFor(JOB_STAGES, job.stage)}
+                  </span>
+                </td>
+                <td class="px-3 py-3 whitespace-nowrap text-stone-600">{formatDate(job.arrivalDate)}</td>
+                <td class="px-3 py-3 text-right tabular-nums">
+                  {fin.tents}
+                  {fin.tentsAreEstimate && <span class="text-stone-400">~</span>}
+                </td>
+                <td class="px-3 py-3 text-right tabular-nums font-semibold">{formatGbp(fin.quoteTotal)}</td>
+                <td class="px-3 py-3 text-right tabular-nums text-emerald-700">{formatGbp(fin.paidToDate)}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{formatGbp(fin.stillToCollect)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+        {
+          rows.length > 0 && (
+            <tfoot class="bg-[#FAF7EE] text-xs font-bold">
+              <tr>
+                <td class="px-4 py-3" colspan="3">
+                  {rows.length} job{rows.length === 1 ? '' : 's'}
+                </td>
+                <td class="px-3 py-3 text-right tabular-nums">{totals.tents}</td>
+                <td class="px-3 py-3 text-right tabular-nums">{formatGbp(totals.quote)}</td>
+                <td class="px-3 py-3 text-right tabular-nums">{formatGbp(totals.paid)}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{formatGbp(totals.collect)}</td>
+              </tr>
+            </tfoot>
+          )
+        }
+      </table>
+    </div>
+  </section>
+
+  <section id="new-job" class="ops-rise-3 studio-panel rounded-3xl p-6 scroll-mt-24">
+    <h2 class="font-display text-lg font-black">New job</h2>
+    <p class="text-sm text-stone-500 mt-1">Start with the basics. Quote, payments and kit live on the job page.</p>
+    <form data-ops-save data-endpoint="/api/studio/ops/jobs/new" data-message="Job created" class="mt-5 grid md:grid-cols-4 gap-4">
+      <label class="md:col-span-2">
+        <span class="ops-label">Job title</span>
+        <input name="title" required class="ops-input" placeholder="Sarah & Tom wedding" />
+      </label>
+      <label>
+        <span class="ops-label">Type</span>
+        <select name="type" class="ops-input">
+          {JOB_TYPES.map((type) => <option value={type.id}>{type.label}</option>)}
+        </select>
+      </label>
+      <label>
+        <span class="ops-label">Arrival date</span>
+        <input type="date" name="arrivalDate" class="ops-input" />
+      </label>
+      <label class="md:col-span-2">
+        <span class="ops-label">Existing client</span>
+        <select name="clientId" class="ops-input">
+          <option value="">— None, or add a new one —</option>
+          {clients.map((client) => <option value={client.id}>{client.name}{client.organisation && ` · ${client.organisation}`}</option>)}
+        </select>
+      </label>
+      <label>
+        <span class="ops-label">Or new client name</span>
+        <input name="newClientName" class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">New client email</span>
+        <input type="email" name="newClientEmail" class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Venue</span>
+        <input name="venue" class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Guests</span>
+        <input type="number" min="0" name="guests" class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Tents (estimate)</span>
+        <input type="number" min="0" name="tentsEstimate" class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Where they found us</span>
+        <input name="newClientSource" class="ops-input" placeholder="Instagram, referral…" />
+      </label>
+      <div class="md:col-span-4">
+        <button type="submit" class="ops-btn"><i class="fa-solid fa-plus"></i> Create job</button>
+      </div>
+    </form>
+  </section>
+</OpsShell>

@@ -1,0 +1,91 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { mergeTemplate } from '../../../../lib/ops-mail';
+import { getOpsStore } from '../../../../lib/ops-store';
+import { JOB_STAGES, labelFor } from '../../../../lib/ops-types';
+
+const store = await getOpsStore();
+const params = Astro.url.searchParams;
+const job = store.jobs.find((entry) => entry.id === params.get('job'));
+const template = store.emailTemplates.find((entry) => entry.id === params.get('template'));
+const task = store.tasks.find((entry) => entry.id === params.get('task'));
+const payment = store.payments.find((entry) => entry.id === params.get('payment') && entry.jobId === job?.id);
+const merged = job && template ? mergeTemplate(store, template, { job, payment }) : null;
+const jobs = [...store.jobs].sort((a, b) => a.title.localeCompare(b.title));
+const templates = [...store.emailTemplates]
+  .filter((entry) => !job || entry.usedFor.includes(job.type))
+  .sort((a, b) => a.order - b.order);
+const backHref = job ? `/studio/ops/jobs/${encodeURIComponent(job.id)}${task ? '#tasks' : ''}` : '/studio/ops/templates';
+---
+
+<OpsShell title="Draft email" tab="templates" eyebrow={job ? job.title : 'Email'} heading={template ? template.name : 'Draft an email'} intro={template?.whenToSend}>
+  <a slot="actions" href={backHref} class="ops-btn-ghost"><i class="fa-solid fa-arrow-left"></i> Back</a>
+
+  <form method="GET" class="ops-rise-2 studio-panel rounded-3xl p-5 grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+    <label>
+      <span class="ops-label">Job</span>
+      <select name="job" class="ops-input" required>
+        <option value="">Choose a job</option>
+        {jobs.map((entry) => <option value={entry.id} selected={entry.id === job?.id}>{entry.title} · {labelFor(JOB_STAGES, entry.stage)}</option>)}
+      </select>
+    </label>
+    <label>
+      <span class="ops-label">Template</span>
+      <select name="template" class="ops-input" required>
+        <option value="">Choose a template</option>
+        {templates.map((entry) => <option value={entry.id} selected={entry.id === template?.id}>{entry.name}</option>)}
+      </select>
+    </label>
+    {task && <input type="hidden" name="task" value={task.id} />}
+    <button type="submit" class="ops-btn-ghost !py-2.5">Fill in</button>
+  </form>
+
+  {
+    merged && job && template && (
+      <form id="compose-form" class="ops-rise-3 studio-panel rounded-3xl p-6 space-y-4" onsubmit="return false">
+        <input type="hidden" name="jobId" value={job.id} />
+        <input type="hidden" name="templateId" value={template.id} />
+        {task && <input type="hidden" name="taskId" value={task.id} />}
+        {merged.unfilled.length > 0 && (
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p class="font-bold">Fill these in before sending:</p>
+            <p class="mt-1">{merged.unfilled.map((key) => `[${key}]`).join('  ')}</p>
+          </div>
+        )}
+        <label class="block">
+          <span class="ops-label">To</span>
+          <input name="to" type="email" value={merged.to} required class="ops-input" />
+        </label>
+        <label class="block">
+          <span class="ops-label">Subject</span>
+          <input id="compose-subject" name="subject" value={merged.subject} required class="ops-input" />
+        </label>
+        <label class="block">
+          <span class="ops-label">Message</span>
+          <textarea id="compose-body" name="body" rows="18" class="ops-input !text-[14px] leading-relaxed">{merged.body}</textarea>
+        </label>
+        <p class="text-[11px] text-stone-500">Sent from hello@cosycanvasco.com with a copy to the shared inbox. Blank lines become paragraphs and lines starting with "- " become bullets.</p>
+        <div class="flex flex-wrap gap-3">
+          <button
+            type="button"
+            class="ops-btn"
+            data-ops-action
+            data-endpoint="/api/studio/ops/mail/send"
+            data-form="compose-form"
+            data-confirm="Send this email now?"
+            data-redirect={backHref}
+          >
+            <i class="fa-solid fa-paper-plane"></i> Send
+          </button>
+          <button type="button" class="ops-btn-ghost" data-ops-copy="compose-body"><i class="fa-regular fa-copy"></i> Copy message</button>
+          <button type="button" class="ops-btn-ghost" data-ops-copy="compose-subject">Copy subject</button>
+          {merged.to && (
+            <a href={`mailto:${merged.to}?subject=${encodeURIComponent(merged.subject)}&body=${encodeURIComponent(merged.body)}`} class="ops-btn-ghost">
+              Open in mail app
+            </a>
+          )}
+        </div>
+      </form>
+    )
+  }
+</OpsShell>

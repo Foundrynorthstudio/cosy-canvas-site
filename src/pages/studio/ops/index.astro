@@ -1,0 +1,285 @@
+---
+import OpsShell from '../../../components/OpsShell.astro';
+import { getAllBookings } from '../../../lib/booking-store';
+import {
+  addDays,
+  daysBetween,
+  formatDate,
+  formatGbp,
+  isTaskOverdue,
+  jobFinancials,
+  nextStep,
+  opsKpis,
+  PAYMENT_STATUS_CLASS,
+  PAYMENT_STATUS_LABEL,
+  paymentStatus,
+  taskDueDate,
+  todayIso,
+  unpaidPayments,
+  vanLoad,
+} from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+import { JOB_STAGES, JOB_TYPES, labelFor, OPS_OWNERS, SITE_VISIT_STATUSES } from '../../../lib/ops-types';
+
+const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
+const today = todayIso();
+const kpis = opsKpis(store, bookings);
+const clientName = (id: string) => store.clients.find((client) => client.id === id)?.name || 'No client';
+const jobById = new Map(store.jobs.map((job) => [job.id, job]));
+
+const cards = store.jobs
+  .map((job) => {
+    const fin = jobFinancials(store, job, bookings);
+    return { job, fin, van: vanLoad(job, fin), next: nextStep(store, job, fin) };
+  })
+  .sort((a, b) => (a.job.arrivalDate || '9999').localeCompare(b.job.arrivalDate || '9999'));
+
+const columns = JOB_STAGES.map((stage) => ({ ...stage, cards: cards.filter((card) => card.job.stage === stage.id) }));
+
+const overdueTasks = store.tasks
+  .filter((task) => jobById.get(task.jobId)?.stage !== 'lost' && isTaskOverdue(task, jobById.get(task.jobId), today))
+  .map((task) => ({ task, due: taskDueDate(task, jobById.get(task.jobId)) }))
+  .sort((a, b) => a.due.localeCompare(b.due));
+
+const unpaid = unpaidPayments(store).slice(0, 8);
+const visits = store.siteVisits
+  .filter((visit) => visit.status !== 'plan_sent')
+  .sort((a, b) => (a.visitDate || '9999').localeCompare(b.visitDate || '9999'))
+  .slice(0, 5);
+const horizon = addDays(today, 120);
+const setups = cards
+  .filter(({ job }) => (job.stage === 'confirmed' || job.stage === 'agreement_sent') && (job.setupDate || job.arrivalDate))
+  .filter(({ job }) => {
+    const start = job.setupDate || job.arrivalDate;
+    return start >= today && start <= horizon;
+  })
+  .slice(0, 6);
+
+const tiles = [
+  { label: 'Live jobs', value: String(kpis.liveJobs), hint: 'Enquiry to confirmed' },
+  { label: 'Pipeline', value: formatGbp(kpis.pipelineValue), hint: 'All live jobs' },
+  { label: 'Net of commission', value: formatGbp(kpis.netOfCommission), hint: 'After organiser cuts' },
+  { label: 'Still to collect', value: formatGbp(kpis.stillToCollect), hint: 'Quotes minus paid' },
+  { label: 'Tents in play', value: String(kpis.tentsInPlay), hint: 'Quoted or estimated' },
+  {
+    label: 'Overdue',
+    value: formatGbp(kpis.overdueAmount),
+    hint: `${kpis.overdueCount} payment${kpis.overdueCount === 1 ? '' : 's'} · ${overdueTasks.length} task${overdueTasks.length === 1 ? '' : 's'}`,
+    alert: kpis.overdueCount > 0 || overdueTasks.length > 0,
+  },
+];
+---
+
+<OpsShell title="Dashboard" tab="dashboard" heading="Ops dashboard" intro="Every job from first enquiry to close-out. Drag a card to change its stage." wide>
+  <a slot="actions" href="/studio/ops/jobs#new-job" class="ops-btn"><i class="fa-solid fa-plus"></i> New job</a>
+
+  <section class="ops-rise-2 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+    {
+      tiles.map((tile) => (
+        <div class:list={['studio-tile rounded-2xl p-4', tile.alert && 'border-red-200 bg-red-50/70']}>
+          <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">{tile.label}</p>
+          <p class:list={['font-display text-2xl font-black mt-1 tabular-nums', tile.alert ? 'text-red-700' : 'text-[#111111]']}>{tile.value}</p>
+          <p class="text-[11px] text-stone-500 mt-0.5">{tile.hint}</p>
+        </div>
+      ))
+    }
+  </section>
+
+  <div class="grid grid-cols-1 gap-6 items-start">
+    <section class="ops-rise-3 min-w-0">
+      <div class="relative overflow-x-auto pb-3 -mx-1 px-1">
+        <div class="grid grid-flow-col auto-cols-[minmax(12.5rem,1fr)] gap-3">
+          {
+            columns.map((column) => (
+              <div
+                data-kanban-column
+                data-stage={column.id}
+                data-label={column.label}
+                class:list={[
+                  'rounded-3xl p-3 min-h-[24rem] border transition-shadow',
+                  column.id === 'lost' || column.id === 'closed' ? 'bg-stone-100/70 border-stone-200' : 'bg-[#EFE8DA]/70 border-[#7D6E23]/15',
+                ]}
+              >
+                <div class="flex items-center justify-between px-1 pb-3">
+                  <p class="font-display text-xs font-black uppercase tracking-wider text-[#111111]">{column.label}</p>
+                  <span data-kanban-count class="text-[11px] font-mono font-bold text-[#7D6E23]">
+                    {column.cards.length}
+                  </span>
+                </div>
+                <div data-kanban-list class="space-y-2.5">
+                  {column.cards.map(({ job, fin, van, next }) => (
+                    <article
+                      data-kanban-card
+                      data-id={job.id}
+                      draggable="true"
+                      class="rounded-2xl bg-white border border-stone-200 p-3.5 shadow-sm hover:border-[#F7BA1E]/70 transition-colors"
+                    >
+                      <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="block">
+                        <p class="font-display font-black text-sm text-[#111111] leading-snug">{job.title}</p>
+                        <p class="text-[11px] text-stone-500 mt-0.5 truncate">
+                          {clientName(job.clientId)} · {labelFor(JOB_TYPES, job.type)}
+                        </p>
+                      </a>
+                      <p class="text-[11px] text-stone-600 mt-2">
+                        {job.arrivalDate ? formatDate(job.arrivalDate) : 'Dates TBC'}
+                        {fin.daysToGo != null && fin.daysToGo >= 0 && <span class="text-stone-400"> · {fin.daysToGo}d to go</span>}
+                      </p>
+                      <div class="flex items-center justify-between gap-2 mt-2">
+                        <span class="font-display font-black text-sm tabular-nums">{formatGbp(fin.quoteTotal)}</span>
+                        {fin.commissionAmount > 0 && (
+                          <span class="text-[10px] text-stone-500">net {formatGbp(fin.quoteTotal - fin.commissionAmount)}</span>
+                        )}
+                      </div>
+                      <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F7BA1E]/15 border border-[#F7BA1E]/30 px-2 py-0.5 text-[10px] text-stone-700">
+                        <i class="fa-solid fa-truck text-[#7D6E23]"></i>
+                        {van.summary}
+                      </p>
+                      <p class="text-[11px] text-stone-500 mt-2 line-clamp-2">{next.text}</p>
+                      <label class="sr-only" for={`move-${job.id}`}>Move {job.title}</label>
+                      <select
+                        id={`move-${job.id}`}
+                        data-kanban-move
+                        class="mt-2 w-full rounded-lg border border-stone-200 bg-stone-50 text-[11px] px-2 py-1"
+                      >
+                        {JOB_STAGES.map((stage) => (
+                          <option value={stage.id} selected={stage.id === job.stage}>
+                            {stage.label}
+                          </option>
+                        ))}
+                      </select>
+                    </article>
+                  ))}
+                </div>
+                <p data-kanban-empty class:list={['text-[11px] text-stone-400 text-center py-8', column.cards.length > 0 && 'hidden']}>
+                  Drop a job here
+                </p>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <aside class="ops-rise-3 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section class="studio-panel rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-base font-black">Overdue tasks</h2>
+          <a href="/studio/ops/tasks" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">Board</a>
+        </div>
+        {
+          overdueTasks.length === 0 ? (
+            <p class="text-sm text-stone-500">Nothing overdue.</p>
+          ) : (
+            <ul class="space-y-2">
+              {overdueTasks.slice(0, 6).map(({ task, due }) => (
+                <li class="rounded-xl bg-red-50 border border-red-100 px-3 py-2">
+                  <a href={task.jobId ? `/studio/ops/jobs/${encodeURIComponent(task.jobId)}#tasks` : '/studio/ops/tasks'} class="block">
+                    <p class="text-sm font-semibold text-[#111111] leading-snug">{task.title}</p>
+                    <p class="text-[11px] text-red-700 mt-0.5">
+                      {daysBetween(due, today)}d late · {labelFor(OPS_OWNERS, task.owner)}
+                      {task.jobId && <span class="text-stone-500"> · {jobById.get(task.jobId)?.title}</span>}
+                    </p>
+                  </a>
+                </li>
+              ))}
+              {overdueTasks.length > 6 && <li class="text-[11px] text-stone-500 px-1">+{overdueTasks.length - 6} more on the board</li>}
+            </ul>
+          )
+        }
+      </section>
+
+      <section class="studio-panel rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-base font-black">Money in</h2>
+          <a href="/studio/ops/payments" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">Ledger</a>
+        </div>
+        {
+          unpaid.length === 0 ? (
+            <p class="text-sm text-stone-500">No unpaid invoices.</p>
+          ) : (
+            <ul class="space-y-2">
+              {unpaid.map((payment) => {
+                const status = paymentStatus(payment, today);
+                return (
+                  <li class="rounded-xl bg-white border border-stone-200 px-3 py-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <a href={`/studio/ops/jobs/${encodeURIComponent(payment.jobId)}#payments`} class="min-w-0">
+                        <p class="text-sm font-semibold truncate">
+                          {payment.invoiceNo} · {jobById.get(payment.jobId)?.title || 'Job'}
+                        </p>
+                        <p class="text-[11px] text-stone-500">
+                          {formatGbp(payment.amount)} · due {formatDate(payment.dueDate, false)}
+                        </p>
+                      </a>
+                      <span class={`shrink-0 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full border ${PAYMENT_STATUS_CLASS[status]}`}>
+                        {PAYMENT_STATUS_LABEL[status]}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      data-ops-action
+                      data-endpoint={`/api/studio/ops/payments/${encodeURIComponent(payment.id)}/actions`}
+                      data-payload={JSON.stringify({ action: 'mark-paid' })}
+                      data-confirm={`Mark ${payment.invoiceNo} (${formatGbp(payment.amount)}) as paid today?`}
+                      class="mt-2 text-[10px] font-extrabold uppercase tracking-wider text-[#7D6E23] hover:text-[#111111]"
+                    >
+                      Mark paid
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        }
+      </section>
+
+      <section class="studio-panel rounded-3xl p-5">
+        <h2 class="font-display text-base font-black mb-3">Next set-ups</h2>
+        {
+          setups.length === 0 ? (
+            <p class="text-sm text-stone-500">No set-ups in the next 4 months.</p>
+          ) : (
+            <ul class="space-y-2">
+              {setups.map(({ job, van }) => (
+                <li>
+                  <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="block rounded-xl bg-[#FAF7EE] border border-[#7D6E23]/15 px-3 py-2 hover:border-[#F7BA1E]">
+                    <p class="text-sm font-semibold">{job.title}</p>
+                    <p class="text-[11px] text-stone-600 mt-0.5">
+                      <i class="fa-solid fa-truck text-[#7D6E23] mr-1"></i>
+                      {van.summary}
+                    </p>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </section>
+
+      <section class="studio-panel rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-base font-black">Site visits</h2>
+          <a href="/studio/ops/site-visits" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">All</a>
+        </div>
+        {
+          visits.length === 0 ? (
+            <p class="text-sm text-stone-500">No visits waiting.</p>
+          ) : (
+            <ul class="space-y-2">
+              {visits.map((visit) => (
+                <li>
+                  <a href={`/studio/ops/site-visits/${encodeURIComponent(visit.id)}`} class="block rounded-xl bg-white border border-stone-200 px-3 py-2 hover:border-[#F7BA1E]">
+                    <p class="text-sm font-semibold">{visit.title}</p>
+                    <p class="text-[11px] text-stone-500">
+                      {formatDate(visit.visitDate)} · {labelFor(SITE_VISIT_STATUSES, visit.status)}
+                    </p>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </section>
+    </aside>
+  </div>
+</OpsShell>

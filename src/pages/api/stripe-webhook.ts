@@ -7,6 +7,7 @@ import {
 } from '../../lib/booking-capture';
 import { getStripeSecretKeyAsync } from '../../lib/stripe-client';
 import { runtimeSecret } from '../../lib/cloud-kv';
+import { captureOpsCheckout, captureOpsInvoice, isOpsCheckoutSession, isOpsInvoice } from '../../lib/ops-stripe';
 
 export const POST: APIRoute = async ({ request, url }) => {
   const stripeSecretKey = await getStripeSecretKeyAsync();
@@ -36,6 +37,28 @@ export const POST: APIRoute = async ({ request, url }) => {
   } catch (err: any) {
     console.error(`[Webhook Signature Verification Failed]`, err.message);
     return new Response(`Webhook Error: ${err.message}`, { status: 400 });
+  }
+
+  // Cosy Ops invoices and payment links. Handled first and returned, so guest booking capture never sees them.
+  if (event.type === 'checkout.session.completed' || event.type === 'invoice.paid') {
+    try {
+      if (event.type === 'checkout.session.completed') {
+        const session = event.data.object as Stripe.Checkout.Session;
+        if (await isOpsCheckoutSession(session)) {
+          await captureOpsCheckout(session);
+          return new Response(JSON.stringify({ received: true, ops: true }), { status: 200 });
+        }
+      } else {
+        const invoice = event.data.object as Stripe.Invoice;
+        if (isOpsInvoice(invoice)) {
+          await captureOpsInvoice(invoice);
+          return new Response(JSON.stringify({ received: true, ops: true }), { status: 200 });
+        }
+      }
+    } catch (error) {
+      console.error('[Webhook] Failed to capture Ops payment', error);
+      return new Response(JSON.stringify({ error: 'ops capture failed' }), { status: 500 });
+    }
   }
 
   if (event.type === 'checkout.session.completed') {

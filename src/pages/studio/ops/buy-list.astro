@@ -1,0 +1,103 @@
+---
+import OpsShell from '../../../components/OpsShell.astro';
+import { getAllBookings } from '../../../lib/booking-store';
+import { buyList, formatDate, formatGbp, ORDER_LEAD_DAYS, todayIso } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+
+const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
+const rows = buyList(store, bookings);
+const today = todayIso();
+const uncounted = rows.filter((row) => row.usable == null);
+const short = rows.filter((row) => row.usable != null && row.shortCommitted > 0);
+const pipelineOnly = rows.filter((row) => row.usable != null && row.shortCommitted === 0 && row.shortAll > 0);
+const covered = rows.filter((row) => row.usable != null && row.shortAll === 0);
+const spend = short.reduce((sum, row) => sum + row.cost, 0);
+const pipelineSpend = pipelineOnly.reduce((sum, row) => sum + row.shortAll * (row.item.unitCost || 0), 0);
+
+const sections = [
+  { id: 'count', title: 'Count these first', intro: 'We need these but have no count on file, so shortfalls assume none owned.', rows: uncounted, tone: 'amber' },
+  { id: 'short', title: 'Buy for confirmed work', intro: 'Agreed and confirmed jobs plus guest stays need more than we have.', rows: short, tone: 'red' },
+  { id: 'pipeline', title: 'Buy if the pipeline lands', intro: 'Only short if enquiries and quotes convert.', rows: pipelineOnly, tone: 'stone' },
+  { id: 'covered', title: 'Covered', intro: 'Enough stock for everything in the pipeline.', rows: covered, tone: 'green' },
+];
+---
+
+<OpsShell title="Buy list" tab="buy-list" heading="Buy list" intro={`Peak daily demand over the next 18 months against usable stock (owned minus in repair). Order-by dates allow ${ORDER_LEAD_DAYS} days for delivery.`}>
+  <section class="ops-rise-2 grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div class:list={['studio-tile rounded-2xl p-4', uncounted.length > 0 && 'border-amber-200 bg-amber-50/70']}>
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Need counting</p>
+      <p class="font-display text-2xl font-black mt-1">{uncounted.length}</p>
+    </div>
+    <div class:list={['studio-tile rounded-2xl p-4', short.length > 0 && 'border-red-200 bg-red-50/70']}>
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Short for confirmed</p>
+      <p class="font-display text-2xl font-black mt-1">{short.length}</p>
+    </div>
+    <div class="studio-tile rounded-2xl p-4">
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Confirmed spend</p>
+      <p class="font-display text-2xl font-black mt-1 tabular-nums">{formatGbp(spend)}</p>
+    </div>
+    <div class="studio-tile rounded-2xl p-4">
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">If pipeline lands</p>
+      <p class="font-display text-2xl font-black mt-1 tabular-nums">+{formatGbp(pipelineSpend)}</p>
+    </div>
+  </section>
+
+  {
+    sections
+      .filter((section) => section.rows.length > 0)
+      .map((section) => (
+        <section class="ops-rise-3 studio-panel rounded-3xl overflow-hidden">
+          <div class="px-5 pt-5 pb-3">
+            <h2 class="font-display text-lg font-black">{section.title}</h2>
+            <p class="text-[11px] text-stone-500 mt-0.5">{section.intro}</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="text-[10px] uppercase tracking-widest text-stone-500 bg-[#EFE8DA]/60">
+                <tr>
+                  <th class="text-left px-5 py-2">Item</th>
+                  <th class="text-right px-2 py-2">Usable</th>
+                  <th class="text-right px-2 py-2">Confirmed peak</th>
+                  <th class="text-right px-2 py-2">Pipeline peak</th>
+                  <th class="text-right px-2 py-2">Buy (confirmed)</th>
+                  <th class="text-right px-2 py-2">Buy (pipeline)</th>
+                  <th class="text-left px-2 py-2">Order by</th>
+                  <th class="text-right px-5 py-2">Cost</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-200/70">
+                {section.rows.map((row) => (
+                  <tr class="align-top">
+                    <td class="px-5 py-2.5">
+                      <a href={`/studio/inventory#edit-${row.item.id}`} class="font-semibold hover:text-[#7D6E23]">{row.item.name}</a>
+                      <p class="text-[10px] text-stone-400 mt-0.5 max-w-md">{row.drivers.join(' · ')}</p>
+                    </td>
+                    <td class="px-2 py-2.5 text-right tabular-nums">
+                      {row.usable ?? <span class="text-[10px] font-bold uppercase text-amber-700">Count needed</span>}
+                    </td>
+                    <td class="px-2 py-2.5 text-right tabular-nums">
+                      {row.peakCommitted}
+                      {row.peakCommittedDate && <span class="block text-[10px] text-stone-400">{formatDate(row.peakCommittedDate, false)}</span>}
+                    </td>
+                    <td class="px-2 py-2.5 text-right tabular-nums">
+                      {row.peakAll}
+                      {row.peakAllDate && <span class="block text-[10px] text-stone-400">{formatDate(row.peakAllDate, false)}</span>}
+                    </td>
+                    <td class:list={['px-2 py-2.5 text-right tabular-nums font-bold', row.shortCommitted > 0 && 'text-red-700']}>{row.shortCommitted || '—'}</td>
+                    <td class="px-2 py-2.5 text-right tabular-nums text-stone-600">{row.shortAll || '—'}</td>
+                    <td class:list={['px-2 py-2.5 whitespace-nowrap', row.orderBy && row.orderBy < today && 'text-red-700 font-bold']}>
+                      {row.orderBy ? formatDate(row.orderBy, false) : '—'}
+                    </td>
+                    <td class="px-5 py-2.5 text-right tabular-nums whitespace-nowrap">
+                      {formatGbp((row.shortCommitted || row.shortAll) * (row.item.unitCost || 0))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))
+  }
+  {rows.length === 0 && <p class="text-sm text-stone-500">No kit demand in the next 18 months.</p>}
+</OpsShell>

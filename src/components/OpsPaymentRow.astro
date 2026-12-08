@@ -1,0 +1,170 @@
+---
+import { formatDate, formatGbp, PAYMENT_STATUS_CLASS, PAYMENT_STATUS_LABEL, paymentStatus } from '../lib/ops-metrics';
+import { labelFor, PAYMENT_METHODS, PAYMENT_TYPES, type OpsPayment } from '../lib/ops-types';
+
+interface Props {
+  payment: OpsPayment;
+  jobTitle?: string;
+  jobId?: string;
+  stripeReady: boolean;
+}
+
+const { payment, jobTitle, jobId, stripeReady } = Astro.props;
+const status = paymentStatus(payment);
+const endpoint = `/api/studio/ops/payments/${encodeURIComponent(payment.id)}/actions`;
+const act = (action: string) => JSON.stringify({ action });
+const hasStripe = Boolean(payment.stripeInvoiceId || payment.stripePaymentLinkId);
+const isRefund = payment.type === 'refund';
+const editId = `pay-edit-${payment.id}`;
+---
+
+<li class="rounded-2xl bg-white border border-stone-200 p-4" data-ops-record data-collection="payments" data-id={payment.id}>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <p class="font-display font-black text-[#111111]">
+        {payment.invoiceNo}
+        <span class="font-sans font-semibold text-stone-500 text-sm"> · {labelFor(PAYMENT_TYPES, payment.type)}</span>
+      </p>
+      {
+        jobTitle && jobId && (
+          <a href={`/studio/ops/jobs/${encodeURIComponent(jobId)}#payments`} class="text-[11px] text-[#7D6E23] font-semibold hover:underline">
+            {jobTitle}
+          </a>
+        )
+      }
+      <p class="text-[11px] text-stone-500 mt-0.5">
+        {payment.payer || 'No payer'}{payment.payerEmail && ` · ${payment.payerEmail}`}
+      </p>
+    </div>
+    <div class="text-right">
+      <p class="font-display text-xl font-black tabular-nums">{isRefund ? '−' : ''}{formatGbp(payment.amount, true)}</p>
+      <span class={`inline-block mt-1 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full border ${PAYMENT_STATUS_CLASS[status]}`}>
+        {PAYMENT_STATUS_LABEL[status]}
+      </span>
+    </div>
+  </div>
+
+  <p class="text-[11px] text-stone-600 mt-2 flex flex-wrap gap-x-4 gap-y-1">
+    <span>Invoiced {formatDate(payment.invoiceDate, false)}</span>
+    <span>Due {formatDate(payment.dueDate, false)}</span>
+    {payment.paidDate && <span class="text-emerald-700 font-semibold">Paid {formatDate(payment.paidDate, false)}{payment.method && ` · ${labelFor(PAYMENT_METHODS, payment.method)}`}</span>}
+    {payment.sentAt && <span>Sent {formatDate(payment.sentAt.slice(0, 10), false)}</span>}
+    {payment.lastReminderAt && <span>Reminded {formatDate(payment.lastReminderAt.slice(0, 10), false)}</span>}
+  </p>
+
+  {
+    (payment.hostedInvoiceUrl || payment.checkoutUrl) && (
+      <p class="text-[11px] mt-2 flex flex-wrap gap-3">
+        {payment.hostedInvoiceUrl && (
+          <a href={payment.hostedInvoiceUrl} target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline">
+            <i class="fa-solid fa-file-invoice mr-1"></i>Stripe invoice
+          </a>
+        )}
+        {payment.checkoutUrl && (
+          <a href={payment.checkoutUrl} target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline">
+            <i class="fa-solid fa-link mr-1"></i>Payment link
+          </a>
+        )}
+      </p>
+    )
+  }
+
+  <div class="flex flex-wrap gap-2 mt-3">
+    {
+      !payment.paidDate && !isRefund && (
+        <>
+          {!payment.stripePaymentLinkId && (
+            <button type="button" class="ops-btn-ghost !py-1.5 !px-3 !text-[10px]" data-ops-action data-endpoint={endpoint} data-payload={act('send-invoice')} disabled={!stripeReady || !payment.payerEmail} data-confirm={payment.stripeInvoiceId ? `Re-send Stripe invoice ${payment.invoiceNo} to ${payment.payerEmail}?` : `Create and email a Stripe invoice for ${formatGbp(payment.amount, true)} to ${payment.payerEmail}?`} title={!payment.payerEmail ? 'Add a payer email first' : ''}>
+              <i class="fa-solid fa-file-invoice"></i>
+              {payment.stripeInvoiceId ? 'Re-send invoice' : 'Send Stripe invoice'}
+            </button>
+          )}
+          {!payment.stripeInvoiceId && (
+            <button type="button" class="ops-btn-ghost !py-1.5 !px-3 !text-[10px]" data-ops-action data-endpoint={endpoint} data-payload={act('send-link')} disabled={!stripeReady || !payment.payerEmail} data-confirm={`${payment.stripePaymentLinkId ? 'Re-send' : 'Create and email'} a payment link for ${formatGbp(payment.amount, true)} to ${payment.payerEmail}?`} title={!payment.payerEmail ? 'Add a payer email first' : ''}>
+              <i class="fa-solid fa-link"></i>
+              {payment.stripePaymentLinkId ? 'Re-send link' : 'Send payment link'}
+            </button>
+          )}
+          {hasStripe && (
+            <button type="button" class="ops-btn-ghost !py-1.5 !px-3 !text-[10px]" data-ops-action data-endpoint={endpoint} data-payload={act('remind')} data-confirm={`Email a payment reminder to ${payment.payerEmail}?`}>
+              <i class="fa-solid fa-bell"></i> Remind
+            </button>
+          )}
+          <button type="button" class="ops-btn-ghost !py-1.5 !px-3 !text-[10px]" data-ops-action data-endpoint={endpoint} data-payload={JSON.stringify({ action: 'mark-paid' })} data-form={editId} data-confirm={`Mark ${payment.invoiceNo} as paid? ${hasStripe ? 'The Stripe invoice/link will be closed.' : ''}`}>
+            <i class="fa-solid fa-check"></i> Mark paid
+          </button>
+          {hasStripe && (
+            <button type="button" class="ops-btn-danger" data-ops-action data-endpoint={endpoint} data-payload={act('cancel-stripe')} data-confirm="Void the Stripe invoice / deactivate the link? The payment row stays so you can resend another way.">
+              Cancel Stripe
+            </button>
+          )}
+        </>
+      )
+    }
+    {
+      payment.paidDate && !payment.stripeInvoiceId && !payment.stripePaymentLinkId && (
+        <button type="button" class="ops-btn-danger" data-ops-action data-endpoint={endpoint} data-payload={act('mark-unpaid')} data-confirm="Clear the paid date?">
+          Undo paid
+        </button>
+      )
+    }
+  </div>
+
+  <details class="mt-3 group">
+    <summary class="text-[11px] font-bold text-stone-500 cursor-pointer select-none hover:text-[#111111]">Edit details</summary>
+    <form id={editId} data-ops-save data-collection="payments" data-id={payment.id} class="mt-3 grid sm:grid-cols-3 gap-3">
+      <label>
+        <span class="ops-label">Type</span>
+        <select name="type" class="ops-input" disabled={hasStripe}>
+          {PAYMENT_TYPES.map((type) => <option value={type.id} selected={type.id === payment.type}>{type.label}</option>)}
+        </select>
+      </label>
+      <label>
+        <span class="ops-label">Amount (£)</span>
+        <input name="amount" inputmode="decimal" value={payment.amount} class="ops-input" disabled={hasStripe} title={hasStripe ? 'Cancel the Stripe invoice/link to change the amount' : ''} />
+      </label>
+      <label>
+        <span class="ops-label">Method</span>
+        <select name="method" class="ops-input">
+          {PAYMENT_METHODS.map((method) => <option value={method.id} selected={method.id === payment.method}>{method.label}</option>)}
+        </select>
+      </label>
+      <label>
+        <span class="ops-label">Payer</span>
+        <input name="payer" value={payment.payer} class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Payer email</span>
+        <input type="email" name="payerEmail" value={payment.payerEmail} class="ops-input" disabled={hasStripe} />
+      </label>
+      <label>
+        <span class="ops-label">Invoice file URL</span>
+        <input name="invoiceFileUrl" value={payment.invoiceFileUrl} class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Invoice date</span>
+        <input type="date" name="invoiceDate" value={payment.invoiceDate} class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Due date</span>
+        <input type="date" name="dueDate" value={payment.dueDate} class="ops-input" />
+      </label>
+      <label>
+        <span class="ops-label">Paid date</span>
+        <input type="date" name="paidDate" value={payment.paidDate} class="ops-input" disabled={hasStripe && !payment.paidDate} />
+      </label>
+      <label class="sm:col-span-3">
+        <span class="ops-label">Notes</span>
+        <textarea name="notes" rows="2" class="ops-input">{payment.notes}</textarea>
+      </label>
+      <div class="sm:col-span-3 flex flex-wrap items-center justify-between gap-2">
+        <button type="submit" class="ops-btn !py-2 !px-4">Save payment</button>
+        {!hasStripe && !payment.paidDate && (
+          <button type="button" class="ops-btn-danger" data-ops-delete data-collection="payments" data-id={payment.id} data-confirm={`Delete ${payment.invoiceNo}?`}>
+            Delete
+          </button>
+        )}
+      </div>
+    </form>
+  </details>
+</li>

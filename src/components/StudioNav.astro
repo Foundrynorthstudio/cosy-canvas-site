@@ -2,7 +2,7 @@
 import { parseStudioSession, STUDIO_COOKIE } from '../lib/journal-auth';
 
 interface Props {
-  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics';
+  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics' | 'notes' | 'ops';
 }
 const { active } = Astro.props;
 const session = parseStudioSession(Astro.cookies.get(STUDIO_COOKIE)?.value);
@@ -12,6 +12,7 @@ const session = parseStudioSession(Astro.cookies.get(STUDIO_COOKIE)?.value);
   <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
     <a href="/studio/bookings" class="font-display font-black text-sm tracking-wide text-[#111111]">Cosy Studio</a>
     <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs uppercase tracking-wider font-bold">
+      <a href="/studio/ops" class={active === 'ops' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Ops</a>
       <a href="/studio/bookings" class={active === 'bookings' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Bookings</a>
       <a href="/studio/guests" class={active === 'guests' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Guests</a>
       <a href="/studio/inventory" class={active === 'inventory' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Inventory</a>

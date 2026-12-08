@@ -1,0 +1,92 @@
+---
+import OpsPaymentRow from '../../../components/OpsPaymentRow.astro';
+import OpsShell from '../../../components/OpsShell.astro';
+import { daysBetween, formatGbp, paymentSignedAmount, paymentStatus, todayIso } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+import { getStripeAsync } from '../../../lib/stripe-client';
+
+const [store, stripe] = await Promise.all([getOpsStore(), getStripeAsync()]);
+const today = todayIso();
+const view = Astro.url.searchParams.get('view') || 'unpaid';
+const jobTitle = new Map(store.jobs.map((job) => [job.id, job.title]));
+
+const unpaid = store.payments.filter((payment) => !payment.paidDate && payment.type !== 'refund');
+const lateDays = (dueDate: string) => (dueDate && dueDate < today ? daysBetween(dueDate, today) : 0);
+const buckets = [
+  { label: 'Not due yet', match: (_days: number, due: string) => !due || due >= today },
+  { label: '1–30 days late', match: (days: number) => days >= 1 && days <= 30 },
+  { label: '31–60 days late', match: (days: number) => days > 30 && days <= 60 },
+  { label: '60+ days late', match: (days: number) => days > 60 },
+].map((bucket) => {
+  const rows = unpaid.filter((payment) => bucket.match(lateDays(payment.dueDate), payment.dueDate));
+  return { label: bucket.label, count: rows.length, total: rows.reduce((sum, payment) => sum + payment.amount, 0) };
+});
+
+const views = [
+  { id: 'unpaid', label: 'Unpaid' },
+  { id: 'overdue', label: 'Overdue' },
+  { id: 'paid', label: 'Paid' },
+  { id: 'all', label: 'All' },
+];
+const rows = store.payments
+  .filter((payment) => {
+    if (view === 'all') return true;
+    if (view === 'paid') return Boolean(payment.paidDate);
+    if (view === 'overdue') return paymentStatus(payment, today) === 'overdue';
+    return !payment.paidDate;
+  })
+  .sort((a, b) =>
+    view === 'paid'
+      ? b.paidDate.localeCompare(a.paidDate)
+      : (a.dueDate || '9999').localeCompare(b.dueDate || '9999'),
+  );
+
+const collected = store.payments.filter((payment) => payment.paidDate).reduce((sum, payment) => sum + paymentSignedAmount(payment), 0);
+---
+
+<OpsShell title="Payments" tab="payments" heading="Payments" intro="Every deposit, balance, extra and refund across jobs. Stripe invoices and links mark themselves paid when the client pays.">
+  <section class="ops-rise-2 grid grid-cols-2 lg:grid-cols-5 gap-3">
+    {
+      buckets.map((bucket, index) => (
+        <div class:list={['studio-tile rounded-2xl p-4', index >= 2 && bucket.count > 0 && 'border-red-200 bg-red-50/70']}>
+          <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">{bucket.label}</p>
+          <p class:list={['font-display text-2xl font-black mt-1 tabular-nums', index >= 1 && bucket.count > 0 && 'text-red-700']}>{formatGbp(bucket.total)}</p>
+          <p class="text-[11px] text-stone-500">{bucket.count} invoice{bucket.count === 1 ? '' : 's'}</p>
+        </div>
+      ))
+    }
+    <div class="studio-tile rounded-2xl p-4 border-emerald-200 bg-emerald-50/70">
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Collected</p>
+      <p class="font-display text-2xl font-black mt-1 tabular-nums text-emerald-800">{formatGbp(collected)}</p>
+      <p class="text-[11px] text-stone-500">All time, net of refunds</p>
+    </div>
+  </section>
+
+  <section class="ops-rise-2 flex flex-wrap gap-2">
+    {
+      views.map((item) => (
+        <a
+          href={`/studio/ops/payments?view=${item.id}`}
+          class:list={[
+            'rounded-full px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider border',
+            item.id === view ? 'bg-[#111111] border-[#111111] text-white' : 'bg-white/80 border-[#7D6E23]/25 text-stone-600 hover:text-[#111111]',
+          ]}
+        >
+          {item.label}
+        </a>
+      ))
+    }
+  </section>
+
+  {!stripe && <p class="text-sm text-amber-700 font-semibold">Stripe keys are not configured here, so Stripe buttons are disabled. Manual mark-paid still works.</p>}
+
+  <ul class="ops-rise-3 grid lg:grid-cols-2 gap-3">
+    {rows.length === 0 && <li class="text-sm text-stone-500">Nothing in this view.</li>}
+    {
+      rows.map((payment) => (
+        <OpsPaymentRow payment={payment} jobId={payment.jobId} jobTitle={jobTitle.get(payment.jobId) || 'Missing job'} stripeReady={Boolean(stripe)} />
+      ))
+    }
+  </ul>
+  <p class="text-[11px] text-stone-500">To add a payment, open the job and use the Payments section.</p>
+</OpsShell>

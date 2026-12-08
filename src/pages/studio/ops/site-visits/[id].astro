@@ -1,0 +1,147 @@
+---
+import OpsShell from '../../../../components/OpsShell.astro';
+import { FIVE_M_PITCH_METRES, formatDate, siteVisitProgress, tentsThatFit } from '../../../../lib/ops-metrics';
+import { getOpsStore } from '../../../../lib/ops-store';
+import {
+  GROUND_TYPES,
+  POWER_OPTIONS,
+  SIGNAL_OPTIONS,
+  SITE_VISIT_CHECKS,
+  SITE_VISIT_STATUSES,
+  TOILET_OPTIONS,
+} from '../../../../lib/ops-types';
+
+const store = await getOpsStore();
+const visit = store.siteVisits.find((entry) => entry.id === Astro.params.id);
+if (!visit) return Astro.redirect('/studio/ops/site-visits');
+
+const job = store.jobs.find((entry) => entry.id === visit.jobId);
+const jobs = [...store.jobs].sort((a, b) => a.title.localeCompare(b.title));
+const progress = siteVisitProgress(visit);
+const fit = tentsThatFit(visit.areaWidth, visit.areaLength);
+const groups = [...new Set(SITE_VISIT_CHECKS.map((check) => check.group))].map((group) => ({
+  group,
+  checks: SITE_VISIT_CHECKS.filter((check) => check.group === group),
+}));
+const quotedTents = job
+  ? store.quoteLines.filter((line) => line.jobId === job.id).reduce((sum, line) => sum + line.tents, 0) || job.tentsEstimate
+  : 0;
+const select = (name: string, options: string[], value: string) => ({ name, options, value });
+const selects = [
+  { label: 'Ground type', ...select('groundType', GROUND_TYPES, visit.groundType) },
+  { label: 'Power', ...select('power', POWER_OPTIONS, visit.power) },
+  { label: 'Toilets', ...select('toilets', TOILET_OPTIONS, visit.toilets) },
+  { label: 'Phone signal', ...select('phoneSignal', SIGNAL_OPTIONS, visit.phoneSignal) },
+];
+const composeBase = job ? `/studio/ops/templates/compose?job=${encodeURIComponent(job.id)}&template=` : '';
+---
+
+<OpsShell title={visit.title} tab="site-visits" eyebrow={job ? job.title : 'Site visit'} heading={visit.title}>
+  <a slot="actions" href="/studio/ops/site-visits" class="ops-btn-ghost"><i class="fa-solid fa-arrow-left"></i> All visits</a>
+  {job && <a slot="actions" href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="ops-btn-ghost">Open job</a>}
+
+  <form data-ops-save data-collection="siteVisits" data-id={visit.id} class="grid xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
+    <div class="space-y-6 min-w-0">
+      <section class="ops-rise-2 studio-panel rounded-3xl p-6">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <label class="sm:col-span-2"><span class="ops-label">Title</span><input name="title" value={visit.title} required class="ops-input" /></label>
+          <label>
+            <span class="ops-label">Job</span>
+            <select name="jobId" class="ops-input">
+              <option value="">— None —</option>
+              {jobs.map((entry) => <option value={entry.id} selected={entry.id === visit.jobId}>{entry.title}</option>)}
+            </select>
+          </label>
+          <label><span class="ops-label">Visit date</span><input type="date" name="visitDate" value={visit.visitDate} class="ops-input" /></label>
+          <label>
+            <span class="ops-label">Status</span>
+            <select name="status" class="ops-input">
+              {SITE_VISIT_STATUSES.map((status) => <option value={status.id} selected={status.id === visit.status}>{status.label}</option>)}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="ops-rise-3 studio-panel rounded-3xl p-6">
+        <h2 class="font-display text-lg font-black">The site</h2>
+        <div class="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <label><span class="ops-label">Area width (m)</span><input name="areaWidth" inputmode="decimal" value={visit.areaWidth || ''} class="ops-input" /></label>
+          <label><span class="ops-label">Area length (m)</span><input name="areaLength" inputmode="decimal" value={visit.areaLength || ''} class="ops-input" /></label>
+          <label><span class="ops-label">Carry from van (m)</span><input name="carryDistance" inputmode="decimal" value={visit.carryDistance || ''} class="ops-input" /></label>
+          <label><span class="ops-label">Power distance (m)</span><input name="powerDistance" inputmode="decimal" value={visit.powerDistance || ''} class="ops-input" /></label>
+          {selects.map((field) => (
+            <label>
+              <span class="ops-label">{field.label}</span>
+              <select name={field.name} class="ops-input">
+                {field.options.map((option) => <option value={option} selected={option === field.value}>{option || '—'}</option>)}
+              </select>
+            </label>
+          ))}
+          <label><span class="ops-label">Prevailing wind</span><input name="prevailingWind" value={visit.prevailingWind} class="ops-input" placeholder="SW" /></label>
+          <label class="sm:col-span-3"><span class="ops-label">Corner what3words</span><input name="cornerW3w" value={visit.cornerW3w} class="ops-input" placeholder="///one.two.three, …" /></label>
+          <label class="sm:col-span-2"><span class="ops-label">Photos URL</span><input name="photosUrl" value={visit.photosUrl} class="ops-input" /></label>
+          <label class="sm:col-span-2"><span class="ops-label">Sketch / plan URL</span><input name="sketchUrl" value={visit.sketchUrl} class="ops-input" /></label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6">
+        <h2 class="font-display text-lg font-black">Checklist</h2>
+        <div class="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {groups.map(({ group, checks }) => (
+            <fieldset>
+              <legend class="text-[10px] uppercase tracking-widest font-bold text-[#7D6E23] mb-2">{group}</legend>
+              <div class="space-y-1.5">
+                {checks.map((check) => (
+                  <label class="flex items-center gap-2.5 text-sm cursor-pointer">
+                    <input type="checkbox" name={check.key} checked={Boolean(visit[check.key])} class="w-4 h-4 accent-[#7D6E23]" />
+                    <span class:list={[!check.good && 'text-amber-800']}>{check.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display text-lg font-black">Notes</h2>
+        <label class="block"><span class="ops-label">Agreed on site</span><textarea name="agreedOnSite" rows="4" class="ops-input" placeholder="Parking, set-up times, where the tents go…">{visit.agreedOnSite}</textarea></label>
+        <label class="block"><span class="ops-label">Hazards</span><textarea name="hazards" rows="3" class="ops-input">{visit.hazards}</textarea></label>
+        <label class="block"><span class="ops-label">Risks & controls</span><textarea name="risks" rows="3" class="ops-input">{visit.risks}</textarea></label>
+      </section>
+    </div>
+
+    <aside class="space-y-4 xl:sticky xl:top-24">
+      <section class="studio-panel rounded-3xl p-5">
+        <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Checks in good shape</p>
+        <p class="font-display text-3xl font-black tabular-nums">{progress.good}<span class="text-stone-400 text-xl">/{progress.total}</span></p>
+        <div class="h-2 rounded-full bg-stone-200 mt-2 overflow-hidden">
+          <div class="ops-bar h-full bg-[#F7BA1E]" style={`width:${progress.pct}%`}></div>
+        </div>
+      </section>
+      <section class="studio-panel rounded-3xl p-5 text-sm space-y-1">
+        <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Tents that fit</p>
+        <p class="font-display text-3xl font-black tabular-nums">{fit}</p>
+        <p class="text-[11px] text-stone-500">5m bells at {FIVE_M_PITCH_METRES} × {FIVE_M_PITCH_METRES} m each, guy lines included.</p>
+        {quotedTents > 0 && (
+          <p class:list={['text-[12px] font-semibold pt-1', fit && fit < quotedTents ? 'text-red-700' : 'text-emerald-700']}>
+            {fit ? (fit >= quotedTents ? `Room for the ${quotedTents} quoted.` : `${quotedTents} quoted: ${quotedTents - fit} short.`) : `Measure up for ${quotedTents} tents.`}
+          </p>
+        )}
+      </section>
+      <section class="studio-panel rounded-3xl p-5 space-y-3">
+        <button type="submit" class="ops-btn w-full justify-center">Save visit</button>
+        {job && (
+          <div class="flex flex-col gap-2">
+            <a href={`${composeBase}et-site-visit`} class="ops-btn-ghost justify-center"><i class="fa-solid fa-envelope"></i> Book-a-visit email</a>
+            <a href={`${composeBase}et-site-plan`} class="ops-btn-ghost justify-center"><i class="fa-solid fa-envelope"></i> Site plan email</a>
+          </div>
+        )}
+        <p class="text-[11px] text-stone-500">Updated {formatDate(visit.updatedAt.slice(0, 10))}</p>
+      </section>
+      <button type="button" class="ops-btn-danger" data-ops-delete data-collection="siteVisits" data-id={visit.id} data-redirect="/studio/ops/site-visits" data-confirm="Delete this site visit?">
+        <i class="fa-solid fa-trash"></i> Delete visit
+      </button>
+    </aside>
+  </form>
+</OpsShell>

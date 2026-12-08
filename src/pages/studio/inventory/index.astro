@@ -1,116 +1,188 @@
 ---
-import StudioLayout from '../../../layouts/StudioLayout.astro';
-import StudioNav from '../../../components/StudioNav.astro';
+import OpsShell from '../../../components/OpsShell.astro';
+import { getAllBookings } from '../../../lib/booking-store';
+import { formatGbp, inventoryRows } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
+import { FLEET_KEYS } from '../../../lib/ops-schema';
+import { CONDITIONS, INVENTORY_CATEGORIES } from '../../../lib/ops-types';
 
-/** Skeleton examples — sellable kits composed of physical shelf units. */
-const kitBlueprints = [
-  {
-    name: 'Cosy kitchen',
-    sellable: 'Add-on booked by guests',
-    icon: 'fa-kitchen-set',
-    units: [
-      'Dometic grill / stove',
-      'Kitchen prep table',
-      'Cookware set',
-      'Utensil roll (spatula, tongs, ladle)',
-      'Cutlery & crockery for 4–6',
-      'Coolbox',
-    ],
-  },
-  {
-    name: '5M bell tent',
-    sellable: 'Core canvas',
-    icon: 'fa-campground',
-    units: [
-      '5M canvas + bag',
-      'Centre pole & A-frame',
-      'Peg & guy set',
-      'Groundsheet',
-      'Coir / flooring mat',
-    ],
-  },
-  {
-    name: 'Wood burner',
-    sellable: 'Add-on',
-    icon: 'fa-fire',
-    units: ['Stove body', 'Flue + spark arrestor', 'Hearth mat', 'Log basket', 'Heat gloves'],
-  },
-  {
-    name: 'Living lounge',
-    sellable: 'Add-on',
-    icon: 'fa-couch',
-    units: ['Lounge base / rug', 'Cushion set', 'Fairy lights + AA pack', 'Side table'],
-  },
-];
+const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
+const rows = inventoryRows(store, bookings);
+const categories = [...new Set([...INVENTORY_CATEGORIES, ...rows.map((row) => row.item.category)])];
+const grouped = categories
+  .map((category) => ({ category, rows: rows.filter((row) => row.item.category === category) }))
+  .filter((group) => group.rows.length > 0);
+const uncounted = rows.filter((row) => row.item.qtyOwned == null).length;
+const kitValue = rows.reduce((sum, row) => sum + row.kitValue, 0);
+const inRepair = rows.reduce((sum, row) => sum + (row.item.qtyInRepair || 0), 0);
 ---
 
-<StudioLayout title="Inventory · Cosy Studio">
-  <StudioNav active="inventory" />
-  <div class="max-w-7xl mx-auto px-4 py-10 space-y-8">
-    <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-      <div>
-        <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">Shelf & stock</p>
-        <h1 class="font-display text-3xl md:text-4xl font-black mt-1 text-[#111111]">Inventory</h1>
-        <p class="text-stone-500 text-sm mt-2 max-w-2xl">
-          Every sellable kit is a bundle of physical units. A Cosy kitchen isn’t one SKU on the van — it’s the grill, table, spatula, and the rest, counted on the shelf and packed as one load.
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-3 text-[11px] uppercase tracking-wider font-bold text-stone-500">
-        <span class="rounded-full bg-white/80 border border-dashed border-[#7D6E23]/30 px-3 py-2">Skeleton</span>
-        <span class="rounded-full bg-white/80 border border-[#7D6E23]/20 px-3 py-2">Units · kits · stock levels</span>
-      </div>
+<OpsShell
+  title="Stock"
+  tab="inventory"
+  studioActive="inventory"
+  eyebrow="Shelf & stock"
+  heading="Inventory"
+  intro="What we own, what's in repair, and what's out today across jobs and guest stays. Type a count straight into the Owned column."
+  wide
+>
+  <a slot="actions" href="/studio/ops/capacity" class="ops-btn-ghost"><i class="fa-solid fa-calendar-days"></i> Capacity</a>
+  <a slot="actions" href="/studio/ops/buy-list" class="ops-btn"><i class="fa-solid fa-cart-shopping"></i> Buy list</a>
+
+  <section class="ops-rise-2 grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div class="studio-tile rounded-2xl p-4">
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Items</p>
+      <p class="font-display text-2xl font-black mt-1">{rows.length}</p>
     </div>
+    <div class:list={['studio-tile rounded-2xl p-4', uncounted > 0 && 'border-amber-200 bg-amber-50/70']}>
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Need counting</p>
+      <p class:list={['font-display text-2xl font-black mt-1', uncounted > 0 && 'text-amber-800']}>{uncounted}</p>
+    </div>
+    <div class="studio-tile rounded-2xl p-4">
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">In repair</p>
+      <p class="font-display text-2xl font-black mt-1">{inRepair}</p>
+    </div>
+    <div class="studio-tile rounded-2xl p-4">
+      <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Kit value (counted)</p>
+      <p class="font-display text-2xl font-black mt-1 tabular-nums">{formatGbp(kitValue)}</p>
+    </div>
+  </section>
 
-    <section class="studio-panel rounded-3xl p-6 border-dashed border-[#F7BA1E]/40">
-      <h2 class="font-display text-lg font-black text-[#111111]">Coming next</h2>
-      <ul class="mt-3 grid sm:grid-cols-3 gap-3 text-sm text-stone-600">
-        <li class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
-          <p class="font-bold text-[#111111] text-xs uppercase tracking-wider mb-1">Units</p>
-          Individual shelf items with qty on hand, condition, and container bay.
-        </li>
-        <li class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
-          <p class="font-bold text-[#111111] text-xs uppercase tracking-wider mb-1">Kit recipes</p>
-          Map each booked add-on (kitchen, lounge, burner…) to its unit bill of materials.
-        </li>
-        <li class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
-          <p class="font-bold text-[#111111] text-xs uppercase tracking-wider mb-1">Booking demand</p>
-          Peak concurrent need from the calendar, matched against stock so you know what to buy.
-        </li>
-      </ul>
-    </section>
-
-    <section>
-      <div class="flex items-end justify-between gap-3 mb-4">
-        <div>
-          <h2 class="font-display text-lg font-black text-[#111111]">Example kit recipes</h2>
-          <p class="text-[11px] text-stone-500 mt-1">Illustrative only — not live stock yet.</p>
+  {
+    grouped.map((group, groupIndex) => (
+      <section class:list={['studio-panel rounded-3xl overflow-hidden', groupIndex === 0 ? 'ops-rise-3' : '']}>
+        <h2 class="font-display text-base font-black px-5 pt-4 pb-2">{group.category}</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-[10px] uppercase tracking-widest text-stone-500 bg-[#EFE8DA]/60">
+              <tr>
+                <th class="text-left px-5 py-2">Item</th>
+                <th class="text-right px-2 py-2 w-24">Owned</th>
+                <th class="text-right px-2 py-2 w-24">In repair</th>
+                <th class="text-right px-2 py-2">Out today</th>
+                <th class="text-right px-2 py-2">Available</th>
+                <th class="text-right px-2 py-2">On jobs</th>
+                <th class="text-left px-2 py-2 w-36">Condition</th>
+                <th class="text-left px-2 py-2 w-36">Checked</th>
+                <th class="text-right px-2 py-2">Unit</th>
+                <th class="w-16"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-200/70">
+              {group.rows.map((row) => (
+                <tr data-ops-record data-collection="inventory" data-id={row.item.id} class="align-top">
+                  <td class="px-5 py-2.5">
+                    <p class="font-semibold">{row.item.name}</p>
+                    <p class="text-[10px] text-stone-400">
+                      {[row.item.sku && `SKU ${row.item.sku}`, row.item.fleetKey && `guest fleet: ${row.item.fleetKey}`, row.item.location].filter(Boolean).join(' · ')}
+                    </p>
+                  </td>
+                  <td class="px-2 py-2">
+                    <input
+                      name="qtyOwned"
+                      inputmode="numeric"
+                      value={row.item.qtyOwned ?? ''}
+                      placeholder="Count"
+                      data-ops-autosave
+                      data-reload
+                      class:list={['ops-input !py-1.5 text-right', row.item.qtyOwned == null && '!border-amber-300 !bg-amber-50']}
+                    />
+                  </td>
+                  <td class="px-2 py-2">
+                    <input name="qtyInRepair" inputmode="numeric" value={row.item.qtyInRepair} data-ops-autosave data-reload class="ops-input !py-1.5 text-right" />
+                  </td>
+                  <td class="px-2 py-2.5 text-right tabular-nums">{row.outToday || '—'}</td>
+                  <td class:list={['px-2 py-2.5 text-right tabular-nums font-semibold', row.available != null && row.available < 0 && 'text-red-700']}>
+                    {row.available == null ? <span class="text-[10px] font-bold uppercase text-amber-700">Count needed</span> : row.available}
+                  </td>
+                  <td class="px-2 py-2.5 text-right tabular-nums text-stone-500">{row.allocatedOpen || '—'}</td>
+                  <td class="px-2 py-2">
+                    <select name="condition" data-ops-autosave class="ops-input !py-1.5 !text-xs">
+                      {CONDITIONS.map((condition) => <option value={condition} selected={condition === row.item.condition}>{condition || '—'}</option>)}
+                    </select>
+                  </td>
+                  <td class="px-2 py-2">
+                    <input type="date" name="lastChecked" value={row.item.lastChecked} data-ops-autosave class="ops-input !py-1.5 !text-xs" />
+                  </td>
+                  <td class="px-2 py-2.5 text-right tabular-nums text-stone-500 whitespace-nowrap">{formatGbp(row.item.unitCost)}</td>
+                  <td class="px-3 py-2.5 text-right">
+                    <a href={`#edit-${row.item.id}`} class="text-[11px] font-bold text-[#7D6E23] hover:underline">Edit</a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
-      <div class="grid md:grid-cols-2 gap-4">
-        {
-          kitBlueprints.map((kit) => (
-            <article class="studio-panel rounded-3xl p-5 opacity-95">
-              <div class="flex items-start gap-3 mb-4">
-                <span class="w-11 h-11 rounded-2xl bg-[#F7BA1E] text-[#111111] flex items-center justify-center shrink-0">
-                  <i class={`fa-solid ${kit.icon}`}></i>
-                </span>
-                <div>
-                  <h3 class="font-display font-black text-[#111111]">{kit.name}</h3>
-                  <p class="text-[10px] uppercase tracking-wider font-bold text-[#7D6E23] mt-0.5">{kit.sellable}</p>
-                </div>
+      </section>
+    ))
+  }
+
+  <section class="studio-panel rounded-3xl p-6">
+    <h2 class="font-display text-lg font-black">Edit items</h2>
+    <p class="text-[11px] text-stone-500 mt-1">Guest fleet links an item to guest bookings so stays count against it. SKU links it to the site kit catalogue for cost and checks.</p>
+    <div class="mt-4 space-y-2">
+      {
+        rows.map(({ item }) => (
+          <details id={`edit-${item.id}`} class="rounded-2xl bg-white border border-stone-200 scroll-mt-24 target:ring-2 target:ring-[#F7BA1E]">
+            <summary class="px-4 py-3 cursor-pointer select-none text-sm font-semibold flex justify-between">
+              <span>{item.name}</span>
+              <span class="text-[11px] text-stone-400 font-normal">{item.category}</span>
+            </summary>
+            <form data-ops-save data-collection="inventory" data-id={item.id} class="px-4 pb-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <label class="sm:col-span-2"><span class="ops-label">Name</span><input name="name" value={item.name} required class="ops-input" /></label>
+              <label>
+                <span class="ops-label">Category</span>
+                <select name="category" class="ops-input">
+                  {categories.map((category) => <option value={category} selected={category === item.category}>{category}</option>)}
+                </select>
+              </label>
+              <label><span class="ops-label">SKU</span><input name="sku" value={item.sku} class="ops-input" /></label>
+              <label>
+                <span class="ops-label">Guest fleet</span>
+                <select name="fleetKey" class="ops-input">
+                  {FLEET_KEYS.map((key) => <option value={key} selected={key === item.fleetKey}>{key || '— None —'}</option>)}
+                </select>
+              </label>
+              <label><span class="ops-label">Unit cost £</span><input name="unitCost" inputmode="decimal" value={item.unitCost} class="ops-input" /></label>
+              <label class="sm:col-span-2"><span class="ops-label">Location</span><input name="location" value={item.location} class="ops-input" /></label>
+              <label class="sm:col-span-2"><span class="ops-label">Photo URL</span><input name="photoUrl" value={item.photoUrl} class="ops-input" /></label>
+              <label class="sm:col-span-2"><span class="ops-label">Notes</span><input name="notes" value={item.notes} class="ops-input" /></label>
+              <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-between">
+                <button type="submit" class="ops-btn !py-2 !px-4">Save item</button>
+                <button type="button" class="ops-btn-danger" data-ops-delete data-collection="inventory" data-id={item.id} data-confirm={`Delete ${item.name}? Its job allocations go too.`}>
+                  Delete
+                </button>
               </div>
-              <ul class="space-y-2">
-                {kit.units.map((unit) => (
-                  <li class="flex items-center justify-between gap-3 rounded-xl bg-[#FAF7EE] border border-[#7D6E23]/10 px-3 py-2 text-sm text-stone-700">
-                    <span>{unit}</span>
-                    <span class="text-[10px] uppercase tracking-wider font-bold text-stone-400">1 unit</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))
-        }
-      </div>
-    </section>
-  </div>
-</StudioLayout>
+            </form>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="studio-panel rounded-3xl p-6">
+    <h2 class="font-display text-lg font-black">Add item</h2>
+    <form data-ops-save data-collection="inventory" data-message="Item added" class="mt-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      <label class="sm:col-span-2"><span class="ops-label">Name</span><input name="name" required class="ops-input" /></label>
+      <label>
+        <span class="ops-label">Category</span>
+        <select name="category" class="ops-input">
+          {categories.map((category) => <option value={category}>{category}</option>)}
+        </select>
+      </label>
+      <label><span class="ops-label">Owned</span><input name="qtyOwned" inputmode="numeric" class="ops-input" placeholder="Leave blank if not counted" /></label>
+      <label><span class="ops-label">Unit cost £</span><input name="unitCost" inputmode="decimal" class="ops-input" /></label>
+      <div class="sm:col-span-2 lg:col-span-5"><button type="submit" class="ops-btn"><i class="fa-solid fa-plus"></i> Add item</button></div>
+    </form>
+  </section>
+</OpsShell>
+
+<script>
+  // Open the edit panel when arriving via an #edit-… link.
+  function openTarget() {
+    const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+</script>

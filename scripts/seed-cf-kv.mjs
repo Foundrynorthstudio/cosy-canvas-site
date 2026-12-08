@@ -15,6 +15,7 @@ const pairs = [
   ['posts-v1.json', 'journal-posts.json'],
   ['staff-v1.json', 'studio-staff.json'],
   ['mail-settings-v1.json', 'mail-settings.json'],
+  ['ops-v1.json', 'ops.json'],
 ];
 
 async function exists(path) {

@@ -1,0 +1,24 @@
+---
+import Layout from '../../layouts/Layout.astro';
+
+const ref = (Astro.url.searchParams.get('ref') || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 20);
+---
+
+<Layout
+  title="Payment received | The Cosy Canvas Co."
+  description="Thanks for your payment to The Cosy Canvas Co."
+  robots="noindex, nofollow"
+>
+  <section class="py-24 text-center relative z-20 px-4">
+    <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest font-bold">Payment received</span>
+    <h1 class="font-display text-4xl md:text-5xl font-black mt-3 mb-4">Thank you</h1>
+    <p class="text-stone-500 mb-2 max-w-md mx-auto">
+      Your payment has gone through and Stripe will email you a receipt. We'll be in touch if we need anything else.
+    </p>
+    {ref && <p class="text-stone-400 text-sm mb-8">Reference {ref}</p>}
+    <div class="flex flex-wrap justify-center gap-3 mt-6">
+      <a href="/" class="inline-flex rounded-full bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3">Home</a>
+      <a href="mailto:hello@cosycanvasco.com" class="inline-flex rounded-full border border-stone-300 text-stone-800 font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3">Email us</a>
+    </div>
+  </section>
+</Layout>
