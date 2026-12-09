@@ -66,7 +66,7 @@ export function renderConsentPage({ handle, description, error }: ConsentPageInp
   <form method="post" action="/authorize" autocomplete="off">
     <input type="hidden" name="handle" value="${escapeHtml(handle)}">
     <label for="api_key">API key</label>
-    <input type="password" id="api_key" name="api_key" autocomplete="off" spellcheck="false" maxlength="200">
+    <input type="password" id="api_key" name="api_key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" required>
     <div class="actions">
       <button type="submit" name="action" value="approve">Connect</button>
       <button type="submit" name="action" value="deny" formnovalidate>Cancel</button>

@@ -88,6 +88,8 @@ export interface CallOptions {
   params?: Record<string, string>;
   headers?: Record<string, string>;
   ip?: string;
+  /** Simulate a Service Binding call: the Cloudflare adapter's clientAddress getter throws. */
+  serviceBinding?: boolean;
 }
 
 export interface CallResult {
@@ -109,7 +111,14 @@ export async function call(route: RouteModule, method: string, path: string, opt
   }
   const request = new Request(url, { method, headers, body });
   const handler = (route[method] ?? route.ALL) as (context: APIContext) => Promise<Response> | Response;
-  const response = await handler({ request, url, params: options.params ?? {}, clientAddress: options.ip ?? '203.0.113.9' } as unknown as APIContext);
+  const context = { request, url, params: options.params ?? {} } as Record<string, unknown>;
+  Object.defineProperty(context, 'clientAddress', {
+    get() {
+      if (options.serviceBinding) throw new Error('ClientAddressNotAvailable');
+      return options.ip ?? '203.0.113.9';
+    },
+  });
+  const response = await handler(context as unknown as APIContext);
   const text = await response.text();
   return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
 }

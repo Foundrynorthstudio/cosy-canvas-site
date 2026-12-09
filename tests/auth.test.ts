@@ -63,6 +63,15 @@ describe('bearer key auth', () => {
     ]);
   });
 
+  it('works for Service Binding calls from the MCP Worker, where there is no client address', async () => {
+    const opts = { serviceBinding: true } as const;
+    expect((await get(routes.whoami, '/api/v1/whoami', { ...opts, key: WRITE_KEY })).body).toEqual({ data: { key_id: 'trystan', scope: 'write' } });
+    expect((await get(routes.bookings, '/api/v1/bookings', { ...opts, key: READ_KEY })).status).toBe(200);
+    expect((await post(routes.enquiries, '/api/v1/enquiries', newEnquiry, { ...opts, key: WRITE_KEY })).status).toBe(201);
+    expect((await get(routes.whoami, '/api/v1/whoami', { ...opts, key: 'not-a-real-key-but-long-enough-123' })).status).toBe(401);
+    expect((await get(routes.whoami, '/api/v1/whoami', { ...opts, key: null })).status).toBe(401);
+  });
+
   it('treats a key in both lists as read-write', async () => {
     env.CLAUDE_API_KEYS_READ = `dup:${WRITE_KEY}`;
     expect((await get(routes.whoami, '/api/v1/whoami', { key: WRITE_KEY })).body.data.scope).toBe('write');

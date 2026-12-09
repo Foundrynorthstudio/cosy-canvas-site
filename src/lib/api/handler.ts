@@ -48,17 +48,21 @@ async function readBody(request: Request): Promise<unknown> {
  * source `claude` so nothing inside it can send email, call Stripe or fire tracking.
  */
 export function apiRoute<Q = Record<string, string>, B = undefined>(spec: RouteSpec<Q, B>): APIRoute {
-  return async ({ request, params, clientAddress }) => {
+  // Never destructure clientAddress: its getter throws for Service Binding requests (the MCP Worker).
+  return async (context) => {
+    const { request, params } = context;
     try {
       let principal: ApiPrincipal;
       try {
         principal = await authenticate(request);
       } catch (error) {
-        let ip = 'unknown';
-        try {
-          ip = request.headers.get('cf-connecting-ip') || clientAddress || 'unknown';
-        } catch {
-          /* clientAddress throws when the adapter cannot provide it */
+        let ip = request.headers.get('cf-connecting-ip') || 'unknown';
+        if (ip === 'unknown') {
+          try {
+            ip = context.clientAddress || 'unknown';
+          } catch {
+            /* clientAddress throws when the adapter cannot provide it */
+          }
         }
         await enforceRateLimit(READ_LIMITER, `anon:${ip}`);
         throw error;
