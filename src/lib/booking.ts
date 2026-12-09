@@ -53,14 +53,63 @@ export interface BookingRecord {
     diyGuideAt?: string;
     balanceReminderAt?: string;
     kitHandoverAt?: string;
+    conciergeConfirmAt?: string;
   };
   logistics?: BookingLogistics;
   kitOps?: KitInspection;
   eventSlug?: string;
   conciergeRequested?: boolean;
+  concierge?: BookingConcierge;
   /** ISO timestamp when the guest agreed to Rat Race cancellation terms at checkout. */
   cancellationTermsAgreedAt?: string;
   partnerSiteKey?: string;
+}
+
+export interface BookingConcierge {
+  requested: boolean;
+  orderNotes: string;
+  amountCharged: number;
+  paid: boolean;
+}
+
+/**
+ * Resolve structured concierge state for any booking, pulling in legacy flags,
+ * special-request mentions (e.g. Morrisons), and Stripe concierge payment notes.
+ */
+export function resolveBookingConcierge(booking: BookingRecord): BookingConcierge {
+  const existing = booking.concierge;
+  const special = booking.specialRequests || '';
+  const internal = booking.internalNotes || '';
+  const mentionsConcierge = /morrisons|concierge/i.test(special);
+  const paidMatch = internal.match(/morrisons concierge paid £([\d]+(?:\.\d{1,2})?)/i);
+  const inferredPaidAmount = paidMatch ? Number(paidMatch[1]) || 0 : 0;
+
+  const requested =
+    existing !== undefined
+      ? Boolean(existing.requested)
+      : Boolean(booking.conciergeRequested || mentionsConcierge || paidMatch);
+
+  let orderNotes = existing?.orderNotes ?? '';
+  if (!orderNotes && requested && mentionsConcierge) {
+    orderNotes = special.trim();
+  }
+
+  const amountCharged =
+    existing !== undefined
+      ? Number(existing.amountCharged) || 0
+      : inferredPaidAmount;
+
+  const paid =
+    existing !== undefined
+      ? Boolean(existing.paid)
+      : Boolean(paidMatch);
+
+  return {
+    requested,
+    orderNotes,
+    amountCharged,
+    paid,
+  };
 }
 
 export interface BookingLogistics {

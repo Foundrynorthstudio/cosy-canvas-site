@@ -1,4 +1,4 @@
-import { isDiyFulfillment, type BookingRecord } from './booking';
+import { isDiyFulfillment, resolveBookingConcierge, type BookingRecord } from './booking';
 import { kitEmailHtml } from './booking-kit';
 import { formatGbp, lineItemsEmailRows } from './booking-lines';
 import { isRatRaceBooking } from './rat-race';
@@ -10,7 +10,7 @@ import {
   depotWhat3Words,
 } from './depot';
 
-export const MAIL_TYPES = ['confirmation', 'welcome', 'diy', 'kitHandover', 'balance'] as const;
+export const MAIL_TYPES = ['confirmation', 'welcome', 'diy', 'kitHandover', 'balance', 'conciergeConfirm'] as const;
 export type MailType = (typeof MAIL_TYPES)[number];
 export type MailTrigger = 'on_payment' | 'days_before_checkin' | 'on_checkout' | 'manual_only';
 
@@ -63,6 +63,11 @@ export const MAIL_META: Record<
     blurb: 'Remaining stay balance with a Stripe payment link.',
     sentKey: 'balanceReminderAt',
   },
+  conciergeConfirm: {
+    label: 'Concierge order confirmation (draft)',
+    blurb: 'Draft only — asks concierge guests to confirm their shopping list 7 days before arrival. Auto-send stays off until wording is approved.',
+    sentKey: 'conciergeConfirmAt',
+  },
 };
 
 export const DEFAULT_RULES: Record<MailType, MailRule> = {
@@ -104,6 +109,14 @@ export const DEFAULT_RULES: Record<MailType, MailRule> = {
     daysBefore: 28,
     onlyDiy: false,
     requireBalance: true,
+    notifyAdmin: false,
+  },
+  conciergeConfirm: {
+    enabled: false,
+    trigger: 'days_before_checkin',
+    daysBefore: 7,
+    onlyDiy: false,
+    requireBalance: false,
     notifyAdmin: false,
   },
 };
@@ -207,6 +220,16 @@ export const DEFAULT_TEMPLATES: Record<MailType, MailTemplate> = {
 {{#ratRace}}<p>The {{securityDeposit}} refundable deposit is taken on a card reader at Saturday check-in and is separate from this balance.</p>{{/ratRace}}
 {{#cardHoldSecurity}}<p>The {{securityDeposit}} security deposit is already held and is separate from this balance.</p>{{/cardHoldSecurity}}`,
   },
+  conciergeConfirm: {
+    headline: 'Confirm your concierge order',
+    subject: 'Confirm your Morrisons concierge list · {{bookingRef}}',
+    body: `<p>Hi <strong>{{customerName}}</strong>,</p>
+<p>You’re a week away from arriving at <strong>{{campsiteLocation}}</strong> ({{checkinDate}} → {{checkoutDate}}) and you’ve requested our grocery concierge service for <strong>{{bookingRef}}</strong>.</p>
+<p>Please reply to this email with your confirmed Morrisons Fort William shopping list (or any changes to what we have noted below) so we can collect it and have everything waiting in your {{tentType}} at check-in.</p>
+<p><strong>Current notes on file:</strong><br/>{{conciergeNotes}}</p>
+<p>Once your list is confirmed, we’ll send a Stripe payment link for the basket total plus our 10% concierge fee (capped at £15).</p>
+<p>See you under canvas!</p>`,
+  },
 };
 
 export const PLACEHOLDER_HELP = [
@@ -228,6 +251,7 @@ export const PLACEHOLDER_HELP = [
   '{{balanceDueDate}}',
   '{{securityDeposit}}',
   '{{specialRequests}}',
+  '{{conciergeNotes}}',
   '{{kitHtml}}',
   '{{kitPdfButton}}',
   '{{lineItemsHtml}}',
@@ -294,6 +318,7 @@ export function mailVars(
     balanceDueDate: escapeHtml(booking.balanceDueDate || '28 days before check-in'),
     securityDeposit: formatGbp(booking.securityDeposit),
     specialRequests: escapeHtml(booking.specialRequests || 'None'),
+    conciergeNotes: escapeHtml(resolveBookingConcierge(booking).orderNotes || 'No order notes recorded yet.'),
     kitHtml: kitEmailHtml(booking),
     kitPdfButton,
     lineItemsHtml: `<table style="width:100%;border-collapse:collapse;font-size:13px;">${lineItemsEmailRows(booking)}</table>`,

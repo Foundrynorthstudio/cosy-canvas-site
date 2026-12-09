@@ -7,6 +7,7 @@ import {
 } from '../../lib/booking-capture';
 import { getStripeSecretKeyAsync } from '../../lib/stripe-client';
 import { runtimeSecret } from '../../lib/cloud-kv';
+import { sendMetaCapiPurchase } from '../../lib/meta-capi';
 import { captureOpsCheckout, captureOpsInvoice, isOpsCheckoutSession, isOpsInvoice } from '../../lib/ops-stripe';
 
 export const POST: APIRoute = async ({ request, url }) => {
@@ -64,9 +65,16 @@ export const POST: APIRoute = async ({ request, url }) => {
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session;
     try {
-      await capturePaidBooking(session, url.origin);
+      const captured = await capturePaidBooking(session, url.origin);
       // Belt-and-braces: capture already sets cancel_at; retry if that path no-oped.
       await ensurePayUpSubscriptionEnds(session);
+      const sessionType = session.metadata?.type;
+      if (captured && sessionType !== 'balance' && sessionType !== 'concierge') {
+        await sendMetaCapiPurchase(captured, {
+          origin: url.origin,
+          eventTime: session.created,
+        });
+      }
     } catch (error) {
       console.error('[Webhook] Failed to capture booking', error);
       return new Response(JSON.stringify({ error: 'capture failed' }), { status: 500 });

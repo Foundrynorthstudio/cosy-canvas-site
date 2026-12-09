@@ -14,6 +14,13 @@ interface Props {
   structuredData?: Record<string, any> | Record<string, any>[];
   /** Hide Fix-It-Fast / weather refund footer block (Rat Race has its own cancellation terms). */
   hideWeatherGuarantee?: boolean;
+  /** Optional Meta Pixel ViewContent payload for package & event pages (fires only after Marketing consent). */
+  metaViewContent?: {
+    content_name: string;
+    content_category?: string;
+    value?: number;
+    currency?: string;
+  };
 }
 
 const {
@@ -30,6 +37,7 @@ const {
   breadcrumbItems,
   structuredData,
   hideWeatherGuarantee = false,
+  metaViewContent,
 } = Astro.props;
 
 import '../styles/global.css';
@@ -427,6 +435,21 @@ const breadcrumbSchema = {
   <script>
     import '../scripts/meta-pixel';
   </script>
+  {metaViewContent && (
+    <script define:vars={{ metaViewContent }}>
+      const fireViewContent = () => {
+        if (typeof window.trackMeta === 'function') {
+          window.trackMeta('ViewContent', metaViewContent);
+        }
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', fireViewContent, { once: true });
+      } else {
+        fireViewContent();
+      }
+      window.addEventListener('cosy:meta-pixel-ready', fireViewContent, { once: true });
+    </script>
+  )}
 
 </body>
 </html>

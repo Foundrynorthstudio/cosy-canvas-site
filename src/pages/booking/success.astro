@@ -456,11 +456,19 @@ if (isPreview) {
       }}
     >
       import { trackGa, trackMeta } from '../../scripts/meta-pixel';
-      trackMeta(
-        'Purchase',
-        { value: purchaseValue, currency: 'GBP' },
-        { onceKey: `meta_purchase_${purchaseRef}`, storage: 'local' },
-      );
+      const firePurchase = () => {
+        trackMeta(
+          'Purchase',
+          { value: purchaseValue, currency: 'GBP' },
+          {
+            onceKey: `meta_purchase_${purchaseRef}`,
+            storage: 'local',
+            eventId: `purchase_${purchaseRef}`,
+          },
+        );
+      };
+      firePurchase();
+      window.addEventListener('cosy:meta-pixel-ready', firePurchase, { once: true });
       trackGa(
         'purchase',
         { transaction_id: purchaseRef, value: purchaseValue, currency: 'GBP' },

@@ -1,6 +1,6 @@
 ---
 const ga4Id = import.meta.env.PUBLIC_GA4_MEASUREMENT_ID || 'G-BSY2KL4GVD';
-const metaPixelId = import.meta.env.PUBLIC_META_PIXEL_ID || '1255005696015025';
+const metaPixelId = import.meta.env.PUBLIC_META_PIXEL_ID || '2216588765472915';
 ---
 
 <!-- Cookie Consent Banner -->
@@ -191,6 +191,7 @@ const metaPixelId = import.meta.env.PUBLIC_META_PIXEL_ID || '1255005696015025';
 
     fbq('init', META_PIXEL_ID);
     fbq('track', 'PageView');
+    window.dispatchEvent(new CustomEvent('cosy:meta-pixel-ready'));
     console.log('[Privacy] Meta Pixel loaded with user consent.');
   }
 

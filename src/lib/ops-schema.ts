@@ -96,6 +96,7 @@ export const OPS_FIELDS: Record<OpsCollection, Record<string, FieldSpec>> = {
     jobFolderUrl: 'string',
     notes: 'text',
     eventSlug: 'string',
+    releaseDate: 'date',
   },
   clients: {
     name: 'string',
@@ -389,6 +390,7 @@ export function blankJob(partial: Partial<OpsJob> = {}): OpsJob {
     jobFolderUrl: '',
     notes: '',
     eventSlug: '',
+    releaseDate: '',
     weddingSite: null,
     crmHandoffAt: '',
     activity: [],

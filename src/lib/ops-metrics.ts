@@ -135,9 +135,43 @@ function activeGuestBookings(bookings: BookingRecord[]): BookingRecord[] {
   });
 }
 
+export function jobLinkSlug(job: OpsJob): string {
+  return (job.eventSlug || job.weddingSite?.slug || '').trim().toLowerCase();
+}
+
+/** Direct-invoiced jobs (e.g. Gravel North) are billed to the organiser and never release their allocation. */
+export function isDirectInvoicedJob(job: OpsJob): boolean {
+  return INVOICED_TYPES.includes(job.type) && !jobLinkSlug(job);
+}
+
+/** Effective release date for a guest-booked job. Blank for direct-invoiced jobs. */
+export function jobReleaseDate(job: OpsJob): string {
+  if (isDirectInvoicedJob(job)) return '';
+  return (job.releaseDate || job.weddingSite?.bookingsClose || '').trim();
+}
+
+/** True when a job's release date has passed and only paid linked bookings should count. */
+export function isJobReleased(job: OpsJob, asOf = todayIso()): boolean {
+  const releaseDate = jobReleaseDate(job);
+  return Boolean(releaseDate && asOf > releaseDate);
+}
+
 export function linkedGuestBookings(job: OpsJob, bookings: BookingRecord[]): BookingRecord[] {
-  if (!job.eventSlug) return [];
-  return activeGuestBookings(bookings).filter((booking) => booking.eventSlug === job.eventSlug);
+  const slug = jobLinkSlug(job);
+  if (!slug) return [];
+  return activeGuestBookings(bookings).filter((booking) => (booking.eventSlug || '').trim().toLowerCase() === slug);
+}
+
+export interface JobAllocationSummary {
+  linkedSlug: string;
+  canRelease: boolean;
+  releaseDate: string;
+  released: boolean;
+  allocatedTents: number;
+  bookedTents: number;
+  remainingTents: number;
+  overBy: number;
+  effectiveTents: number;
 }
 
 export function paymentSignedAmount(payment: OpsPayment): number {
@@ -180,21 +214,28 @@ export function jobFinancials(store: OpsStore, job: OpsJob, bookings: BookingRec
   const guests = linkedGuestBookings(job, bookings);
   const linkedGuestRevenue = round2(guests.reduce((sum, booking) => sum + (booking.totalRentalPrice || 0), 0));
   const linkedGuestOutstanding = round2(guests.reduce((sum, booking) => sum + Math.max(0, booking.remainingBalance || 0), 0));
-  const tentsBySize: Record<RateSize, number> = { '4m': 0, '5m': 0, '6m': 0 };
-  for (const line of lines) if (line.size) tentsBySize[line.size] += line.line.tents;
+  const quotedBySize: Record<RateSize, number> = { '4m': 0, '5m': 0, '6m': 0 };
+  for (const line of lines) if (line.size) quotedBySize[line.size] += line.line.tents;
+  const bookedBySize: Record<RateSize, number> = { '4m': 0, '5m': 0, '6m': 0 };
   let linkedGuestTents = 0;
   for (const booking of guests) {
     const demand = bookingFleetDemand(booking);
-    tentsBySize['4m'] += demand.tents4;
-    tentsBySize['5m'] += demand.tents5;
-    tentsBySize['6m'] += demand.tents6;
+    bookedBySize['4m'] += demand.tents4;
+    bookedBySize['5m'] += demand.tents5;
+    bookedBySize['6m'] += demand.tents6;
     linkedGuestTents += demand.tents4 + demand.tents5 + demand.tents6;
   }
+  const released = isJobReleased(job);
+  const tentsBySize: Record<RateSize, number> = {
+    '4m': released ? bookedBySize['4m'] : Math.max(quotedBySize['4m'], bookedBySize['4m']),
+    '5m': released ? bookedBySize['5m'] : Math.max(quotedBySize['5m'], bookedBySize['5m']),
+    '6m': released ? bookedBySize['6m'] : Math.max(quotedBySize['6m'], bookedBySize['6m']),
+  };
 
   const lineTents = lines.reduce((sum, line) => sum + line.line.tents, 0);
-  const counted = lineTents + linkedGuestTents;
-  const tentsAreEstimate = counted === 0 && job.tentsEstimate > 0;
-  const tents = counted || job.tentsEstimate || 0;
+  const allocatedBase = lineTents || job.tentsEstimate || 0;
+  const tentsAreEstimate = !released && lineTents === 0 && linkedGuestTents === 0 && job.tentsEstimate > 0;
+  const tents = released ? linkedGuestTents : Math.max(allocatedBase, linkedGuestTents);
 
   const quoteTotal = round2(linesTotal - discount + fees + linkedGuestRevenue);
   const opsQuote = round2(quoteTotal - linkedGuestRevenue);
@@ -450,24 +491,91 @@ function itemForFleet(store: OpsStore, key: FleetKey): OpsInventoryItem | undefi
   return store.inventory.find((item) => item.fleetKey === key);
 }
 
-/** Kit a job needs per inventory item: explicit allocations, falling back to quoted/estimated tents. */
-export function jobItemDemand(store: OpsStore, job: OpsJob, bookings: BookingRecord[]): Map<string, number> {
+/** Kit a job itself allocates per inventory item: explicit allocations, falling back to quoted/estimated tents. */
+export function jobItemDemand(store: OpsStore, job: OpsJob, _bookings: BookingRecord[] = []): Map<string, number> {
   const demand = new Map<string, number>();
   for (const allocation of store.allocations) {
     if (allocation.jobId !== job.id || allocation.returned) continue;
     demand.set(allocation.itemId, (demand.get(allocation.itemId) || 0) + allocation.qty);
   }
-  // Linked guest bookings are counted as guest stays, not again here.
-  const fin = jobFinancials(store, job, []);
+  const lines = quoteLineViews(store, job);
+  const quotedBySize: Record<RateSize, number> = { '4m': 0, '5m': 0, '6m': 0 };
+  for (const line of lines) if (line.size) quotedBySize[line.size] += line.line.tents;
   const sizes: RateSize[] = ['4m', '5m', '6m'];
-  const quotedAny = sizes.some((size) => fin.tentsBySize[size] > 0);
+  const quotedAny = sizes.some((size) => quotedBySize[size] > 0);
   for (const size of sizes) {
     const item = itemForFleet(store, SIZE_FLEET[size]);
     if (!item || demand.has(item.id)) continue;
-    const qty = quotedAny ? fin.tentsBySize[size] : size === '5m' && !job.eventSlug ? job.tentsEstimate : 0;
+    const qty = quotedAny ? quotedBySize[size] : size === '5m' ? job.tentsEstimate : 0;
     if (qty > 0) demand.set(item.id, qty);
   }
   return demand;
+}
+
+export function jobAllocationSummary(
+  store: OpsStore,
+  job: OpsJob,
+  bookings: BookingRecord[],
+  asOf = todayIso(),
+): JobAllocationSummary {
+  const linkedSlug = jobLinkSlug(job);
+  const canRelease = !isDirectInvoicedJob(job);
+  const releaseDate = jobReleaseDate(job);
+  const released = isJobReleased(job, asOf);
+
+  const allocMap = jobItemDemand(store, job, bookings);
+  const tentItemIds = new Set(
+    store.inventory
+      .filter((item) => item.fleetKey === 'tents4' || item.fleetKey === 'tents5' || item.fleetKey === 'tents6')
+      .map((item) => item.id),
+  );
+  let allocatedTents = 0;
+  for (const [itemId, qty] of allocMap) {
+    if (tentItemIds.has(itemId)) allocatedTents += qty;
+  }
+  if (allocatedTents === 0 && job.tentsEstimate > 0) allocatedTents = job.tentsEstimate;
+
+  let bookedTents = 0;
+  for (const booking of linkedGuestBookings(job, bookings)) {
+    const fleet = bookingFleetDemand(booking);
+    bookedTents += fleet.tents4 + fleet.tents5 + fleet.tents6;
+  }
+
+  const remainingTents = released ? 0 : Math.max(0, allocatedTents - bookedTents);
+  const overBy = allocatedTents > 0 && bookedTents > allocatedTents ? bookedTents - allocatedTents : 0;
+  const effectiveTents = released ? bookedTents : Math.max(allocatedTents, bookedTents);
+
+  return {
+    linkedSlug,
+    canRelease,
+    releaseDate,
+    released,
+    allocatedTents,
+    bookedTents,
+    remainingTents,
+    overBy,
+    effectiveTents,
+  };
+}
+
+function bookingItemMap(store: OpsStore, booking: BookingRecord): Map<string, number> {
+  const fleet = bookingFleetDemand(booking);
+  const items = new Map<string, number>();
+  for (const [key, qty] of Object.entries(fleet) as [FleetKey, number][]) {
+    if (!qty) continue;
+    const item = itemForFleet(store, key);
+    if (item) items.set(item.id, (items.get(item.id) || 0) + qty);
+  }
+  return items;
+}
+
+function bookingStayWindow(booking: BookingRecord): { start: string; end: string } | null {
+  if (!booking.checkinDate || !booking.checkoutDate) return null;
+  const lastNight = addDays(booking.checkoutDate, -1);
+  return {
+    start: booking.checkinDate,
+    end: lastNight >= booking.checkinDate ? lastNight : booking.checkinDate,
+  };
 }
 
 function eachDay(start: string, end: string, visit: (iso: string) => void) {
@@ -489,48 +597,117 @@ export interface DemandSource {
   end: string;
   href: string;
   items: Map<string, number>;
+  /** Optional per-item, per-day demand (used for linked jobs where MAX(job, stays) varies by night). */
+  dailyItems?: Map<string, Map<string, number>>;
 }
 
 export function demandSources(
   store: OpsStore,
   bookings: BookingRecord[],
   stages: JobStage[] = LIVE_STAGES,
+  asOf = todayIso(),
 ): DemandSource[] {
   const sources: DemandSource[] = [];
+  const activeGuests = activeGuestBookings(bookings);
+  const claimedBookingRefs = new Set<string>();
+
   for (const job of store.jobs) {
     if (!stages.includes(job.stage)) continue;
     const window = jobWindow(job);
-    if (!window) continue;
-    const items = jobItemDemand(store, job, bookings);
-    if (!items.size) continue;
+    const linked = linkedGuestBookings(job, activeGuests);
+    const released = isJobReleased(job, asOf);
+    const jobAlloc = released ? new Map<string, number>() : jobItemDemand(store, job, activeGuests);
+
+    if (linked.length === 0) {
+      if (!window || !jobAlloc.size) continue;
+      sources.push({
+        kind: 'job',
+        id: job.id,
+        label: job.title,
+        stage: job.stage,
+        start: window.start,
+        end: window.end,
+        href: `/studio/ops/jobs/${encodeURIComponent(job.id)}`,
+        items: jobAlloc,
+      });
+      continue;
+    }
+
+    // Linked job: combine job allocation + paid linked stays using MAX(jobAlloc, linkedStays) per item per night.
+    for (const booking of linked) claimedBookingRefs.add(booking.bookingRef);
+
+    const stayByItemDay = new Map<string, Map<string, number>>();
+    let minStart = window?.start || '';
+    let maxEnd = window?.end || '';
+
+    for (const booking of linked) {
+      const stayWin = bookingStayWindow(booking);
+      if (!stayWin) continue;
+      if (!minStart || stayWin.start < minStart) minStart = stayWin.start;
+      if (!maxEnd || stayWin.end > maxEnd) maxEnd = stayWin.end;
+      const bItems = bookingItemMap(store, booking);
+      for (const [itemId, qty] of bItems) {
+        const days = stayByItemDay.get(itemId) || new Map<string, number>();
+        eachDay(stayWin.start, stayWin.end, (iso) => days.set(iso, (days.get(iso) || 0) + qty));
+        stayByItemDay.set(itemId, days);
+      }
+    }
+
+    if (!minStart || !maxEnd) continue;
+
+    const allItemIds = new Set<string>([...jobAlloc.keys(), ...stayByItemDay.keys()]);
+    const dailyItems = new Map<string, Map<string, number>>();
+    const peakItems = new Map<string, number>();
+
+    for (const itemId of allItemIds) {
+      const allocQty = jobAlloc.get(itemId) || 0;
+      const stayDays = stayByItemDay.get(itemId);
+      const itemDays = new Map<string, number>();
+      let itemPeak = 0;
+
+      eachDay(minStart, maxEnd, (iso) => {
+        const inJobWindow = Boolean(window && iso >= window.start && iso <= window.end);
+        const allocOnDay = inJobWindow ? allocQty : 0;
+        const stayOnDay = stayDays?.get(iso) || 0;
+        const qty = Math.max(allocOnDay, stayOnDay);
+        if (qty > 0) {
+          itemDays.set(iso, qty);
+          if (qty > itemPeak) itemPeak = qty;
+        }
+      });
+
+      if (itemPeak > 0) {
+        dailyItems.set(itemId, itemDays);
+        peakItems.set(itemId, itemPeak);
+      }
+    }
+
+    if (!peakItems.size) continue;
     sources.push({
       kind: 'job',
       id: job.id,
       label: job.title,
       stage: job.stage,
-      start: window.start,
-      end: window.end,
+      start: minStart,
+      end: maxEnd,
       href: `/studio/ops/jobs/${encodeURIComponent(job.id)}`,
-      items,
+      items: peakItems,
+      dailyItems,
     });
   }
-  for (const booking of activeGuestBookings(bookings)) {
-    if (!booking.checkinDate || !booking.checkoutDate) continue;
-    const fleet = bookingFleetDemand(booking);
-    const items = new Map<string, number>();
-    for (const [key, qty] of Object.entries(fleet) as [FleetKey, number][]) {
-      if (!qty) continue;
-      const item = itemForFleet(store, key);
-      if (item) items.set(item.id, (items.get(item.id) || 0) + qty);
-    }
+
+  for (const booking of activeGuests) {
+    if (claimedBookingRefs.has(booking.bookingRef)) continue;
+    const stayWin = bookingStayWindow(booking);
+    if (!stayWin) continue;
+    const items = bookingItemMap(store, booking);
     if (!items.size) continue;
-    const lastNight = addDays(booking.checkoutDate, -1);
     sources.push({
       kind: 'guest',
       id: booking.bookingRef,
       label: `${booking.customerName} · ${booking.tentType}`,
-      start: booking.checkinDate,
-      end: lastNight >= booking.checkinDate ? lastNight : booking.checkinDate,
+      start: stayWin.start,
+      end: stayWin.end,
       href: `/studio/bookings/${encodeURIComponent(booking.bookingRef)}`,
       items,
     });
@@ -545,6 +722,17 @@ export function demandByDay(sources: DemandSource[], from: string, to: string): 
     const start = source.start > from ? source.start : from;
     const end = source.end < to ? source.end : to;
     if (start > end) continue;
+    if (source.dailyItems) {
+      for (const [itemId, itemDays] of source.dailyItems) {
+        const days = byItem.get(itemId) || new Map<string, number>();
+        for (const [iso, qty] of itemDays) {
+          if (iso < start || iso > end) continue;
+          days.set(iso, (days.get(iso) || 0) + qty);
+        }
+        if (days.size) byItem.set(itemId, days);
+      }
+      continue;
+    }
     for (const [itemId, qty] of source.items) {
       const days = byItem.get(itemId) || new Map<string, number>();
       eachDay(start, end, (iso) => days.set(iso, (days.get(iso) || 0) + qty));
@@ -552,6 +740,37 @@ export function demandByDay(sources: DemandSource[], from: string, to: string): 
     }
   }
   return byItem;
+}
+
+/** Peak concurrent committed kit per FleetKey from the same engine as Capacity, so Bookings and Capacity agree. */
+export function fleetNeededFromCapacity(
+  store: OpsStore,
+  bookings: BookingRecord[],
+  from = todayIso(),
+  horizonDays = 548,
+): Map<FleetKey, { peak: number; peakDate: string; sources: number }> {
+  const to = addDays(from, horizonDays);
+  const sources = demandSources(store, bookings, COMMITTED_STAGES, from);
+  const byItem = demandByDay(sources, from, to);
+  const result = new Map<FleetKey, { peak: number; peakDate: string; sources: number }>();
+
+  for (const item of store.inventory) {
+    if (!item.fleetKey) continue;
+    const days = byItem.get(item.id);
+    let peak = 0;
+    let peakDate = '';
+    for (const [iso, qty] of days || []) {
+      if (qty > peak || (qty === peak && iso < peakDate)) {
+        peak = qty;
+        peakDate = iso;
+      }
+    }
+    const sourceCount = sources.filter(
+      (s) => s.items.has(item.id) && s.end >= from && s.start <= to,
+    ).length;
+    result.set(item.fleetKey, { peak, peakDate, sources: sourceCount });
+  }
+  return result;
 }
 
 export function usableQty(item: OpsInventoryItem, store?: OpsStore): number | null {

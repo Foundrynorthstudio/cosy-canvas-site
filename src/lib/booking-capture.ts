@@ -1,4 +1,5 @@
 import type Stripe from 'stripe';
+import { resolveBookingConcierge } from './booking';
 import { bookingFromStripeSession } from './booking-from-stripe';
 import { sendOnboardingEmails } from './booking-emails';
 import { getBookingByRef, getBookingBySubscriptionId, upsertBooking } from './booking-store';
@@ -47,8 +48,16 @@ export async function capturePaidBooking(session: Stripe.Checkout.Session, origi
     if (!existing) return null;
     const paid = session.amount_total ? session.amount_total / 100 : 0;
     const stamp = new Date().toISOString().slice(0, 10);
+    const prevConcierge = resolveBookingConcierge(existing);
     return upsertBooking({
       ...existing,
+      conciergeRequested: true,
+      concierge: {
+        requested: true,
+        orderNotes: prevConcierge.orderNotes,
+        amountCharged: Number(paid.toFixed(2)),
+        paid: true,
+      },
       internalNotes: [existing.internalNotes, `Morrisons concierge paid £${paid.toFixed(2)} on ${stamp}.`]
         .filter(Boolean)
         .join('\n'),

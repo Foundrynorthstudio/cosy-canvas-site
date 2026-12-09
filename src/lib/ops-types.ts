@@ -107,6 +107,8 @@ export interface OpsJob {
   notes: string;
   /** Links a job to live guest bookings, e.g. `rat-race-c2c-2027`. */
   eventSlug: string;
+  /** Optional deadline after which unbooked allocation releases (guest-paid jobs only; invoiced jobs ignore it). */
+  releaseDate: string;
   weddingSite: WeddingSite | null;
   crmHandoffAt: string;
   activity: OpsActivity[];

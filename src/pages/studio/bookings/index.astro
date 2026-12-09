@@ -11,11 +11,20 @@ import {
   parseMonthParam,
 } from '../../../lib/booking-ops-calendar';
 import { getAllBookings } from '../../../lib/booking-store';
+import { fleetNeededFromCapacity } from '../../../lib/ops-metrics';
+import { getOpsStore } from '../../../lib/ops-store';
 
-const bookings = await getAllBookings();
+const [bookings, opsStore] = await Promise.all([getAllBookings(), getOpsStore()]);
+const capacityFleet = fleetNeededFromCapacity(opsStore, bookings);
 const dueCount = bookings.filter((b) => b.remainingBalance > 0).length;
 const { year, month } = parseMonthParam(Astro.url.searchParams.get('month'));
 const calendar = buildOpsCalendar(bookings, year, month);
+const syncMetric = <T extends { key: string; peak: number; bookings: number }>(metric: T) => {
+  const cap = capacityFleet.get(metric.key as any);
+  return cap ? { ...metric, peak: cap.peak, sources: cap.sources } : { ...metric, sources: metric.bookings };
+};
+const tentMetrics = calendar.tentMetrics.map(syncMetric);
+const addonMetrics = calendar.addonMetrics.map(syncMetric);
 const yearCapacity = buildYearCapacity(bookings, year);
 const upcoming = [...bookings].sort((a, b) => a.checkinDate.localeCompare(b.checkinDate));
 const peekMap = buildBookingPeekMap(bookings);
@@ -104,16 +113,21 @@ const STAY_YELLOW = '#F7BA1E';
           <div class="grid lg:grid-cols-[15rem_minmax(0,1fr)] gap-6 items-start">
             <aside class="space-y-4 lg:sticky lg:top-24">
               <div>
-                <h2 class="font-display text-base font-black text-[#111111]">Fleet needed</h2>
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="font-display text-base font-black text-[#111111]">Fleet needed</h2>
+                  <a href="/studio/ops/capacity" class="text-[10px] font-bold uppercase tracking-wider text-[#7D6E23] hover:underline">
+                    Capacity →
+                  </a>
+                </div>
                 <p class="text-[11px] text-stone-600 mt-1 leading-relaxed">
-                  Peak concurrent kit. Canvas first — stock to the peak.
+                  Peak concurrent committed kit across jobs &amp; stays — synced with Capacity.
                 </p>
               </div>
 
               <div class="space-y-2">
                 <p class="text-[10px] uppercase tracking-widest font-bold text-[#7D6E23]">Bell tents</p>
                 <div class="flex flex-col gap-2">
-                  {calendar.tentMetrics.map((metric) => (
+                  {tentMetrics.map((metric) => (
                     <div class="studio-tile rounded-2xl p-4 border-[#F7BA1E]/40 bg-[#F7BA1E]/10">
                       <div class="flex items-center gap-3">
                         <span class="w-11 h-11 rounded-2xl bg-[#F7BA1E] text-[#111111] flex items-center justify-center shrink-0 text-lg">
@@ -122,7 +136,7 @@ const STAY_YELLOW = '#F7BA1E';
                         <div class="min-w-0 flex-1">
                           <p class="font-display font-black text-sm text-[#111111] leading-tight">{metric.label}</p>
                           <p class="text-[9px] uppercase tracking-wider text-stone-600 mt-0.5">
-                            {metric.bookings} stay{metric.bookings === 1 ? '' : 's'}
+                            {metric.sources} job/stay{metric.sources === 1 ? '' : 's'}
                           </p>
                         </div>
                         <span class="font-display text-3xl font-black text-[#111111] tabular-nums">{metric.peak}</span>
@@ -132,11 +146,11 @@ const STAY_YELLOW = '#F7BA1E';
                 </div>
               </div>
 
-              {calendar.addonMetrics.length > 0 && (
+              {addonMetrics.length > 0 && (
                 <div class="space-y-2 pt-2">
                   <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Add-ons</p>
                   <div class="flex flex-col gap-2">
-                    {calendar.addonMetrics.map((metric) => (
+                    {addonMetrics.map((metric) => (
                       <div class="studio-tile rounded-2xl p-3 flex items-center gap-3">
                         <span class="w-9 h-9 rounded-xl bg-[#F7BA1E]/25 text-[#7D6E23] flex items-center justify-center shrink-0">
                           <i class={`fa-solid ${metric.icon}`}></i>
@@ -144,7 +158,7 @@ const STAY_YELLOW = '#F7BA1E';
                         <div class="min-w-0 flex-1">
                           <p class="font-display font-bold text-xs text-[#111111] leading-tight truncate">{metric.label}</p>
                           <p class="text-[9px] uppercase tracking-wider text-stone-500 mt-0.5">
-                            {metric.bookings} stay{metric.bookings === 1 ? '' : 's'}
+                            {metric.sources} job/stay{metric.sources === 1 ? '' : 's'}
                           </p>
                         </div>
                         <span class="font-display text-xl font-black text-[#111111] tabular-nums">{metric.peak}</span>

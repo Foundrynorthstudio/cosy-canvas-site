@@ -1,5 +1,5 @@
 import type { BookingRecord } from './booking';
-import { isDiyFulfillment } from './booking';
+import { isDiyFulfillment, resolveBookingConcierge } from './booking';
 import { composeGuestMail, MAIL_META, MAIL_TYPES, type MailType, type MailTemplate } from './booking-mail';
 import { getMailSettings } from './booking-mail-settings';
 import { getAllBookings, updateBooking } from './booking-store';
@@ -147,6 +147,7 @@ export async function runPaymentEmails(booking: BookingRecord, origin: string): 
     if (rule.onlyDiy && !isDiyFulfillment(current.fulfillment)) continue;
     if (rule.requireBalance && current.remainingBalance <= 0.01) continue;
     if (type === 'balance' && current.paymentPlan === 'instalment') continue;
+    if (type === 'conciergeConfirm' && !resolveBookingConcierge(current).requested) continue;
     if (alreadySent(current, type)) continue;
     const result = await sendBookingMail({ booking: current, type, origin });
     if (result.ok && !result.mocked) {
@@ -178,6 +179,7 @@ export async function runScheduledBookingEmails(origin: string): Promise<{ sent:
       if (rule.onlyDiy && !isDiyFulfillment(booking.fulfillment)) continue;
       if (rule.requireBalance && booking.remainingBalance <= 0.01) continue;
       if (type === 'balance' && booking.paymentPlan === 'instalment') continue;
+      if (type === 'conciergeConfirm' && !resolveBookingConcierge(booking).requested) continue;
       if (alreadySent(booking, type)) continue;
       const daysBefore =
         type === 'balance' && isOnEightWeekBalanceTerms(booking)

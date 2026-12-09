@@ -15,6 +15,8 @@ export type TrackOnceOptions = {
   /** Deduplicate this event; defaults to sessionStorage (checkout). Use local for purchase. */
   onceKey?: string;
   storage?: 'session' | 'local';
+  /** Meta Pixel + Conversions API deduplication ID (passed as { eventID }). */
+  eventId?: string;
 };
 
 function storeFor(kind: 'session' | 'local'): Storage | null {
@@ -43,7 +45,10 @@ export function trackMeta(
     const storage = storeFor(opts?.storage || 'session');
     if (opts?.onceKey && storage?.getItem(opts.onceKey)) return;
     if (typeof window.fbq !== 'function') return;
-    if (params && Object.keys(params).length > 0) {
+    const hasParams = Boolean(params && Object.keys(params).length > 0);
+    if (opts?.eventId) {
+      window.fbq('track', event, hasParams ? params : {}, { eventID: opts.eventId });
+    } else if (hasParams) {
       window.fbq('track', event, params);
     } else {
       window.fbq('track', event);

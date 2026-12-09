@@ -1,0 +1,127 @@
+---
+import { resolveBookingConcierge } from '../../../../../lib/booking';
+import { getAllBookings } from '../../../../../lib/booking-store';
+import { formatDate, formatGbp, linkedGuestBookings } from '../../../../../lib/ops-metrics';
+import { getOpsStore } from '../../../../../lib/ops-store';
+
+const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
+const job = store.jobs.find((entry) => entry.id === Astro.params.id);
+if (!job) return Astro.redirect('/studio/ops/jobs');
+
+const linked = linkedGuestBookings(job, bookings);
+const rows = linked
+  .map((booking) => ({ booking, concierge: resolveBookingConcierge(booking) }))
+  .filter(({ concierge }) => concierge.requested)
+  .sort((a, b) => a.booking.customerName.localeCompare(b.booking.customerName));
+
+const paidCount = rows.filter((r) => r.concierge.paid).length;
+const totalCharged = rows.reduce((sum, r) => sum + (r.concierge.amountCharged || 0), 0);
+---
+
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Concierge checklist · {job.title}</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f1ea; color: #111; }
+      .sheet { max-width: 900px; margin: 24px auto; background: #fff; padding: 36px 40px; border: 1px solid #e7e5e4; }
+      .kicker { color: #7d6e23; font-size: 11px; letter-spacing: 0.18em; font-weight: 800; text-transform: uppercase; margin: 0; }
+      h1 { font-size: 26px; margin: 6px 0 4px; }
+      .sub { color: #57534e; margin: 0 0 20px; font-size: 14px; }
+      .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; font-size: 13px; margin-bottom: 24px; padding: 12px 14px; background: #faf7ee; border: 1px solid #e7e2cf; border-radius: 12px; }
+      .meta span { color: #78716c; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #78716c; border-bottom: 2px solid #111; padding: 8px 6px; }
+      td { border-bottom: 1px solid #e7e5e4; padding: 10px 6px; vertical-align: top; }
+      .tick { width: 16px; height: 16px; border: 1.5px solid #111; display: inline-block; border-radius: 3px; }
+      .badge { display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 999px; }
+      .badge-paid { background: #dcfce7; color: #166534; }
+      .badge-unpaid { background: #fef3c7; color: #92400e; }
+      .notes { white-space: pre-wrap; color: #44403c; font-size: 12px; line-height: 1.45; }
+      .bar { max-width: 900px; margin: 16px auto 0; display: flex; justify-content: space-between; gap: 12px; }
+      .btn { background: #111; color: #f7ba1e; border: 0; padding: 10px 18px; border-radius: 999px; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; text-decoration: none; }
+      .btn-ghost { background: #fff; color: #111; border: 1px solid #d6d3d1; }
+      @media print {
+        body { background: #fff; }
+        .bar { display: none; }
+        .sheet { margin: 0; border: 0; padding: 12px 0; max-width: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <a class="btn btn-ghost" href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`}>← Back to job</a>
+      <button type="button" class="btn" onclick="window.print()">Print checklist</button>
+    </div>
+
+    <main class="sheet">
+      <p class="kicker">Cosy Studio · Shopping &amp; drop-off checklist</p>
+      <h1>{job.title}</h1>
+      <p class="sub">{job.venue || 'Venue TBC'} · {formatDate(job.arrivalDate)} → {formatDate(job.departureDate)}</p>
+
+      <div class="meta">
+        <div><span>Concierge orders</span><strong>{rows.length}</strong></div>
+        <div><span>Paid</span><strong>{paidCount} / {rows.length}</strong></div>
+        <div><span>Total charged</span><strong>{formatGbp(totalCharged)}</strong></div>
+        <div><span>Printed</span><strong>{new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</strong></div>
+      </div>
+
+      {rows.length === 0 ? (
+        <p style="color:#57534e;font-size:14px;">No concierge requests on linked guest bookings for this event yet.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th style="width:18%;">Guest</th>
+              <th style="width:16%;">Tent</th>
+              <th>Order notes</th>
+              <th style="width:14%;">Payment</th>
+              <th style="width:8%;text-align:center;">Shop</th>
+              <th style="width:8%;text-align:center;">In tent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ booking, concierge }) => (
+              <tr>
+                <td>
+                  <strong>{booking.customerName}</strong><br />
+                  <span style="font-size:11px;color:#78716c;">{booking.bookingRef}</span>
+                  {booking.customerPhone && (
+                    <>
+                      <br />
+                      <span style="font-size:11px;color:#78716c;">{booking.customerPhone}</span>
+                    </>
+                  )}
+                </td>
+                <td>
+                  {booking.tentType}
+                  {booking.logistics?.pitchDetail && (
+                    <>
+                      <br />
+                      <span style="font-size:11px;color:#78716c;">{booking.logistics.pitchDetail}</span>
+                    </>
+                  )}
+                </td>
+                <td class="notes">{concierge.orderNotes || '— No order notes yet —'}</td>
+                <td>
+                  <span class={`badge ${concierge.paid ? 'badge-paid' : 'badge-unpaid'}`}>
+                    {concierge.paid ? 'Paid' : 'Unpaid'}
+                  </span>
+                  {concierge.amountCharged > 0 && (
+                    <div style="font-size:12px;margin-top:4px;font-weight:700;">{formatGbp(concierge.amountCharged)}</div>
+                  )}
+                </td>
+                <td style="text-align:center;"><span class="tick" aria-label="Shopped"></span></td>
+                <td style="text-align:center;"><span class="tick" aria-label="Dropped in tent"></span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </main>
+  </body>
+</html>

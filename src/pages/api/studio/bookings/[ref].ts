@@ -39,6 +39,17 @@ export const PUT: APIRoute = async ({ params, request }) => {
       accessNotes: String(data.logistics.accessNotes ?? ''),
     };
   }
+  if (data.concierge && typeof data.concierge === 'object') {
+    const requested = Boolean(data.concierge.requested);
+    const amountRaw = Number(data.concierge.amountCharged);
+    patch.conciergeRequested = requested;
+    patch.concierge = {
+      requested,
+      orderNotes: String(data.concierge.orderNotes ?? ''),
+      amountCharged: Number.isFinite(amountRaw) && amountRaw >= 0 ? Number(amountRaw.toFixed(2)) : 0,
+      paid: Boolean(data.concierge.paid),
+    };
+  }
 
   const booking = await updateBooking(ref, patch);
   if (!booking) return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });

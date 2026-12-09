@@ -1,7 +1,7 @@
 ---
 import StudioLayout from '../../../layouts/StudioLayout.astro';
 import StudioNav from '../../../components/StudioNav.astro';
-import { isDiyFulfillment } from '../../../lib/booking';
+import { isDiyFulfillment, resolveBookingConcierge } from '../../../lib/booking';
 import { getAllBookings } from '../../../lib/booking-store';
 
 const bookings = await getAllBookings();
@@ -10,7 +10,8 @@ const deluxe = bookings
   .sort((a, b) => a.checkinDate.localeCompare(b.checkinDate));
 
 const upcomingDeluxe = deluxe.filter((booking) => booking.checkinDate >= new Date().toISOString().slice(0, 10));
-const sampleStops = upcomingDeluxe.slice(0, 5);
+const conciergeStopsCount = upcomingDeluxe.filter((booking) => resolveBookingConcierge(booking).requested).length;
+const sampleStops = upcomingDeluxe.slice(0, 12);
 ---
 
 <StudioLayout title="Logistics · Cosy Studio">
@@ -28,6 +29,11 @@ const sampleStops = upcomingDeluxe.slice(0, 5);
         <span class="rounded-full bg-white/80 border border-dashed border-[#7D6E23]/30 px-3 py-2">Skeleton</span>
         <span class="rounded-full bg-white/80 border border-[#7D6E23]/20 px-3 py-2">{deluxe.length} deluxe stays</span>
         <span class="rounded-full bg-white/80 border border-[#7D6E23]/20 px-3 py-2">{upcomingDeluxe.length} upcoming</span>
+        {conciergeStopsCount > 0 && (
+          <span class="rounded-full bg-[#F7BA1E]/25 border border-[#F7BA1E] text-[#111111] px-3 py-2">
+            <i class="fa-solid fa-basket-shopping mr-1"></i>{conciergeStopsCount} concierge
+          </span>
+        )}
       </div>
     </div>
 
@@ -63,24 +69,44 @@ const sampleStops = upcomingDeluxe.slice(0, 5);
             <p class="text-sm text-stone-500 py-6 text-center">No upcoming deluxe deliveries on file.</p>
           ) : (
             <div class="space-y-3">
-              {sampleStops.map((booking, index) => (
-                <a
-                  href={`/studio/bookings/${encodeURIComponent(booking.bookingRef)}`}
-                  class="flex items-start gap-4 rounded-2xl border border-[#7D6E23]/15 bg-white/70 p-4 hover:border-[#F7BA1E]/50 transition-colors"
-                >
-                  <span class="w-9 h-9 rounded-xl bg-[#F7BA1E] text-[#111111] flex items-center justify-center shrink-0 font-display font-black text-sm">
-                    {index + 1}
-                  </span>
-                  <div class="min-w-0 flex-1">
-                    <p class="font-display font-black text-[#111111] truncate">{booking.customerName}</p>
-                    <p class="text-xs text-stone-500 mt-0.5 truncate">{booking.campsiteLocation}</p>
-                    <p class="text-[11px] text-stone-600 mt-2">
-                      Deliver {booking.checkinDate} · collect {booking.checkoutDate} · {booking.tentType}
-                    </p>
-                  </div>
-                  <span class="text-[10px] uppercase tracking-wider font-bold text-[#7D6E23] shrink-0">Stop</span>
-                </a>
-              ))}
+              {sampleStops.map((booking, index) => {
+                const concierge = resolveBookingConcierge(booking);
+                return (
+                  <a
+                    href={`/studio/bookings/${encodeURIComponent(booking.bookingRef)}`}
+                    class:list={[
+                      'flex items-start gap-4 rounded-2xl border p-4 hover:border-[#F7BA1E]/60 transition-colors',
+                      concierge.requested ? 'border-[#F7BA1E]/60 bg-[#FAF7EE]/80' : 'border-[#7D6E23]/15 bg-white/70',
+                    ]}
+                  >
+                    <span class="w-9 h-9 rounded-xl bg-[#F7BA1E] text-[#111111] flex items-center justify-center shrink-0 font-display font-black text-sm">
+                      {index + 1}
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-display font-black text-[#111111] truncate">{booking.customerName}</p>
+                        {concierge.requested && (
+                          <span class="inline-flex items-center gap-1 rounded-full bg-[#F7BA1E] text-[#111111] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                            <i class="fa-solid fa-basket-shopping text-[9px]"></i>
+                            Concierge · {concierge.paid ? 'Paid' : 'Unpaid'}
+                          </span>
+                        )}
+                      </div>
+                      <p class="text-xs text-stone-500 mt-0.5 truncate">{booking.campsiteLocation}</p>
+                      <p class="text-[11px] text-stone-600 mt-2">
+                        Deliver {booking.checkinDate} · collect {booking.checkoutDate} · {booking.tentType}
+                      </p>
+                      {concierge.requested && (
+                        <p class="mt-2 rounded-xl bg-white/90 border border-[#F7BA1E]/40 px-3 py-2 text-xs text-stone-700 whitespace-pre-wrap">
+                          <span class="text-[10px] font-bold uppercase tracking-wider text-[#7D6E23] block mb-0.5">Concierge order notes</span>
+                          {concierge.orderNotes || 'Requested — no shopping list recorded yet.'}
+                        </p>
+                      )}
+                    </div>
+                    <span class="text-[10px] uppercase tracking-wider font-bold text-[#7D6E23] shrink-0">Stop</span>
+                  </a>
+                );
+              })}
             </div>
           )
         }

@@ -455,6 +455,8 @@ export function buildOpsSeed(): OpsStore {
       venue: 'Scoughall Farm, North Berwick',
       guests: 30,
       depositPct: 0,
+      eventSlug: 'connie-and-ben',
+      releaseDate: '2027-04-15',
       notes: 'Planning for about 30 guests. Guests book and pay through the wedding booking link; priced as 3-night packages. Matting included.',
       weddingSite: {
         ...blankWeddingSite(),
@@ -530,10 +532,12 @@ export function buildOpsSeed(): OpsStore {
       arrivalDate: RAT_RACE_2027.checkinDate,
       departureDate: RAT_RACE_2027.checkoutDate,
       venue: 'Glengarry Shinty Club field',
+      tentsEstimate: 20,
       depositPct: 0,
       commissionPct: 10,
       eventSlug: RAT_RACE_2027.slug,
-      notes: 'Guests book and pay on the Rat Race event page. Rat Race takes 10% commission on camping revenue.',
+      releaseDate: '2027-08-28',
+      notes: 'Guests book and pay on the Rat Race event page. Rat Race takes 10% commission on camping revenue. Up to 20 tents held until release date.',
       activity,
     }),
   ];

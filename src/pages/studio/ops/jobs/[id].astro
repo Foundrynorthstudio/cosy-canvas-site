@@ -1,13 +1,14 @@
 ---
 import OpsPaymentRow from '../../../../components/OpsPaymentRow.astro';
 import OpsShell from '../../../../components/OpsShell.astro';
-import { deriveBookingStatus } from '../../../../lib/booking';
+import { deriveBookingStatus, resolveBookingConcierge } from '../../../../lib/booking';
 import { getAllBookings } from '../../../../lib/booking-store';
 import { assetDisplayName, jobAssetsOut, jobKitsOut, missingOnJobClose } from '../../../../lib/ops-assets';
 import {
   formatDate,
   formatGbp,
   isTaskOverdue,
+  jobAllocationSummary,
   jobFinancials,
   linkedGuestBookings,
   nextStep,
@@ -37,6 +38,7 @@ if (!job) return Astro.redirect('/studio/ops/jobs');
 
 const stripeReady = Boolean(stripe);
 const fin = jobFinancials(store, job, bookings);
+const allocSummary = jobAllocationSummary(store, job, bookings);
 const next = nextStep(store, job, fin);
 const van = vanLoad(job, fin);
 const client = store.clients.find((entry) => entry.id === job.clientId);
@@ -54,6 +56,7 @@ const tasks = store.tasks
   .sort((a, b) => Number(a.task.status === 'done') - Number(b.task.status === 'done') || (a.due || '9999').localeCompare(b.due || '9999'));
 const visits = store.siteVisits.filter((visit) => visit.jobId === job.id);
 const linkedGuests = linkedGuestBookings(job, bookings);
+const conciergeCount = linkedGuests.filter((b) => resolveBookingConcierge(b).requested).length;
 const isRatRace = job.eventSlug === RAT_RACE_2027.slug;
 const ratRace = isRatRace ? ratRaceInventoryFromBookings(bookings) : null;
 const isWedding = job.type === 'wedding';
@@ -507,6 +510,10 @@ const stageIndex = JOB_STAGES.findIndex((stage) => stage.id === job.stage);
               <label><span class="ops-label">PO number</span><input name="poNumber" value={job.poNumber} class="ops-input" /></label>
               <label><span class="ops-label">Insurance required</span><input name="insuranceRequired" value={job.insuranceRequired} class="ops-input" placeholder="e.g. £5m public liability" /></label>
               <label><span class="ops-label">Linked event slug</span><input name="eventSlug" value={job.eventSlug} class="ops-input" placeholder="rat-race-c2c-2027" /></label>
+              <label>
+                <span class="ops-label">Release date{!allocSummary.canRelease && ' (n/a · invoiced)'}</span>
+                <input type="date" name="releaseDate" value={job.releaseDate} disabled={!allocSummary.canRelease} class="ops-input disabled:opacity-50" />
+              </label>
               <label class="flex items-center gap-2 self-end pb-2">
                 <input type="checkbox" name="agreementSigned" checked={job.agreementSigned} class="w-4 h-4 accent-[#7D6E23]" />
                 <span class="text-sm font-semibold">Agreement signed</span>
@@ -671,9 +678,48 @@ const stageIndex = JOB_STAGES.findIndex((stage) => stage.id === job.stage);
         </section>
       )}
 
-      {(job.eventSlug || linkedGuests.length > 0) && (
+      {(allocSummary.linkedSlug || linkedGuests.length > 0 || allocSummary.allocatedTents > 0) && (
         <section class="studio-panel rounded-3xl p-5 text-sm">
-          <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">Guest bookings · {job.eventSlug}</p>
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">
+              {allocSummary.linkedSlug ? `Guest bookings · ${allocSummary.linkedSlug}` : 'Allocation'}
+            </p>
+            {allocSummary.released ? (
+              <span class="rounded-full bg-stone-200 text-stone-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">Released</span>
+            ) : !allocSummary.canRelease ? (
+              <span class="rounded-full bg-[#FAF7EE] border border-[#7D6E23]/25 text-[#7D6E23] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">Invoiced</span>
+            ) : allocSummary.releaseDate ? (
+              <span class="text-[10px] text-stone-500 font-semibold">Releases {formatDate(allocSummary.releaseDate)}</span>
+            ) : null}
+          </div>
+
+          {allocSummary.overBy > 0 && (
+            <div class="mt-3 rounded-2xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-800 font-semibold flex items-center gap-2">
+              <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+              <span>Over allocation by {allocSummary.overBy} tent{allocSummary.overBy === 1 ? '' : 's'}</span>
+            </div>
+          )}
+
+          <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-[#FAF7EE] border border-[#7D6E23]/15 px-2 py-2">
+              <p class="text-[10px] uppercase tracking-wider text-stone-500 font-bold">Allocated</p>
+              <p class="font-display text-lg font-black tabular-nums">{allocSummary.allocatedTents}</p>
+            </div>
+            <div class="rounded-xl bg-[#FAF7EE] border border-[#7D6E23]/15 px-2 py-2">
+              <p class="text-[10px] uppercase tracking-wider text-stone-500 font-bold">Booked</p>
+              <p class:list={['font-display text-lg font-black tabular-nums', allocSummary.overBy > 0 && 'text-red-700']}>{allocSummary.bookedTents}</p>
+            </div>
+            <div class="rounded-xl bg-[#FAF7EE] border border-[#7D6E23]/15 px-2 py-2">
+              <p class="text-[10px] uppercase tracking-wider text-stone-500 font-bold">Remaining</p>
+              <p class="font-display text-lg font-black tabular-nums">{allocSummary.remainingTents}</p>
+            </div>
+          </div>
+
+          <p class="mt-2 text-[11px] text-stone-500">
+            Capacity holds <strong class="text-[#111111]">{allocSummary.effectiveTents}</strong> tent{allocSummary.effectiveTents === 1 ? '' : 's'}
+            {allocSummary.released ? ' (released — counting booked stays only).' : allocSummary.linkedSlug ? ' (MAX of allocation & paid stays).' : '.'}
+          </p>
+
           {ratRace && (
             <div class="mt-3 space-y-2">
               <div>
@@ -686,22 +732,50 @@ const stageIndex = JOB_STAGES.findIndex((stage) => stage.id === job.stage);
               </div>
             </div>
           )}
-          <dl class="mt-3 space-y-1">
-            <div class="flex justify-between"><dt class="text-stone-500">Bookings</dt><dd>{fin.linkedGuestCount}</dd></div>
-            <div class="flex justify-between"><dt class="text-stone-500">Revenue</dt><dd class="tabular-nums">{formatGbp(fin.linkedGuestRevenue, true)}</dd></div>
-            <div class="flex justify-between"><dt class="text-stone-500">Outstanding</dt><dd class="tabular-nums">{formatGbp(fin.linkedGuestOutstanding, true)}</dd></div>
-            {fin.commissionAmount > 0 && <div class="flex justify-between"><dt class="text-stone-500">Owed to organiser</dt><dd class="tabular-nums text-red-700">{formatGbp(fin.commissionAmount, true)}</dd></div>}
-          </dl>
-          <ul class="mt-3 space-y-1 max-h-56 overflow-y-auto">
-            {linkedGuests.map((booking) => (
-              <li>
-                <a href={`/studio/bookings/${encodeURIComponent(booking.bookingRef)}`} class="flex justify-between gap-2 text-[12px] hover:text-[#7D6E23]">
-                  <span class="truncate">{booking.customerName}</span>
-                  <span class="text-stone-400 whitespace-nowrap">{deriveBookingStatus(booking).replace(/_/g, ' ')}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          {allocSummary.linkedSlug && (
+            <dl class="mt-3 space-y-1">
+              <div class="flex justify-between"><dt class="text-stone-500">Bookings</dt><dd>{fin.linkedGuestCount}</dd></div>
+              <div class="flex justify-between"><dt class="text-stone-500">Revenue</dt><dd class="tabular-nums">{formatGbp(fin.linkedGuestRevenue, true)}</dd></div>
+              <div class="flex justify-between"><dt class="text-stone-500">Outstanding</dt><dd class="tabular-nums">{formatGbp(fin.linkedGuestOutstanding, true)}</dd></div>
+              {fin.commissionAmount > 0 && <div class="flex justify-between"><dt class="text-stone-500">Owed to organiser</dt><dd class="tabular-nums text-red-700">{formatGbp(fin.commissionAmount, true)}</dd></div>}
+            </dl>
+          )}
+          {(conciergeCount > 0 || isRatRace) && (
+            <div class="mt-3 pt-3 border-t border-stone-200/70 flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[#111111]">
+                <i class="fa-solid fa-basket-shopping text-[#7D6E23] mr-1.5"></i>
+                {conciergeCount} concierge order{conciergeCount === 1 ? '' : 's'}
+              </span>
+              <a
+                href={`/studio/ops/jobs/${encodeURIComponent(job.id)}/concierge-list`}
+                class="text-[11px] font-bold uppercase tracking-wider text-[#7D6E23] hover:underline"
+              >
+                Print list →
+              </a>
+            </div>
+          )}
+          {linkedGuests.length > 0 && (
+            <ul class="mt-3 space-y-1 max-h-56 overflow-y-auto">
+              {linkedGuests.map((booking) => {
+                const c = resolveBookingConcierge(booking);
+                return (
+                  <li>
+                    <a href={`/studio/bookings/${encodeURIComponent(booking.bookingRef)}`} class="flex justify-between gap-2 text-[12px] hover:text-[#7D6E23]">
+                      <span class="truncate">
+                        {booking.customerName}
+                        {c.requested && (
+                          <span class="ml-1.5 inline-block rounded-full bg-[#F7BA1E]/30 text-[#111111] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider">
+                            Concierge
+                          </span>
+                        )}
+                      </span>
+                      <span class="text-stone-400 whitespace-nowrap">{deriveBookingStatus(booking).replace(/_/g, ' ')}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       )}
 

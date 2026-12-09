@@ -20,6 +20,8 @@ type Env = {
   PUBLIC_DEPOT_W3W?: string;
   PUBLIC_GA4_MEASUREMENT_ID?: string;
   PUBLIC_META_PIXEL_ID?: string;
+  META_CAPI_ACCESS_TOKEN?: string;
+  META_CAPI_TEST_EVENT_CODE?: string;
 };
 
 declare namespace Cloudflare {
