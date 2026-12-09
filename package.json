@@ -11,7 +11,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "deploy": "npm run build && wrangler deploy",
-    "cf:typegen": "wrangler types"
+    "cf:typegen": "wrangler types",
+    "test": "vitest run && npm --prefix mcp test"
   },
   "dependencies": {
     "@astrojs/cloudflare": "14.4.9",
@@ -23,9 +24,12 @@
     "pdf-lib": "^1.17.1",
     "resend": "^6.25.0",
     "stripe": "^22.6.0",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
     "wrangler": "4.164.0"
   },
   "allowScripts": {

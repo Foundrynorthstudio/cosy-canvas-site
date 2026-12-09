@@ -96,6 +96,12 @@ export interface OpsJob {
   commissionPct: number;
   balanceDueOverride: string;
   agreementSigned: boolean;
+  agreementSignedAt: string;
+  /** Free-text next step set by staff or Claude; the computed `nextStep()` still drives the Studio prompt. */
+  nextStepNote: string;
+  /** Where the enquiry came from, e.g. "email", "instagram". */
+  source: string;
+  sourceEmailUrl: string;
   poNumber: string;
   insuranceRequired: string;
   decisionMaker: string;
@@ -160,7 +166,15 @@ export interface OpsQuoteLine {
 }
 
 export type PaymentType = 'deposit' | 'balance' | 'extra' | 'damage_deposit' | 'refund';
-export type PaymentMethod = '' | 'stripe_invoice' | 'stripe_link' | 'bank_transfer' | 'card' | 'cash' | 'other';
+export type PaymentMethod =
+  | ''
+  | 'stripe_invoice'
+  | 'stripe_link'
+  | 'bank_transfer'
+  | 'revolut'
+  | 'card'
+  | 'cash'
+  | 'other';
 
 export const PAYMENT_TYPES: { id: PaymentType; label: string }[] = [
   { id: 'deposit', label: 'Deposit' },
@@ -175,6 +189,7 @@ export const PAYMENT_METHODS: { id: PaymentMethod; label: string }[] = [
   { id: 'stripe_invoice', label: 'Stripe invoice' },
   { id: 'stripe_link', label: 'Stripe payment link' },
   { id: 'bank_transfer', label: 'Bank transfer' },
+  { id: 'revolut', label: 'Revolut' },
   { id: 'card', label: 'Card (in person)' },
   { id: 'cash', label: 'Cash' },
   { id: 'other', label: 'Other' },
@@ -310,6 +325,9 @@ export interface OpsKitAllocation {
   returned: boolean;
   qtyDamaged: number;
   notes: string;
+  /** Pencilled in (e.g. by Claude) and awaiting staff confirmation. Still counts against capacity. */
+  provisional: boolean;
+  createdBy: string;
 }
 
 /** Physical unit statuses. Only `ready` can be allocated / scanned out. */

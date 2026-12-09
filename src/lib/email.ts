@@ -3,6 +3,7 @@ import type { BookingRecord } from './booking';
 import { kitEmailHtml } from './booking-kit';
 import { formatGbp, lineItemsEmailRows } from './booking-lines';
 import { runtimeSecret } from './cloud-kv';
+import { assertOutboundAllowed } from './outbound-guard';
 import { isRatRaceBooking } from './rat-race';
 import { readSecretEnv } from './stripe-client';
 
@@ -56,6 +57,7 @@ export async function sendHtmlEmail(options: {
   bcc?: string | string[];
   attachments?: { filename: string; content: Buffer | Uint8Array; contentType?: string }[];
 }): Promise<{ success: boolean; mocked?: boolean; error?: string; id?: string }> {
+  assertOutboundAllowed('Email');
   const apiKey = (await resendKeyAsync()) || readSecretEnv('RESEND_API_KEY');
   const from = options.from || COSY_FROM_DEFAULT;
   const attachments = options.attachments?.map((file) => ({

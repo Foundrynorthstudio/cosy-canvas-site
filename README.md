@@ -1,5 +1,7 @@
 # Astro Starter Kit: Basics
 
+> **Claude access to Cosy Studio** (REST API at `/api/v1` and a remote MCP server): see [`mcp/README.md`](mcp/README.md) for keys, the audit log, connecting Claude and deploying.
+
 ```sh
 npm create astro@latest -- --template basics
 ```

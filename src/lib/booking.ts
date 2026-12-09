@@ -63,6 +63,39 @@ export interface BookingRecord {
   /** ISO timestamp when the guest agreed to Rat Race cancellation terms at checkout. */
   cancellationTermsAgreedAt?: string;
   partnerSiteKey?: string;
+  /** Set when a booking is cancelled without a refund. Cancelling never deletes the record. */
+  manualStatus?: 'cancelled' | null;
+  /** While set, scheduled and payment-triggered guest emails skip this booking until staff clear it. */
+  autoMailHold?: AutoMailHold | null;
+  agreementSigned?: boolean;
+  agreementSignedAt?: string;
+  nextStep?: string;
+  /** Payments taken outside Stripe (Revolut, bank transfer, cash). */
+  manualPayments?: ManualBookingPayment[];
+}
+
+export interface AutoMailHold {
+  since: string;
+  reason: string;
+  by: string;
+}
+
+export type ManualPaymentMethod = 'revolut' | 'bank_transfer' | 'cash' | 'other';
+
+export interface ManualBookingPayment {
+  id: string;
+  amount: number;
+  method: ManualPaymentMethod;
+  paidDate: string;
+  reference: string;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** Cancelled or held bookings must not receive automatic emails. */
+export function autoMailBlocked(booking: BookingRecord): boolean {
+  return booking.manualStatus === 'cancelled' || Boolean(booking.autoMailHold);
 }
 
 export interface BookingConcierge {
@@ -142,6 +175,7 @@ export function isDiyFulfillment(fulfillment: string): boolean {
 }
 
 export function deriveBookingStatus(booking: BookingRecord): BookingStatus {
+  if (booking.manualStatus === 'cancelled') return 'cancelled';
   if (booking.amountRefunded > 0 && booking.amountRefunded >= booking.totalPaidToday - 0.01) {
     return 'refunded';
   }

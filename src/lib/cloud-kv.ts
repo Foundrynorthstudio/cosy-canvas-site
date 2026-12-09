@@ -2,9 +2,14 @@
  * JSON + text persistence for Cosy Studio.
  * Prefers Cloudflare KV (COSY_DATA), falls back to local `.data/` for `astro dev`.
  */
-type KvNamespaceLike = {
+export type KvNamespaceLike = {
   get(key: string, type?: 'text' | 'json'): Promise<unknown>;
   put(key: string, value: string): Promise<void>;
+  list?(options: { prefix?: string; cursor?: string; limit?: number }): Promise<{
+    keys: { name: string }[];
+    list_complete: boolean;
+    cursor?: string;
+  }>;
 };
 
 type CfEnv = {
@@ -23,6 +28,11 @@ async function cloudflareEnv(): Promise<CfEnv | null> {
     cachedEnv = null;
   }
   return cachedEnv;
+}
+
+/** Raw Workers bindings (secrets, KV, rate limiters). Null outside the Workers runtime. */
+export async function getCloudflareEnv(): Promise<Record<string, unknown> | null> {
+  return cloudflareEnv();
 }
 
 export async function getKv(): Promise<KvNamespaceLike | null> {

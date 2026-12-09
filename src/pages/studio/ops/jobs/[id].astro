@@ -353,8 +353,19 @@ const stageIndex = JOB_STAGES.findIndex((stage) => stage.id === job.stage);
                 return (
                   <tr data-ops-record data-collection="allocations" data-id={allocation.id}>
                     <td class="py-2 pr-2">
-                      <p class="font-semibold">{item?.name || 'Missing item'}</p>
+                      <p class="font-semibold">
+                        {item?.name || 'Missing item'}
+                        {allocation.provisional && (
+                          <span class="ml-1 inline-block rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5" title={allocation.createdBy ? `Added by ${allocation.createdBy}` : undefined}>Provisional</span>
+                        )}
+                      </p>
                       <p class="text-[10px] text-stone-400">{item?.category}{item?.qtyOwned != null && ` · ${item.qtyOwned} owned`}</p>
+                      {allocation.provisional && (
+                        <label class="mt-1 flex items-center gap-1 text-[11px] text-stone-600">
+                          <input type="checkbox" name="provisional" checked data-ops-autosave data-reload class="w-3.5 h-3.5 accent-[#7D6E23]" />
+                          Untick to confirm
+                        </label>
+                      )}
                     </td>
                     <td class="py-2 px-2"><input name="qty" type="number" min="0" value={allocation.qty} data-ops-autosave class="ops-input !py-1.5 text-right" /></td>
                     <td class="py-2 px-2 text-center"><input name="packed" type="checkbox" checked={allocation.packed} data-ops-autosave class="w-4 h-4 accent-[#7D6E23]" /></td>
@@ -518,6 +529,16 @@ const stageIndex = JOB_STAGES.findIndex((stage) => stage.id === job.stage);
                 <input type="checkbox" name="agreementSigned" checked={job.agreementSigned} class="w-4 h-4 accent-[#7D6E23]" />
                 <span class="text-sm font-semibold">Agreement signed</span>
               </label>
+              <label><span class="ops-label">Agreement signed on</span><input type="date" name="agreementSignedAt" value={job.agreementSignedAt} class="ops-input" /></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend class="text-[10px] uppercase tracking-widest font-bold text-[#7D6E23] mb-2">Source & next step</legend>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <label><span class="ops-label">Source</span><input name="source" value={job.source} class="ops-input" placeholder="email, instagram…" /></label>
+              <label><span class="ops-label">Original email link</span><input name="sourceEmailUrl" value={job.sourceEmailUrl} class="ops-input" /></label>
+              <label class="sm:col-span-2"><span class="ops-label">Next step (note)</span><input name="nextStepNote" value={job.nextStepNote} class="ops-input" /></label>
             </div>
           </fieldset>
 

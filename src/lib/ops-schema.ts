@@ -86,6 +86,10 @@ export const OPS_FIELDS: Record<OpsCollection, Record<string, FieldSpec>> = {
     commissionPct: 'number',
     balanceDueOverride: 'date',
     agreementSigned: 'bool',
+    agreementSignedAt: 'date',
+    nextStepNote: 'string',
+    source: 'string',
+    sourceEmailUrl: 'string',
     poNumber: 'string',
     insuranceRequired: 'string',
     decisionMaker: 'string',
@@ -187,6 +191,7 @@ export const OPS_FIELDS: Record<OpsCollection, Record<string, FieldSpec>> = {
     returned: 'bool',
     qtyDamaged: 'number',
     notes: 'string',
+    provisional: 'bool',
   },
   assets: {
     skuId: 'string',
@@ -380,6 +385,10 @@ export function blankJob(partial: Partial<OpsJob> = {}): OpsJob {
     commissionPct: 0,
     balanceDueOverride: '',
     agreementSigned: false,
+    agreementSignedAt: '',
+    nextStepNote: '',
+    source: '',
+    sourceEmailUrl: '',
     poNumber: '',
     insuranceRequired: '',
     decisionMaker: '',
@@ -534,6 +543,8 @@ export function blankAllocation(partial: Partial<OpsKitAllocation> = {}): OpsKit
     returned: false,
     qtyDamaged: 0,
     notes: '',
+    provisional: false,
+    createdBy: '',
     ...partial,
   };
 }

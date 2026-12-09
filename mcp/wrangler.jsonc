@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cosy-studio-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-18",
+  // global_fetch_strictly_public: the OAuth server fetches client-supplied metadata document URLs.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "account_id": "5722000f882f8635263687ba35892740",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ISSUER": "https://cosy-studio-mcp.wandering-sunset-8b84.workers.dev",
+    "MCP_SERVER_URL": "https://cosy-studio-mcp.wandering-sunset-8b84.workers.dev/mcp"
+  },
+  // OAuth clients, grants and tokens. Grant props hold the Cosy API key, encrypted per token.
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "d144f43361f442e9af4238b13ad2fe26"
+    }
+  ],
+  // All data access goes through the main site's /api/v1, never straight to its KV.
+  "services": [
+    {
+      "binding": "COSY_API",
+      "service": "cosy-canvas-site"
+    }
+  ],
+  // Daily sweep of expired OAuth grants and tokens.
+  "triggers": {
+    "crons": ["17 4 * * *"]
+  },
+  "ratelimits": [
+    {
+      "name": "CONSENT_LIMITER",
+      "namespace_id": "4103",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ]
+}

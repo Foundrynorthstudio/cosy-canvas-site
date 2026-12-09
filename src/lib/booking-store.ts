@@ -101,6 +101,20 @@ export async function updateBooking(
   });
 }
 
+/**
+ * Read-modify-write the whole booking list under the write queue. `work` mutates bookings in place;
+ * if it throws, nothing is saved.
+ */
+export async function mutateBookings<T>(work: (bookings: BookingRecord[]) => T | Promise<T>): Promise<T> {
+  return enqueueWrite(async () => {
+    const bookings = await loadBookings();
+    const result = await work(bookings);
+    const ok = await writeJsonStore('bookings', { bookings: sortBookings(bookings) });
+    if (!ok) throw new Error('Could not save bookings.');
+    return result;
+  });
+}
+
 export async function deleteBooking(ref: string): Promise<boolean> {
   return enqueueWrite(async () => {
     const bookings = await loadBookings();

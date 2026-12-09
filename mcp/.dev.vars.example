@@ -1,0 +1,2 @@
+ISSUER=http://localhost:8788
+MCP_SERVER_URL=http://localhost:8788/mcp

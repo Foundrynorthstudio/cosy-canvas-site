@@ -1,5 +1,6 @@
 import { runtimeSecret } from './cloud-kv';
 import type { BookingRecord } from './booking';
+import { assertOutboundAllowed } from './outbound-guard';
 
 export const DEFAULT_META_PIXEL_ID = '2216588765472915';
 
@@ -33,6 +34,7 @@ export async function sendMetaCapiPurchase(
   booking: BookingRecord,
   options?: { origin?: string; eventTime?: number },
 ): Promise<boolean> {
+  assertOutboundAllowed('Meta Conversions API');
   try {
     const accessToken = await runtimeSecret('META_CAPI_ACCESS_TOKEN');
     if (!accessToken) return false;

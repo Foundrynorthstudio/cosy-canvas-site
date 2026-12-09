@@ -51,6 +51,8 @@ export const PUT: APIRoute = async ({ params, request }) => {
     };
   }
 
+  if (data.clearAutoMailHold === true) patch.autoMailHold = null;
+
   const booking = await updateBooking(ref, patch);
   if (!booking) return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
   return new Response(JSON.stringify({ booking }), { headers: { 'Content-Type': 'application/json' } });

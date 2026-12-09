@@ -24,5 +24,18 @@
       "binding": "SESSION",
       "id": "887506e7c3934901be0d55583e073896"
     }
+  ],
+  // Per-key limits for the Claude API (/api/v1). namespace_id must be unique per account.
+  "ratelimits": [
+    {
+      "name": "API_READ_LIMITER",
+      "namespace_id": "4101",
+      "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      "name": "API_WRITE_LIMITER",
+      "namespace_id": "4102",
+      "simple": { "limit": 20, "period": 60 }
+    }
   ]
 }

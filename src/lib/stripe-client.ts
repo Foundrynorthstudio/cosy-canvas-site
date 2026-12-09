@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { runtimeSecret, runtimeSecretSync } from './cloud-kv';
+import { assertOutboundAllowed } from './outbound-guard';
 
 export function readSecretEnv(name: string): string {
   return runtimeSecretSync(name);
@@ -22,12 +23,14 @@ export async function getStripePublishableKeyAsync(): Promise<string> {
 }
 
 export function getStripe(): Stripe | null {
+  assertOutboundAllowed('Stripe');
   const key = getStripeSecretKey();
   if (!key || key.startsWith('sk_test_placeholder')) return null;
   return new Stripe(key);
 }
 
 export async function getStripeAsync(): Promise<Stripe | null> {
+  assertOutboundAllowed('Stripe');
   const key = await getStripeSecretKeyAsync();
   if (!key || key.startsWith('sk_test_placeholder')) return null;
   return new Stripe(key);

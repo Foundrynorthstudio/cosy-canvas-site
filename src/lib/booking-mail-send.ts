@@ -1,5 +1,5 @@
 import type { BookingRecord } from './booking';
-import { isDiyFulfillment, resolveBookingConcierge } from './booking';
+import { autoMailBlocked, isDiyFulfillment, resolveBookingConcierge } from './booking';
 import { composeGuestMail, MAIL_META, MAIL_TYPES, type MailType, type MailTemplate } from './booking-mail';
 import { getMailSettings } from './booking-mail-settings';
 import { getAllBookings, updateBooking } from './booking-store';
@@ -138,6 +138,7 @@ export async function sendBookingMail(options: {
 }
 
 export async function runPaymentEmails(booking: BookingRecord, origin: string): Promise<BookingRecord['emails']> {
+  if (autoMailBlocked(booking)) return booking.emails;
   const settings = await getMailSettings();
   let current = booking;
 
@@ -170,6 +171,7 @@ export async function runScheduledBookingEmails(origin: string): Promise<{ sent:
   let sent = 0;
 
   for (const booking of bookings) {
+    if (autoMailBlocked(booking)) continue;
     const days = daysUntil(booking.checkinDate);
     if (days === null) continue;
 

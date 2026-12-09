@@ -79,8 +79,40 @@ const cancellationAgreedLabel = booking.cancellationTermsAgreedAt
         status === 'balance_due' && 'bg-amber-100 text-amber-800',
         status === 'refunded' && 'bg-red-100 text-red-800',
         status === 'confirmed' && 'bg-stone-100 text-stone-700',
+        status === 'cancelled' && 'bg-stone-800 text-white',
       ]}>{statusLabel(status)}</span>
     </div>
+
+    {booking.autoMailHold && (
+      <section id="auto-mail-hold" class="rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm">
+          <strong>Auto-emails on hold.</strong> Scheduled and payment emails are paused for this booking since
+          {' '}{new Date(booking.autoMailHold.since).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+          {' '}({booking.autoMailHold.by}: {booking.autoMailHold.reason}). Check the change, then clear the hold.
+        </p>
+        <button type="button" id="clear-mail-hold" class="rounded-full bg-amber-900 text-white text-xs font-bold px-4 py-2">Clear hold</button>
+      </section>
+    )}
+
+    {(booking.manualPayments?.length || booking.nextStep || booking.agreementSigned) && (
+      <section class="studio-panel rounded-3xl p-6 mb-6 text-sm">
+        {booking.nextStep && <p><span class="text-stone-500">Next step:</span> {booking.nextStep}</p>}
+        {booking.agreementSigned && <p><span class="text-stone-500">Agreement signed</span>{booking.agreementSignedAt && ` on ${booking.agreementSignedAt}`}</p>}
+        {booking.manualPayments?.length ? (
+          <div class="mt-3">
+            <p class="text-[11px] uppercase tracking-wider text-stone-500 font-bold mb-2">Manual payments</p>
+            <ul class="space-y-1">
+              {booking.manualPayments.map((payment) => (
+                <li class="flex justify-between gap-3">
+                  <span>{payment.paidDate} · {payment.method.replace('_', ' ')}{payment.reference && ` · ${payment.reference}`}{payment.createdBy && ` · by ${payment.createdBy}`}</span>
+                  <span class="font-mono text-[#F7BA1E]">{formatGbp(payment.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </section>
+    )}
 
     <section class="studio-panel rounded-3xl p-6 mb-6">
       <div class="mb-5">
@@ -675,6 +707,15 @@ const cancellationAgreedLabel = booking.cancellationTermsAgreedAt
       }
     }
   }
+
+  document.getElementById('clear-mail-hold')?.addEventListener('click', async () => {
+    const res = await fetch(`/api/studio/bookings/${ref}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearAutoMailHold: true }),
+    });
+    if (res.ok) document.getElementById('auto-mail-hold')?.remove();
+  });
 
   document.getElementById('edit-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
