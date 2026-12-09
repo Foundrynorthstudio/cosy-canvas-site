@@ -8,6 +8,8 @@ import * as customer from '../../src/pages/api/v1/customers/[id]';
 import * as customerUpsert from '../../src/pages/api/v1/customers/upsert';
 import * as enquiries from '../../src/pages/api/v1/enquiries/index';
 import * as events from '../../src/pages/api/v1/events';
+import * as featureRequestComments from '../../src/pages/api/v1/feature-requests/[id]/comments';
+import * as featureRequests from '../../src/pages/api/v1/feature-requests/index';
 import * as kit from '../../src/pages/api/v1/kit';
 import * as notes from '../../src/pages/api/v1/notes';
 import * as payments from '../../src/pages/api/v1/payments';
@@ -18,7 +20,21 @@ import { FakeKV } from './fake-kv';
 export const READ_KEY = 'read_test_key_0123456789abcdefghijklmnop';
 export const WRITE_KEY = 'write_test_key_0123456789abcdefghijklmnop';
 
-export const routes = { allocations, booking, bookings, customer, customerUpsert, enquiries, events, kit, notes, payments, whoami };
+export const routes = {
+  allocations,
+  booking,
+  bookings,
+  customer,
+  customerUpsert,
+  enquiries,
+  events,
+  featureRequestComments,
+  featureRequests,
+  kit,
+  notes,
+  payments,
+  whoami,
+};
 export type RouteModule = Record<string, unknown>;
 
 export function makeGuestBooking(overrides: Partial<BookingRecord> = {}): BookingRecord {

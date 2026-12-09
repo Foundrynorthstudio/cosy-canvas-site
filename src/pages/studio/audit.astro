@@ -18,6 +18,8 @@ const ACTIONS = [
   'upsert_customer',
   'allocate_kit_provisional',
   'record_payment',
+  'submit_feature_request',
+  'comment_on_feature_request',
   'revert',
 ];
 
@@ -33,6 +35,7 @@ function targetHref(change: AuditChange): string {
   if (change.collection === 'jobs') return `/studio/ops/jobs/${encodeURIComponent(change.id)}`;
   if (change.collection === 'clients') return '/studio/ops/clients';
   if (change.collection === 'payments') return '/studio/ops/payments';
+  if (change.collection === 'featureRequests') return '/studio/requests?status=new';
   return '';
 }
 

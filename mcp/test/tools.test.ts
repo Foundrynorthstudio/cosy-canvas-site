@@ -4,8 +4,17 @@ import { escapeHtml } from '../src/consent';
 import { registerTools, toolResult, TOOLS, toolsForScope, WRITE_PREFIX } from '../src/tools';
 import { FakeCosyApi } from './helpers/cloudflare-workers';
 
-const READ_TOOLS = ['list_bookings', 'get_booking', 'list_enquiries', 'kit_availability', 'list_payments', 'event_capacity'];
-const WRITE_TOOLS = ['create_enquiry', 'update_booking', 'add_note', 'upsert_customer', 'allocate_kit_provisional', 'record_payment'];
+const READ_TOOLS = ['list_bookings', 'get_booking', 'list_enquiries', 'kit_availability', 'list_payments', 'event_capacity', 'list_feature_requests'];
+const WRITE_TOOLS = [
+  'create_enquiry',
+  'update_booking',
+  'add_note',
+  'upsert_customer',
+  'allocate_kit_provisional',
+  'record_payment',
+  'submit_feature_request',
+  'comment_on_feature_request',
+];
 
 function fakeApi(scope: 'read' | 'write' = 'write') {
   const upstream = new FakeCosyApi();
@@ -14,7 +23,7 @@ function fakeApi(scope: 'read' | 'write' = 'write') {
 }
 
 describe('tool registry', () => {
-  it('has the twelve tools from the spec', () => {
+  it('has the twelve tools from the spec plus the three feature request tools', () => {
     expect(TOOLS.map((tool) => tool.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
   });
 
@@ -37,7 +46,7 @@ describe('tool registry', () => {
 
   it('gives a read-only key the read tools only', () => {
     expect(toolsForScope('read').map((tool) => tool.name)).toEqual(READ_TOOLS);
-    expect(toolsForScope('write')).toHaveLength(12);
+    expect(toolsForScope('write')).toHaveLength(15);
   });
 
   it('requires a reason on every write tool and rejects unknown fields everywhere', () => {
@@ -93,6 +102,25 @@ describe('tools call the API', () => {
       'record_payment',
       { booking_id: 'job-1', amount: 50, method: 'revolut', reason: 'Paid' },
       { method: 'POST', path: '/api/v1/payments', body: { booking_id: 'job-1', amount: 50, method: 'revolut', reason: 'Paid' } },
+    ],
+    [
+      'list_feature_requests',
+      { status: ['new', 'planned'], q: 'gallery' },
+      { method: 'GET', path: '/api/v1/feature-requests', query: { status: 'new,planned', q: 'gallery' } },
+    ],
+    [
+      'submit_feature_request',
+      { title: 'Gallery filter', problem: 'Hard to find', proposal: 'Add filter', area: 'website', reason: 'Trystan idea' },
+      {
+        method: 'POST',
+        path: '/api/v1/feature-requests',
+        body: { title: 'Gallery filter', problem: 'Hard to find', proposal: 'Add filter', area: 'website', reason: 'Trystan idea' },
+      },
+    ],
+    [
+      'comment_on_feature_request',
+      { id: 'FR-0001', text: 'Also mobile', reason: 'More detail' },
+      { method: 'POST', path: '/api/v1/feature-requests/FR-0001/comments', body: { text: 'Also mobile', reason: 'More detail' } },
     ],
   ];
 

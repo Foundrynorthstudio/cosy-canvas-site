@@ -1,5 +1,6 @@
 import type { BookingRecord } from '../booking';
 import { mutateBookings } from '../booking-store';
+import { mutateFeatureRequests, type FeatureRequest } from '../feature-request-store';
 import { mutateOps } from '../ops-store';
 import type { OpsCollection, OpsStore } from '../ops-types';
 import {
@@ -131,6 +132,13 @@ export function commitBookings<T>(
   return commit<BookingRecord[], T>((fn) => mutateBookings(fn), meta, work);
 }
 
+export function commitFeatureRequests<T>(
+  meta: CommitMeta,
+  work: (requests: FeatureRequest[], rec: Recorder) => Promise<WorkOutput<T>> | WorkOutput<T>,
+) {
+  return commit<FeatureRequest[], T>((fn) => mutateFeatureRequests(fn), meta, work);
+}
+
 export function isOpsCollection(collection: AuditCollection): collection is OpsCollection {
-  return collection !== 'bookings';
+  return collection !== 'bookings' && collection !== 'featureRequests';
 }

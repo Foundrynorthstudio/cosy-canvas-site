@@ -1,16 +1,19 @@
 import type { BookingRecord } from '../booking';
 import { getAllBookings } from '../booking-store';
+import { getFeatureRequests } from '../feature-request-store';
 import { normalizeGuestEmail } from '../guest-store';
 import { demandByDay, demandSources, inventoryRows, jobWindow, todayIso } from '../ops-metrics';
 import { getOpsStore } from '../ops-store';
 import { LIVE_STAGES, type OpsJob, type OpsStore } from '../ops-types';
 import { notFound } from './errors';
 import { inList, overlapsRange, paginate, updatedSince, type Page } from './query';
-import type { BookingsQuery, EnquiriesQuery, EventsQuery, KitQuery, PaymentsQuery } from './schemas';
+import type { BookingsQuery, EnquiriesQuery, EventsQuery, FeatureRequestsQuery, KitQuery, PaymentsQuery } from './schemas';
 import {
   allocationView,
   clientView,
   eventView,
+  featureRequestView,
+  type FeatureRequestView,
   guestBookingView,
   guestPaymentViews,
   jobView,
@@ -198,5 +201,15 @@ export async function listEvents(query: EventsQuery) {
     .filter((job) => updatedSince(job.updatedAt, query.updated_since))
     .sort((a, b) => (a.arrivalDate || '9999').localeCompare(b.arrivalDate || '9999') || a.id.localeCompare(b.id))
     .map((job) => eventView(store, job, bookings));
+  return paginate(filtered, query);
+}
+
+export async function listFeatureRequests(query: FeatureRequestsQuery): Promise<Page<FeatureRequestView>> {
+  const needle = query.q?.toLowerCase();
+  const filtered = (await getFeatureRequests())
+    .filter((request) => inList(request.status, query.status))
+    .filter((request) => inList(request.area, query.area))
+    .filter((request) => !needle || `${request.title}\n${request.problem}\n${request.proposal}`.toLowerCase().includes(needle))
+    .map(featureRequestView);
   return paginate(filtered, query);
 }

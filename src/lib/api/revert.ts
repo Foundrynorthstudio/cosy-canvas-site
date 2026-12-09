@@ -1,8 +1,9 @@
 import type { BookingRecord } from '../booking';
+import type { FeatureRequest } from '../feature-request-store';
 import { deleteRecord, logJobActivity, OpsError } from '../ops-store';
 import type { OpsJob, OpsPayment, OpsStore } from '../ops-types';
 import { clone, getAuditEntry, putAuditEntry, sameValue, type AuditChange, type AuditEntry } from './audit';
-import { commitBookings, commitOps, isOpsCollection, recordId, type Recorder } from './commit';
+import { commitBookings, commitFeatureRequests, commitOps, isOpsCollection, recordId, type Recorder } from './commit';
 import { ApiError, conflict, notFound } from './errors';
 
 type AnyRecord = Record<string, unknown>;
@@ -17,19 +18,21 @@ export interface RevertConflict {
 
 const IGNORED = new Set(['updatedAt', 'activity']);
 
-function findRecord(state: OpsStore | BookingRecord[], change: AuditChange): AnyRecord | undefined {
-  const list = (isOpsCollection(change.collection)
-    ? (state as OpsStore)[change.collection]
-    : (state as BookingRecord[])) as unknown as AnyRecord[];
+type StoreState = OpsStore | BookingRecord[] | FeatureRequest[];
+
+function findRecord(state: StoreState, change: AuditChange): AnyRecord | undefined {
+  const list = (isOpsCollection(change.collection) ? (state as OpsStore)[change.collection] : state) as unknown as AnyRecord[];
   return list.find((record) => recordId(change.collection, record) === change.id);
 }
 
 /** Every field the change wrote must still hold the value it wrote, or someone has edited it since. */
-function conflictsFor(state: OpsStore | BookingRecord[], change: AuditChange): RevertConflict[] {
+function conflictsFor(state: StoreState, change: AuditChange): RevertConflict[] {
   const record = findRecord(state, change);
   if (!record) {
     return [{ collection: change.collection, id: change.id, field: '(record)', expected: 'present', current: 'missing' }];
   }
+  // Reverting a submitted request only declines it, so later triage or comments do not block it.
+  if (change.op === 'create' && change.collection === 'featureRequests') return [];
   const out: RevertConflict[] = [];
   for (const [field, expected] of Object.entries(change.after)) {
     if (IGNORED.has(field)) continue;
@@ -75,6 +78,22 @@ function applyBookingRevert(bookings: BookingRecord[], change: AuditChange, rec:
   record.updatedAt = new Date().toISOString();
 }
 
+function applyFeatureRequestRevert(requests: FeatureRequest[], change: AuditChange, rec: Recorder, actor: string) {
+  const request = findRecord(requests, change) as unknown as FeatureRequest;
+  rec.track('featureRequests', request);
+  const now = new Date().toISOString();
+  if (change.op === 'create') {
+    if (request.status !== 'declined') {
+      request.statusHistory = [...request.statusHistory, { at: now, by: actor, from: request.status, to: 'declined', note: 'Reverted from the audit log' }];
+      request.status = 'declined';
+    }
+  } else {
+    const target = request as unknown as AnyRecord;
+    for (const [field, value] of Object.entries(change.before || {})) target[field] = clone(value);
+  }
+  request.updatedAt = now;
+}
+
 /**
  * Undo an audited Claude change from the Studio. Refuses with 409 if any field it touched has been
  * edited since, so a revert never silently overwrites later work. The revert is itself audited.
@@ -86,14 +105,16 @@ export async function revertAuditEntry(id: string, actor: string) {
   if (entry.revertOf) throw conflict('This entry is itself a revert and cannot be reverted.');
   if (entry.status !== 'applied') throw conflict('This change was never saved, so there is nothing to revert.');
 
-  const opsChanges = entry.changes.filter((change) => isOpsCollection(change.collection));
-  const bookingChanges = entry.changes.filter((change) => !isOpsCollection(change.collection));
-  if (opsChanges.length && bookingChanges.length) throw new ApiError(500, 'internal_error', 'Mixed-store entries are not supported.');
+  const stores = new Set(
+    entry.changes.map((change) => (isOpsCollection(change.collection) ? 'ops' : change.collection)),
+  );
+  if (stores.size > 1) throw new ApiError(500, 'internal_error', 'Mixed-store entries are not supported.');
+  const opsChanges = stores.has('ops');
 
   const metaFor = { actor, keyId: null, action: 'revert', reason: `Revert: ${entry.summary}`, revertOf: entry.id };
   const ordered = [...entry.changes].reverse();
   let result;
-  if (opsChanges.length) {
+  if (opsChanges) {
     result = await commitOps(metaFor, (store, rec) => {
       const conflicts = ordered.flatMap((change) => conflictsFor(store, change));
       if (conflicts.length) throw conflict('Some of these fields have changed since. Edit them by hand instead.', conflicts);
@@ -105,6 +126,13 @@ export async function revertAuditEntry(id: string, actor: string) {
         throw error;
       }
       return { result: null, summary: `Reverted: ${entry.summary}`, warnings };
+    });
+  } else if (stores.has('featureRequests')) {
+    result = await commitFeatureRequests(metaFor, (requests, rec) => {
+      const conflicts = ordered.flatMap((change) => conflictsFor(requests, change));
+      if (conflicts.length) throw conflict('Some of these fields have changed since. Edit them by hand instead.', conflicts);
+      for (const change of ordered) applyFeatureRequestRevert(requests, change, rec, actor);
+      return { result: null, summary: `Reverted: ${entry.summary}` };
     });
   } else {
     result = await commitBookings(metaFor, (bookings, rec) => {

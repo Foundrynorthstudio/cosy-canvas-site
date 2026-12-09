@@ -170,12 +170,12 @@ describe('consent page', () => {
 });
 
 describe('connected MCP session', () => {
-  it('a read-write key gets all twelve tools and the write scope', async () => {
+  it('a read-write key gets all fifteen tools and the write scope', async () => {
     const token = await connect(WRITE_KEY);
     expect(token.scope.split(' ')).toEqual(expect.arrayContaining(['studio:read', 'studio:write']));
     await initialize(token.access_token);
     const { message } = await rpc(token.access_token, 'tools/list');
-    expect(message.result.tools).toHaveLength(12);
+    expect(message.result.tools).toHaveLength(15);
     const update = message.result.tools.find((tool: { name: string }) => tool.name === 'update_booking');
     expect(update.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(update.inputSchema.required).toEqual(expect.arrayContaining(['id', 'reason']));
@@ -186,7 +186,7 @@ describe('connected MCP session', () => {
     expect(token.scope.split(' ')).not.toContain('studio:write');
     const { message } = await rpc(token.access_token, 'tools/list');
     expect(message.result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual(
-      ['event_capacity', 'get_booking', 'kit_availability', 'list_bookings', 'list_enquiries', 'list_payments'],
+      ['event_capacity', 'get_booking', 'kit_availability', 'list_bookings', 'list_enquiries', 'list_feature_requests', 'list_payments'],
     );
   });
 

@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  FEATURE_REQUEST_AREAS,
+  FEATURE_REQUEST_KINDS,
+  FEATURE_REQUEST_PRIORITIES,
+  FEATURE_REQUEST_STATUSES,
+} from '../feature-request-store';
 import { JOB_STAGES, JOB_TYPES } from '../ops-types';
 
 const isoDate = z.iso.date({ error: 'Use an ISO 8601 date (YYYY-MM-DD).' });
@@ -190,3 +196,32 @@ export const recordPaymentBody = z.strictObject({
   reason,
 });
 export type RecordPaymentBody = z.infer<typeof recordPaymentBody>;
+
+// ---------- feature requests (site ideas for the team; status is changed in the Studio only) ----------
+
+export const featureRequestId = z.string().trim().regex(/^FR-\d{4,6}$/, 'Feature request ids look like FR-0001.');
+
+export const featureRequestsQuery = z.strictObject({
+  status: commaList(FEATURE_REQUEST_STATUSES).optional(),
+  area: commaList(FEATURE_REQUEST_AREAS).optional(),
+  q: shortText(100).optional(),
+  ...pagination,
+});
+export type FeatureRequestsQuery = z.infer<typeof featureRequestsQuery>;
+
+export const createFeatureRequestBody = z.strictObject({
+  title: shortText(120).min(3),
+  problem: z.string().trim().min(3).max(2000),
+  proposal: z.string().trim().min(3).max(4000),
+  area: z.enum(FEATURE_REQUEST_AREAS),
+  kind: z.enum(FEATURE_REQUEST_KINDS).default('feature'),
+  priority: z.enum(FEATURE_REQUEST_PRIORITIES).default('nice_to_have'),
+  reason,
+});
+export type CreateFeatureRequestBody = z.infer<typeof createFeatureRequestBody>;
+
+export const featureRequestCommentBody = z.strictObject({
+  text: z.string().trim().min(1).max(2000),
+  reason,
+});
+export type FeatureRequestCommentBody = z.infer<typeof featureRequestCommentBody>;

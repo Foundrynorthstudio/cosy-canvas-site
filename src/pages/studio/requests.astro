@@ -1,0 +1,187 @@
+---
+import StudioLayout from '../../layouts/StudioLayout.astro';
+import StudioNav from '../../components/StudioNav.astro';
+import {
+  FEATURE_REQUEST_AREAS,
+  FEATURE_REQUEST_STATUSES,
+  STATUS_LABELS,
+  getFeatureRequests,
+  type FeatureRequestStatus,
+} from '../../lib/feature-request-store';
+
+const requested = Astro.url.searchParams.get('status') || 'new';
+const statusFilter = (FEATURE_REQUEST_STATUSES as readonly string[]).includes(requested) ? (requested as FeatureRequestStatus) : 'new';
+const areaFilter = Astro.url.searchParams.get('area') || '';
+
+const all = await getFeatureRequests();
+const counts = Object.fromEntries(FEATURE_REQUEST_STATUSES.map((status) => [status, all.filter((r) => r.status === status).length]));
+const shown = all
+  .filter((request) => request.status === statusFilter)
+  .filter((request) => !areaFilter || request.area === areaFilter)
+  .sort((a, b) => {
+    const rank = { urgent: 0, important: 1, nice_to_have: 2 } as const;
+    return rank[a.priority] - rank[b.priority] || b.createdAt.localeCompare(a.createdAt);
+  });
+
+const PRIORITY_STYLES = {
+  urgent: 'bg-red-100 text-red-800',
+  important: 'bg-amber-100 text-amber-800',
+  nice_to_have: 'bg-stone-100 text-stone-600',
+} as const;
+
+function label(value: string): string {
+  return value.replace(/_/g, ' ');
+}
+
+function fmt(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function tabHref(status: string): string {
+  return `?status=${status}${areaFilter ? `&area=${encodeURIComponent(areaFilter)}` : ''}`;
+}
+---
+
+<StudioLayout title="Feature requests · Cosy Studio">
+  <StudioNav active="requests" />
+  <div class="max-w-5xl mx-auto px-4 py-8">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <div>
+        <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">Site ideas</p>
+        <h1 class="font-display text-3xl font-black">Feature requests</h1>
+        <p class="text-stone-500 text-sm mt-1">Ideas and fixes for the site, mostly sent in through Claude. Nothing here changes the site by itself.</p>
+      </div>
+      <form method="GET" class="flex gap-2 items-end text-sm">
+        <input type="hidden" name="status" value={statusFilter} />
+        <label>
+          <span class="block text-[10px] uppercase tracking-wider text-stone-500 font-bold">Area</span>
+          <select name="area" class="rounded-xl border border-stone-200 bg-white px-3 py-2">
+            <option value="">All areas</option>
+            {FEATURE_REQUEST_AREAS.map((area) => <option value={area} selected={area === areaFilter}>{label(area)}</option>)}
+          </select>
+        </label>
+        <button class="rounded-full bg-[#111111] text-white text-xs font-bold px-4 py-2.5">Filter</button>
+      </form>
+    </div>
+
+    <nav class="flex flex-wrap gap-2 mb-6 text-xs font-bold uppercase tracking-wider">
+      {FEATURE_REQUEST_STATUSES.map((status) => (
+        <a
+          href={tabHref(status)}
+          class={`rounded-full px-4 py-2 border ${status === statusFilter ? 'bg-[#111111] text-white border-[#111111]' : 'border-stone-200 text-stone-600 hover:border-[#111111]'}`}
+        >
+          {STATUS_LABELS[status]} <span class="opacity-60">{counts[status]}</span>
+        </a>
+      ))}
+    </nav>
+
+    {shown.length === 0 && <p class="studio-panel rounded-3xl p-8 text-center text-stone-500">Nothing {STATUS_LABELS[statusFilter].toLowerCase()} here.</p>}
+
+    <div class="space-y-4">
+      {shown.map((request) => (
+        <details class="studio-panel rounded-3xl p-5 group" data-request={request.id}>
+          <summary class="cursor-pointer list-none flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider font-bold text-[#7D6E23]">
+                {request.id} · {label(request.area)} · {label(request.kind)} · from {request.submittedBy}
+              </p>
+              <h2 class="font-display font-black text-lg leading-snug">{request.title}</h2>
+              <p class="text-xs text-stone-400 mt-1">
+                {fmt(request.createdAt)}
+                {request.comments.length > 0 && ` · ${request.comments.length} comment${request.comments.length === 1 ? '' : 's'}`}
+              </p>
+            </div>
+            <span class={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${PRIORITY_STYLES[request.priority]}`}>
+              {label(request.priority)}
+            </span>
+          </summary>
+
+          <div class="mt-4 grid gap-4 md:grid-cols-2 text-sm">
+            <div class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
+              <p class="text-[11px] uppercase tracking-wider font-bold text-stone-500 mb-1">Problem</p>
+              <p class="whitespace-pre-wrap break-words">{request.problem}</p>
+            </div>
+            <div class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/15 p-4">
+              <p class="text-[11px] uppercase tracking-wider font-bold text-stone-500 mb-1">Proposal</p>
+              <p class="whitespace-pre-wrap break-words">{request.proposal}</p>
+            </div>
+          </div>
+
+          {(request.comments.length > 0 || request.statusHistory.length > 0) && (
+            <ul class="mt-4 space-y-2 text-sm">
+              {[
+                ...request.comments.map((c) => ({ at: c.at, text: `${c.author}: ${c.text}`, kind: 'comment' })),
+                ...request.statusHistory.map((h) => ({
+                  at: h.at,
+                  text: `${h.by} moved ${STATUS_LABELS[h.from]} → ${STATUS_LABELS[h.to]}${h.note ? `: ${h.note}` : ''}`,
+                  kind: 'status',
+                })),
+              ]
+                .sort((a, b) => a.at.localeCompare(b.at))
+                .map((item) => (
+                  <li class={`rounded-xl px-3 py-2 ${item.kind === 'status' ? 'bg-stone-50 text-stone-500 italic' : 'bg-white border border-stone-200'}`}>
+                    <span class="text-xs text-stone-400 mr-2">{fmt(item.at)}</span>
+                    <span class="whitespace-pre-wrap break-words">{item.text}</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+
+          <form class="mt-4 grid gap-2 md:grid-cols-[auto_1fr] items-start text-sm" data-update-form={request.id}>
+            <select name="status" class="rounded-xl border border-stone-200 bg-white px-3 py-2">
+              {FEATURE_REQUEST_STATUSES.map((status) => (
+                <option value={status} selected={status === request.status}>{STATUS_LABELS[status]}</option>
+              ))}
+            </select>
+            <input name="note" maxlength="500" placeholder="Note for the status change (optional)" class="rounded-xl border border-stone-200 bg-white px-3 py-2" />
+            <textarea name="comment" maxlength="2000" rows="2" placeholder="Add a comment (Claude can read these)" class="md:col-span-2 rounded-xl border border-stone-200 bg-white px-3 py-2"></textarea>
+            <div class="md:col-span-2 flex items-center gap-3">
+              <button class="rounded-full bg-[#111111] text-white text-xs font-bold px-4 py-2.5">Save</button>
+              <p class="text-xs hidden" data-update-status></p>
+            </div>
+          </form>
+        </details>
+      ))}
+    </div>
+  </div>
+</StudioLayout>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('[data-update-form]').forEach((form) => {
+    const current = (form.elements.namedItem('status') as HTMLSelectElement).value;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const id = form.dataset.updateForm;
+      const data = new FormData(form);
+      const status = String(data.get('status') || '');
+      const note = String(data.get('note') || '').trim();
+      const comment = String(data.get('comment') || '').trim();
+      const payload: Record<string, string> = {};
+      if (status && status !== current) payload.status = status;
+      if (note && payload.status) payload.note = note;
+      if (comment) payload.comment = comment;
+      const message = form.querySelector<HTMLElement>('[data-update-status]');
+      if (!payload.status && !payload.comment) {
+        if (message) {
+          message.textContent = 'Change the status or add a comment first.';
+          message.className = 'text-xs text-red-700';
+        }
+        return;
+      }
+      const res = await fetch(`/api/studio/feature-requests/${encodeURIComponent(id || '')}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        window.location.reload();
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (message) {
+        message.textContent = json.error?.message || 'Could not save.';
+        message.className = 'text-xs text-red-700';
+      }
+    });
+  });
+</script>

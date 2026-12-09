@@ -9,6 +9,10 @@ export const GUEST_STATUSES = ['confirmed', 'balance_due', 'paid_in_full', 'canc
 export const ENQUIRY_STATUSES = ['enquiry', 'quote', 'agreement_sent'] as const;
 export const PAYMENT_STATUSES = ['paid', 'overdue', 'due_soon', 'sent', 'draft', 'refunded'] as const;
 export const MANUAL_PAYMENT_METHODS = ['revolut', 'bank_transfer', 'cash', 'other'] as const;
+export const FEATURE_REQUEST_AREAS = ['website', 'bookings', 'studio', 'ops', 'payments', 'kit', 'emails', 'other'] as const;
+export const FEATURE_REQUEST_KINDS = ['feature', 'improvement', 'bug', 'content'] as const;
+export const FEATURE_REQUEST_PRIORITIES = ['nice_to_have', 'important', 'urgent'] as const;
+export const FEATURE_REQUEST_STATUSES = ['new', 'triaged', 'planned', 'in_progress', 'done', 'declined'] as const;
 
 const isoDate = z.iso.date().describe('ISO 8601 date, YYYY-MM-DD');
 const updatedSince = z
@@ -146,6 +150,21 @@ export const TOOLS: ToolDef[] = [
     call: (api, input) => api.get('/api/v1/events', input as Record<string, string>),
   },
   {
+    name: 'list_feature_requests',
+    title: 'List feature requests',
+    description:
+      'List ideas and fixes for the Cosy Canvas website and Studio that have been sent to the team, newest first, with their status (new, triaged, planned, in_progress, done, declined), comments and status history. Search with q. Check this before submitting a new request so you do not create a duplicate. Paginated.',
+    scope: 'read',
+    inputSchema: z.strictObject({
+      status: z.array(z.enum(FEATURE_REQUEST_STATUSES)).optional(),
+      area: z.array(z.enum(FEATURE_REQUEST_AREAS)).optional(),
+      q: text(100).optional().describe('Words to find in the title, problem or proposal'),
+      limit: limit.optional(),
+      cursor: cursor.optional(),
+    }),
+    call: (api, input) => api.get('/api/v1/feature-requests', input as Record<string, string>),
+  },
+  {
     name: 'create_enquiry',
     title: 'Create enquiry',
     description: `${WRITE_PREFIX} creates a new enquiry in the Studio pipeline, matching the customer by email (or creating them).${WRITE_FOOTER}`,
@@ -263,6 +282,35 @@ export const TOOLS: ToolDef[] = [
       reason,
     }),
     call: (api, input) => api.post('/api/v1/payments', input),
+  },
+  {
+    name: 'submit_feature_request',
+    title: 'Submit feature request',
+    description: `${WRITE_PREFIX} sends an idea, improvement or bug report about the website or Studio to the team's request inbox in the Studio. It does not change the site itself; the team reviews and builds it. First check list_feature_requests for a similar request (comment on that one instead). Give a short clear title, the problem in the user's own words, and the change you propose. Status starts as new and only the team can change it.${WRITE_FOOTER}`,
+    scope: 'write',
+    inputSchema: z.strictObject({
+      title: text(120).min(3),
+      problem: z.string().trim().min(3).max(2000).describe('What is painful or missing today, and who it affects'),
+      proposal: z.string().trim().min(3).max(4000).describe('The suggested change, as concrete as possible'),
+      area: z.enum(FEATURE_REQUEST_AREAS),
+      kind: z.enum(FEATURE_REQUEST_KINDS).optional().describe('Default feature'),
+      priority: z.enum(FEATURE_REQUEST_PRIORITIES).optional().describe('Default nice_to_have'),
+      reason,
+    }),
+    call: (api, input) => api.post('/api/v1/feature-requests', input),
+  },
+  {
+    name: 'comment_on_feature_request',
+    title: 'Comment on feature request',
+    description: `${WRITE_PREFIX} adds a comment to an existing feature request, e.g. more detail, an example, or a +1 with context. Comments are appended; nothing is edited or removed.${WRITE_FOOTER}`,
+    scope: 'write',
+    inputSchema: z.strictObject({
+      id: z.string().trim().regex(/^FR-\d{4,6}$/).describe('Feature request id, e.g. FR-0001'),
+      text: z.string().trim().min(1).max(2000),
+      reason,
+    }),
+    call: (api, input) =>
+      api.post(`/api/v1/feature-requests/${encodeURIComponent(String(input.id))}/comments`, withoutKeys(input, ['id'])),
   },
 ];
 

@@ -62,7 +62,7 @@ Over the limit, the API returns `429` with `Retry-After: 60`.
 1. In Claude, open **Settings → Connectors → Add custom connector**. On a Team or Enterprise plan, an owner adds it under **Organization settings → Connectors** first.
 2. Name: `Cosy Studio`. URL: `https://cosy-studio-mcp.wandering-sunset-8b84.workers.dev/mcp`. Leave the OAuth client fields empty, because Claude registers itself.
 3. Click **Connect**. A Cosy Studio page opens: paste your API key and click **Connect**.
-4. A read-write key shows all 12 tools; a read-only key shows the 6 read tools. In a chat, enable the connector from the tools menu.
+4. A read-write key shows all 15 tools; a read-only key shows the 7 read tools. In a chat, enable the connector from the tools menu.
 
 To disconnect, remove the connector in Claude. To cut access off completely, revoke the key (see above).
 
@@ -84,6 +84,9 @@ Write tools are annotated `readOnlyHint: false, destructiveHint: false`, their d
 | `upsert_customer` | `POST /customers/upsert` | Matched on email, case-insensitive. Never creates duplicates. |
 | `allocate_kit_provisional` | `POST /allocations` | Jobs only. Shows as **Provisional** until someone unticks it on the job page. |
 | `record_payment` | `POST /payments` | Revolut, bank transfer, cash or other. Never touches Stripe. |
+| `list_feature_requests` | `GET /feature-requests` | Site ideas sent to the team, with status, comments and history. Used to avoid duplicates. |
+| `submit_feature_request` | `POST /feature-requests` | Adds an idea or bug to **Studio → Requests** as `new`. Does not change the site. |
+| `comment_on_feature_request` | `POST /feature-requests/:id/comments` | Appends a comment. Claude can never change a request's status. |
 
 ## REST API reference
 
@@ -105,6 +108,9 @@ All responses are JSON. Lists return `{ data, next_cursor, total }`: pass `curso
 | POST | `/api/v1/payments` | write | `booking_id`, `amount` (GBP, at most 2dp), `method=revolut\|bank_transfer\|cash\|other`, `paid_date`, `type` (jobs only), `reference`, `note`, `reason` |
 | GET | `/api/v1/events` | read | `status`, `type`, `from`, `to`, `updated_since`, `limit`, `cursor` |
 | POST | `/api/v1/notes` | write | `target{kind=booking\|enquiry\|customer,id}`, `text`, `reason` |
+| GET | `/api/v1/feature-requests` | read | `status`, `area` (comma lists), `q`, `limit`, `cursor` |
+| POST | `/api/v1/feature-requests` | write | `title`, `problem`, `proposal`, `area=website\|bookings\|studio\|ops\|payments\|kit\|emails\|other`, `kind=feature\|improvement\|bug\|content`, `priority=nice_to_have\|important\|urgent`, `reason` |
+| POST | `/api/v1/feature-requests/:id/comments` | write | `text`, `reason` |
 
 Writes return the updated record plus `audit_id` and any `warnings` (for example overbooking, or an auto-email hold being set).
 
@@ -126,8 +132,13 @@ curl -X PATCH -H "Authorization: Bearer $COSY_KEY" -H "Content-Type: application
 - Reverting a created enquiry marks the job **lost** rather than deleting it. The customer it created is kept if jobs still point to it.
 - Reverting a recorded payment or a provisional allocation removes that record.
 - An entry can only be reverted once, and a revert can't itself be reverted.
+- Reverting a submitted feature request marks it **declined**; reverting a comment removes it, unless more comments have been added since.
 
 Entries live in `COSY_DATA` KV under `audit/<inverted-timestamp>-<random>`.
+
+## Feature requests
+
+**Studio → Requests** (`/studio/requests`, admins only) is the inbox for site ideas and bugs Claude submits. The nav link shows how many are **New**. No email is sent; the badge is the only alert. Each request has a title, the problem, the proposal, area, kind and priority. Admins move it through New → Triaged → Planned → In progress → Done (or Declined) with an optional note, and can add comments that Claude reads back through `list_feature_requests`. Requests are never deleted. They live in `COSY_DATA` KV as `feature-requests-v1.json`.
 
 ## Auto-email hold (guest bookings)
 
@@ -183,5 +194,6 @@ The consent page needs the main site running locally as `cosy-canvas-site` for t
 | `tests/audit.test.ts` | entries, failed saves, revert, conflicts, admin-only revert route |
 | `tests/mcp-schema-parity.test.ts` | MCP tool schemas match the API schemas |
 | `tests/ops-capacity.test.ts` | capacity maths (was `scripts/test-ops-capacity.ts`) |
-| `mcp/test/tools.test.ts` | 12 tools, annotations, scope filtering, tool → API mapping, errors |
+| `tests/feature-requests.test.ts` | submit, list, comment, status is Studio-only, audit and revert, Studio triage endpoint |
+| `mcp/test/tools.test.ts` | 15 tools, annotations, scope filtering, tool → API mapping, errors |
 | `mcp/test/oauth-flow.test.ts` | registration, consent with a pasted key, token exchange, MCP tools/list and tools/call, revoke |

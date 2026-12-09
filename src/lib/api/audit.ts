@@ -4,7 +4,7 @@ import type { OpsCollection } from '../ops-types';
 /** Fields that change on every save; leaving them out keeps diffs meaningful and reverts from rewinding history. */
 const IGNORED_FIELDS = new Set(['updatedAt', 'activity']);
 
-export type AuditCollection = OpsCollection | 'bookings';
+export type AuditCollection = OpsCollection | 'bookings' | 'featureRequests';
 
 export interface AuditChange {
   collection: AuditCollection;

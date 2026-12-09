@@ -54,6 +54,13 @@ describe('API writes never contact anyone', () => {
     ['allocate kit', () => post(routes.allocations, '/api/v1/allocations', { booking_id: 'job-connie-2027', item_id: 'inv-tent-5m', qty: 2, reason })],
     ['record a job payment', () => post(routes.payments, '/api/v1/payments', { booking_id: 'job-gravel-north-2027', amount: 500, method: 'revolut', reason })],
     ['record a guest payment that clears the balance', () => post(routes.payments, '/api/v1/payments', { booking_id: 'CC-GUEST1', amount: 300, method: 'revolut', reason })],
+    [
+      'submit and comment on a feature request',
+      async () => {
+        await post(routes.featureRequests, '/api/v1/feature-requests', { title: 'Quiet idea', problem: 'Hard to see', proposal: 'Make it bigger', area: 'website', reason });
+        return post(routes.featureRequestComments, '/api/v1/feature-requests/FR-0001/comments', { text: 'More', reason }, { params: { id: 'FR-0001' } });
+      },
+    ],
   ])('%s sends no email, Stripe call, tracking event or HTTP request', async (_name, run) => {
     const res = await run();
     expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);

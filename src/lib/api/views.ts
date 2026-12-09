@@ -1,5 +1,6 @@
 import { deriveBookingStatus, type BookingRecord } from '../booking';
 import { bookingFleetDemand } from '../booking-ops-calendar';
+import type { FeatureRequest } from '../feature-request-store';
 import {
   jobAllocationSummary,
   jobFinancials,
@@ -334,3 +335,28 @@ export function eventView(store: OpsStore, job: OpsJob, bookings: BookingRecord[
     updated_at: isoTimestamp(job.updatedAt),
   };
 }
+
+export function featureRequestView(request: FeatureRequest) {
+  return {
+    id: request.id,
+    title: request.title,
+    problem: request.problem,
+    proposal: request.proposal,
+    area: request.area,
+    kind: request.kind,
+    priority: request.priority,
+    status: request.status,
+    submitted_by: request.submittedBy,
+    created_at: isoTimestamp(request.createdAt),
+    updated_at: isoTimestamp(request.updatedAt),
+    comments: request.comments.map((comment) => ({ at: isoTimestamp(comment.at), author: comment.author, text: comment.text })),
+    status_history: request.statusHistory.map((change) => ({
+      at: isoTimestamp(change.at),
+      by: change.by,
+      from: change.from,
+      to: change.to,
+      note: change.note ?? null,
+    })),
+  };
+}
+export type FeatureRequestView = ReturnType<typeof featureRequestView>;

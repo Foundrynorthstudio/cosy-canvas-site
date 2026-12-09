@@ -23,19 +23,22 @@ import {
   type OpsPayment,
   type OpsStore,
 } from '../ops-types';
+import { nextFeatureRequestId, type FeatureRequest } from '../feature-request-store';
 import type { ApiPrincipal } from './auth';
-import { commitBookings, commitOps, type CommitMeta } from './commit';
+import { commitBookings, commitFeatureRequests, commitOps, type CommitMeta } from './commit';
 import { ApiError, badRequest, notFound } from './errors';
 import { getBooking, getCustomer, isJobId } from './reads';
 import type {
   AddNoteBody,
   AllocateKitBody,
   CreateEnquiryBody,
+  CreateFeatureRequestBody,
+  FeatureRequestCommentBody,
   RecordPaymentBody,
   UpsertCustomerBody,
   UpdateBookingBody,
 } from './schemas';
-import { allocationView, clientView, guestPaymentViews, opsPaymentView } from './views';
+import { allocationView, clientView, featureRequestView, guestPaymentViews, opsPaymentView } from './views';
 
 export const ACTOR = 'claude';
 const ACTOR_LABEL = 'Claude';
@@ -464,4 +467,49 @@ export async function recordPayment(principal: ApiPrincipal, body: RecordPayment
     };
   });
   return { status: 201, data: result.result, audit_id: result.auditId, warnings: result.warnings };
+}
+
+// ---------- feature requests ----------
+
+export async function createFeatureRequest(principal: ApiPrincipal, body: CreateFeatureRequestBody) {
+  const result = await commitFeatureRequests(meta(principal, 'submit_feature_request', body.reason), (requests, rec) => {
+    const warnings: string[] = [];
+    const sameTitle = requests.find(
+      (entry) => entry.title.toLowerCase() === body.title.toLowerCase() && entry.status !== 'done' && entry.status !== 'declined',
+    );
+    if (sameTitle) warnings.push(`${sameTitle.id} already has this title. Consider commenting on it instead.`);
+    const now = new Date().toISOString();
+    const request: FeatureRequest = {
+      id: nextFeatureRequestId(requests),
+      createdAt: now,
+      updatedAt: now,
+      title: body.title,
+      problem: body.problem,
+      proposal: body.proposal,
+      area: body.area,
+      kind: body.kind,
+      priority: body.priority,
+      submittedBy: principal.keyId,
+      status: 'new',
+      comments: [],
+      statusHistory: [],
+    };
+    requests.push(request);
+    rec.create('featureRequests', request);
+    return { result: request, summary: `Feature request ${request.id}: ${request.title}`, warnings };
+  });
+  return { status: 201, data: featureRequestView(result.result), audit_id: result.auditId, warnings: result.warnings };
+}
+
+export async function commentOnFeatureRequest(principal: ApiPrincipal, id: string, body: FeatureRequestCommentBody) {
+  const result = await commitFeatureRequests(meta(principal, 'comment_on_feature_request', body.reason), (requests, rec) => {
+    const request = requests.find((entry) => entry.id === id);
+    if (!request) throw notFound('Feature request');
+    rec.track('featureRequests', request);
+    const now = new Date().toISOString();
+    request.comments = [...request.comments, { at: now, author: `${ACTOR_LABEL} (${principal.keyId})`, text: body.text }];
+    request.updatedAt = now;
+    return { result: request, summary: `Comment on ${request.id}: ${request.title}` };
+  });
+  return { status: 201, data: featureRequestView(result.result), audit_id: result.auditId, warnings: result.warnings };
 }
