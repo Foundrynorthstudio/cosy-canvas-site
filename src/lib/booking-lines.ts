@@ -67,6 +67,8 @@ export function tentHirePrice(booking: LineSource): number {
 function beddingDetail(booking: LineSource): string {
   const guests = Math.max(1, booking.guests || 1);
   const tier = booking.beddingTier.toLowerCase();
+  if (tier.includes('made-up') || tier.includes('made up')) return `Jay-Be bed & hired linen · ${guests} guests`;
+  if (tier.includes('camp bed')) return `Air frame, mattress, sleeping bag & pillow · ${guests} guests`;
   if (tier.includes('cosy')) return `Hotel linen & air beds · ${guests} guests · £35 each`;
   if (tier.includes('essential')) return `Raised air-frame mattresses · ${guests} guests · £25 each`;
   return 'Guest brings their own sleeping bags & mats';
@@ -77,6 +79,12 @@ function addonDetail(title: string): string {
   if (hay.includes('braw') && hay.includes('loaf')) return 'Sourdough boule in the tent at Saturday check-in';
   if (hay.includes('cookie')) return 'Dozen cookies in the tent at Saturday check-in';
   if (hay.includes('cinnamon')) return 'Tray of six cinnamon rolls at Saturday check-in';
+  if (hay.includes('cold-night') || hay.includes('cold night')) return '13.5 tog duvet, fleece blanket & foam layer';
+  if (hay.includes('comfort pack')) return 'Cosy tent comfort essentials';
+  if (hay.includes('food basket')) return 'Local Scottish food basket';
+  if (hay.includes('movie night')) return 'Centre-pole projector & freestanding screen';
+  if (hay.includes('party pack')) return 'Banner, fairy lights & glow stick/torch per child';
+  if (hay.includes('midnight feast')) return 'Shop-bought treats (check dietary notes)';
   if (hay.includes('kitchen')) return 'Gas stove, cookware, kettle, tableware & coolbox';
   if (hay.includes('living') || hay.includes('lounge')) return 'Power, cinema projector, speaker & lights';
   if (hay.includes('wood')) return 'Tent stove, flue, hearth mat & starter basket';

@@ -1,0 +1,236 @@
+---
+import StudioLayout from '../../layouts/StudioLayout.astro';
+import StudioNav from '../../components/StudioNav.astro';
+import { getPricingSettings } from '../../lib/pricing-settings';
+
+const s = await getPricingSettings();
+---
+
+<StudioLayout title="Pricing settings · Cosy Studio">
+  <StudioNav active="pricing" />
+  <div class="max-w-4xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">Admin settings</p>
+      <h1 class="font-display text-3xl font-black">Website pricing &amp; travel</h1>
+      <p class="text-stone-500 text-sm mt-1">
+        Live rates used by the booking configurator, Stripe checkout and public pages. Claude cannot edit these.
+        {s.updatedAt && (
+          <span class="block text-xs text-stone-400 mt-1">
+            Last saved {new Date(s.updatedAt).toLocaleString('en-GB')} by {s.updatedBy || 'Studio'}
+          </span>
+        )}
+      </p>
+    </div>
+
+    <form id="pricing-form" class="space-y-6 text-sm">
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Tents (5M &amp; 6M only)</h2>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">5M first night (£)</span>
+            <input name="fiveM_first" type="number" step="1" value={s.tents.fiveM.firstNight} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">5M each extra night (£)</span>
+            <input name="fiveM_extra" type="number" step="1" value={s.tents.fiveM.extraNight} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">6M first night (£)</span>
+            <input name="sixM_first" type="number" step="1" value={s.tents.sixM.firstNight} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">6M each extra night (£)</span>
+            <input name="sixM_extra" type="number" step="1" value={s.tents.sixM.extraNight} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Bedding &amp; self-collect</h2>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Camp bed / guest (£)</span>
+            <input name="bed_camp" type="number" step="1" value={s.bedding.campBedPerGuest} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Made-up bed / guest (£)</span>
+            <input name="bed_madeup" type="number" step="1" value={s.bedding.madeUpBedPerGuest} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Cold-night bed / bed (£)</span>
+            <input name="bed_cold" type="number" step="1" value={s.bedding.coldNightPerBed} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Self-collect off 1st night (£)</span>
+            <input name="sc_discount" type="number" step="1" value={s.selfCollect.discountFirstNight} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Self-collect min nights</span>
+            <input name="sc_min" type="number" step="1" min="1" value={s.selfCollect.minNights} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Camping add-ons (5)</h2>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Wood burner (£)</span>
+            <input name="addon_woodburner" type="number" step="1" value={s.campingAddons.woodburner} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Starlink Wi-Fi / night (£)</span>
+            <input name="addon_starlink" type="number" step="1" value={s.campingAddons.starlinkPerNight} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Comfort pack (£)</span>
+            <input name="addon_comfort" type="number" step="1" value={s.campingAddons.comfortPack} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Food basket (£)</span>
+            <input name="addon_food" type="number" step="1" value={s.campingAddons.foodBasket} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Movie night (£)</span>
+            <input name="addon_movie" type="number" step="1" value={s.campingAddons.movieNight} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Kids party add-ons (per child)</h2>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Movie night / child (£)</span>
+            <input name="party_movie" type="number" step="1" value={s.partyAddons.movieNightPerChild} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Party pack / child (£)</span>
+            <input name="party_pack" type="number" step="1" value={s.partyAddons.partyPackPerChild} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Midnight feast / child (£)</span>
+            <input name="party_feast" type="number" step="1" value={s.partyAddons.midnightFeastPerChild} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Travel &amp; deposit hold</h2>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">1 crew £/mile driven</span>
+            <input name="tr_1crew" type="number" step="0.05" value={s.travel.ratePerMileOneCrew} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">2 crew £/mile driven</span>
+            <input name="tr_2crew" type="number" step="0.05" value={s.travel.ratePerMileTwoCrew} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Road factor</span>
+            <input name="tr_factor" type="number" step="0.05" value={s.travel.roadFactor} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Delivered min nights</span>
+            <input name="tr_min" type="number" step="1" min="1" value={s.travel.deliveredMinNights} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Far threshold (miles 1-way)</span>
+            <input name="tr_far_miles" type="number" step="5" value={s.travel.farDistanceMilesOneWay} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Far min nights (1 tent)</span>
+            <input name="tr_far_min" type="number" step="1" min="1" value={s.travel.farMinNights} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+
+        <div class="pt-2 space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Active bases</p>
+          <div class="flex flex-wrap gap-4">
+            {s.travel.bases.map((base) => (
+              <label class="inline-flex items-center gap-2 rounded-xl border border-stone-200 px-3 py-2 bg-white">
+                <input type="checkbox" data-base-id={base.id} checked={base.active} />
+                <span class="font-semibold">{base.name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-3 gap-4 pt-2">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Card hold amount (£)</span>
+            <input name="dep_amount" type="number" step="10" value={s.depositHold.amount} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block sm:col-span-2">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Card hold wording</span>
+            <input name="dep_note" type="text" value={s.depositHold.note} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <div class="flex items-center gap-4">
+        <button class="rounded-full bg-[#111111] text-white text-xs font-bold uppercase tracking-wider px-6 py-3">Save pricing</button>
+        <p id="pricing-status" class="text-xs"></p>
+      </div>
+    </form>
+  </div>
+</StudioLayout>
+
+<script define:vars={{ initialBases: s.travel.bases }}>
+  const form = document.getElementById('pricing-form');
+  const statusEl = document.getElementById('pricing-status');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = new FormData(form);
+    const n = (k) => Number(d.get(k));
+    const bases = initialBases.map((b) => {
+      const box = form.querySelector(`input[data-base-id="${b.id}"]`);
+      return { ...b, active: Boolean(box?.checked) };
+    });
+    const payload = {
+      tents: {
+        fiveM: { firstNight: n('fiveM_first'), extraNight: n('fiveM_extra') },
+        sixM: { firstNight: n('sixM_first'), extraNight: n('sixM_extra') },
+      },
+      bedding: { campBedPerGuest: n('bed_camp'), madeUpBedPerGuest: n('bed_madeup'), coldNightPerBed: n('bed_cold') },
+      selfCollect: { discountFirstNight: n('sc_discount'), minNights: n('sc_min') },
+      campingAddons: {
+        woodburner: n('addon_woodburner'),
+        starlinkPerNight: n('addon_starlink'),
+        comfortPack: n('addon_comfort'),
+        foodBasket: n('addon_food'),
+        movieNight: n('addon_movie'),
+      },
+      partyAddons: {
+        movieNightPerChild: n('party_movie'),
+        partyPackPerChild: n('party_pack'),
+        midnightFeastPerChild: n('party_feast'),
+      },
+      travel: {
+        ratePerMileOneCrew: n('tr_1crew'),
+        ratePerMileTwoCrew: n('tr_2crew'),
+        roadFactor: n('tr_factor'),
+        deliveredMinNights: n('tr_min'),
+        farDistanceMilesOneWay: n('tr_far_miles'),
+        farMinNights: n('tr_far_min'),
+        bases,
+      },
+      depositHold: { amount: n('dep_amount'), note: String(d.get('dep_note') || '').trim() },
+    };
+    statusEl.textContent = 'Saving…';
+    statusEl.className = 'text-xs text-stone-500';
+    const res = await fetch('/api/studio/pricing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      statusEl.textContent = 'Saved.';
+      statusEl.className = 'text-xs text-emerald-700 font-bold';
+    } else {
+      const err = await res.json().catch(() => ({}));
+      statusEl.textContent = err.error?.message || 'Could not save.';
+      statusEl.className = 'text-xs text-red-700 font-bold';
+    }
+  });
+</script>

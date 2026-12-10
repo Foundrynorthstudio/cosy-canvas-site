@@ -3,7 +3,7 @@ import { countNewFeatureRequests } from '../lib/feature-request-store';
 import { parseStudioSession, STUDIO_COOKIE } from '../lib/journal-auth';
 
 interface Props {
-  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics' | 'notes' | 'ops' | 'audit' | 'requests';
+  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics' | 'notes' | 'ops' | 'audit' | 'requests' | 'pricing';
 }
 const { active } = Astro.props;
 const session = parseStudioSession(Astro.cookies.get(STUDIO_COOKIE)?.value);
@@ -23,6 +23,9 @@ const newRequests = session && session.role !== 'crew' ? await countNewFeatureRe
       <a href="/studio/journal" class={active === 'journal' || active === 'home' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Journal</a>
       {session?.role !== 'crew' && (
         <a href="/studio/audit" class={active === 'audit' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Audit</a>
+      )}
+      {session?.role !== 'crew' && (
+        <a href="/studio/pricing" class={active === 'pricing' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Pricing</a>
       )}
       {session?.role !== 'crew' && (
         <a href="/studio/requests" class={`inline-flex items-center gap-1.5 ${active === 'requests' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}`}>

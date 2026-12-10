@@ -101,6 +101,7 @@ export const STORE_KEYS = {
   mail: { kv: 'mail-settings-v1.json', local: 'mail-settings.json' },
   ops: { kv: 'ops-v1.json', local: 'ops.json' },
   featureRequests: { kv: 'feature-requests-v1.json', local: 'feature-requests.json' },
+  pricingSettings: { kv: 'pricing-settings-v1.json', local: 'pricing-settings.json' },
 } as const;
 
 export async function readJsonStore<T>(store: keyof typeof STORE_KEYS): Promise<T | null> {

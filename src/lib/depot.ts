@@ -19,6 +19,11 @@ export const DEPOT = {
   badge: 'FALKIRK CONTAINER',
 } as const;
 
+export const BASES = [
+  { id: 'falkirk', name: 'Falkirk', region: 'Stirlingshire', latitude: 56.0019, longitude: -3.7839 },
+  { id: 'perthshire', name: 'Perthshire', region: 'Perth & Kinross', latitude: 56.395, longitude: -3.4308 },
+] as const;
+
 function readWhat3Words(): string {
   const raw = String(import.meta.env.PUBLIC_DEPOT_W3W ?? '').trim();
   if (!raw) return '';

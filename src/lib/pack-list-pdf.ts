@@ -249,6 +249,16 @@ export async function buildPackListPdf(booking: BookingRecord): Promise<Uint8Arr
     doc.y -= 8;
   }
 
+  if (booking.dietaryNotes) {
+    doc.ensure(40);
+    doc.draw('DIETARY / ALLERGY FLAG', 11, { bold: true, color: GOLD });
+    for (const wrapped of wrapText(booking.dietaryNotes, font, 10, PAGE.width - MARGIN * 2)) {
+      doc.ensure(16);
+      doc.draw(wrapped, 10, { bold: true });
+    }
+    doc.y -= 6;
+  }
+
   if (booking.specialRequests) {
     doc.ensure(40);
     doc.draw('GUEST NOTES', 11, { bold: true, color: GOLD });

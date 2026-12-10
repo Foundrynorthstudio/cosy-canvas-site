@@ -99,6 +99,13 @@ const autoPrint = Astro.url.searchParams.get('print') === '1';
         ))
       }
       {
+        booking.dietaryNotes && (
+          <p class="notes" style="background:#fef3c7;border-left:4px solid #b45309;padding:8px 12px;">
+            <strong>DIETARY / ALLERGY FLAG:</strong> {booking.dietaryNotes}
+          </p>
+        )
+      }
+      {
         booking.specialRequests && (
           <p class="notes"><strong>Guest notes:</strong> {booking.specialRequests}</p>
         )

@@ -68,6 +68,12 @@ export interface BookingRecord {
   /** While set, scheduled and payment-triggered guest emails skip this booking until staff clear it. */
   autoMailHold?: AutoMailHold | null;
   agreementSigned?: boolean;
+  /** Optional cold-night bed upgrade count. */
+  coldNightBeds?: number;
+  /** Dietary / allergy notes or treat swap instructions (flagged on pack list). */
+  dietaryNotes?: string;
+  /** Human-readable nearest-base travel working shown at checkout. */
+  travelBreakdown?: string;
   agreementSignedAt?: string;
   nextStep?: string;
   /** Payments taken outside Stripe (Revolut, bank transfer, cash). */

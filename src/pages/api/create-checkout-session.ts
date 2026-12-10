@@ -1,9 +1,22 @@
 import type { APIRoute } from 'astro';
 import Stripe from 'stripe';
+import {
+  calculateBookingPrice,
+  type BeddingChoice,
+  type BookingMode,
+  type FulfillmentChoice,
+  type TentSize,
+} from '../../lib/booking-pricing';
 import { getAllBookings } from '../../lib/booking-store';
 import { durnessUnavailableMessage, isDurnessBooking, takenDurnessMonthKeys } from '../../lib/durness';
-import { earlyBirdDiscountRate } from '../../lib/early-bird';
+import { getPricingSettings } from '../../lib/pricing-settings';
 import { getStripeSecretKeyAsync } from '../../lib/stripe-client';
+
+function normaliseBedding(raw: unknown): BeddingChoice {
+  if (raw === 'camp_bed' || raw === 'essentials') return 'camp_bed';
+  if (raw === 'made_up' || raw === 'cosy') return 'made_up';
+  return 'none';
+}
 
 export const POST: APIRoute = async ({ request, url }) => {
   try {
@@ -12,15 +25,22 @@ export const POST: APIRoute = async ({ request, url }) => {
       checkinDate,
       checkoutDate,
       guests,
-      bedding,
-      fulfillment,
+      tentSize,
+      mode = 'camping',
+      bedding = 'none',
+      coldNightBeds = 0,
+      fulfillment = 'deluxe',
+      selfCollectBase = 'Falkirk',
+      travelFee = 0,
+      travelBreakdown = '',
       addons = {},
       customerName,
       customerEmail,
       customerPhone,
       customerAddress,
       campsiteLocation,
-      specialRequests,
+      dietaryNotes = '',
+      specialRequests = '',
       partnerSiteKey = '',
       conciergeRequested = false,
     } = data;
@@ -28,7 +48,7 @@ export const POST: APIRoute = async ({ request, url }) => {
     if (!checkinDate || !checkoutDate || !guests || !customerName || !customerEmail || !campsiteLocation) {
       return new Response(
         JSON.stringify({ error: 'Missing required booking details. Please complete all fields.' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
       );
     }
 
@@ -43,83 +63,60 @@ export const POST: APIRoute = async ({ request, url }) => {
       }
     }
 
-    // 1. Calculate dates and nights
+    const settings = await getPricingSettings();
+    const bookingMode: BookingMode = mode === 'party' ? 'party' : 'camping';
+    const fulfillmentChoice: FulfillmentChoice = fulfillment === 'diy' ? 'diy' : 'deluxe';
+    const minNights =
+      fulfillmentChoice === 'diy'
+        ? settings.selfCollect.minNights
+        : bookingMode === 'party'
+          ? 1
+          : settings.travel.deliveredMinNights;
+
     const checkin = new Date(checkinDate);
     const checkout = new Date(checkoutDate);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
     const diffTime = checkout.getTime() - checkin.getTime();
-    const nights = Math.max(2, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-
+    const nights = Math.max(minNights, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
     const daysUntilCheckin = Math.ceil((checkin.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-    // 2. Determine Tent Type & Price
-    let tentType = '4M Bell Tent';
-    let ratePerNight = 50;
-    if (guests >= 7) {
-      tentType = '6M Cathedral';
-      ratePerNight = 100;
-    } else if (guests >= 4) {
-      tentType = '5M Bell Tent';
-      ratePerNight = 75;
+    const chosenSize: TentSize | undefined = tentSize === '6M' ? '6M' : tentSize === '5M' ? '5M' : undefined;
+    const price = calculateBookingPrice(
+      {
+        mode: bookingMode,
+        guests: Number(guests),
+        tentSize: chosenSize,
+        nights,
+        checkinDate,
+        bedding: normaliseBedding(bedding),
+        coldNightBeds: Number(coldNightBeds) || 0,
+        fulfillment: fulfillmentChoice,
+        addons,
+        travelFee: Number(travelFee) || 0,
+      },
+      settings,
+    );
+
+    const selectedAddonsList = price.selectedAddons.map(({ title, price: itemPrice }) => ({ title, price: itemPrice }));
+    if (price.coldNightBeds > 0 && price.coldNightPrice > 0) {
+      selectedAddonsList.push({
+        title: `Cold-night bed upgrade (×${price.coldNightBeds})`,
+        price: price.coldNightPrice,
+      });
     }
 
-    const baseTentPrice = ratePerNight * nights;
+    const fulfillmentTitle =
+      fulfillmentChoice === 'diy'
+        ? `Self-collect (${selfCollectBase} base)`
+        : travelBreakdown
+          ? `Delivered & pitched · ${travelBreakdown}`
+          : 'Delivered & pitched (travel at cost)';
 
-    // Multi-night & early bird discount
-    let discountRate = 0;
-    if (nights === 3) discountRate = 0.05;
-    else if (nights === 4) discountRate = 0.10;
-    else if (nights === 5) discountRate = 0.15;
-    else if (nights >= 6) discountRate = 0.25;
+    const totalRentalPrice = price.totalRentalPrice;
 
-    const earlyBird = earlyBirdDiscountRate(checkinDate);
-    if (earlyBird > discountRate) discountRate = earlyBird;
-
-    const discountedTentPrice = baseTentPrice * (1 - discountRate);
-
-    // 3. Bedding calculation
-    let beddingPrice = 0;
-    let beddingTitle = 'DIY Sleeping (No Bedding)';
-    if (bedding === 'essentials') {
-      beddingPrice = 25 * guests;
-      beddingTitle = 'Bedding: Essentials';
-    } else if (bedding === 'cosy') {
-      beddingPrice = 35 * guests;
-      beddingTitle = 'Bedding: Cosy Camping Luxury';
-    }
-
-    // 4. Add-ons calculation
-    const addonPriceMap: Record<string, { title: string; price: number }> = {
-      kitchen: { title: 'Cosy Kitchen Setup', price: 40 + 5 * guests },
-      living: { title: 'Cosy Living Lounge', price: 65 },
-      woodburner: { title: 'Indoor Wood Burner', price: 40 },
-      awning: { title: 'Outdoor Awning Porch', price: 30 },
-      chairs: { title: 'Indoor & Outdoor Chairs', price: 10 * guests },
-      firecooking: { title: 'Fire Cooking Gear', price: 25 },
-      starlink: { title: 'Starlink Satellite Wi-Fi', price: 10 * nights },
-      beachtoys: { title: 'Beach & Adventure Kit', price: 20 },
-    };
-
-    let addonsTotal = 0;
-    const selectedAddonsList: { title: string; price: number }[] = [];
-    for (const key of Object.keys(addons)) {
-      if (addons[key] && addonPriceMap[key]) {
-        const item = addonPriceMap[key];
-        addonsTotal += item.price;
-        selectedAddonsList.push(item);
-      }
-    }
-
-    // 5. Fulfillment calculation
-    const fulfillmentPrice = fulfillment === 'deluxe' ? 225 : 0;
-    const fulfillmentTitle = fulfillment === 'deluxe' ? 'Cosy Camping Deluxe Setup & Pitching' : 'DIY Depot Pickup';
-
-    // 6. Total Stay Price
-    const totalRentalPrice = discountedTentPrice + beddingPrice + addonsTotal + fulfillmentPrice;
-
-    // 7. Deposit Rule (50% if >= 28 days, 100% if < 28 days)
+    // Deposit rule: 50% if >= 28 days, 100% if < 28 days. Security deposit is now a pre-stay card hold, not charged at checkout.
     const isFiftyPercentEligible = daysUntilCheckin >= 28;
     const depositPercent = isFiftyPercentEligible ? 50 : 100;
     const depositAmount = isFiftyPercentEligible ? Number((totalRentalPrice * 0.5).toFixed(2)) : totalRentalPrice;
@@ -132,26 +129,24 @@ export const POST: APIRoute = async ({ request, url }) => {
       balanceDueDate = dueDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     }
 
-    // 8. Refundable Security Deposit
-    const securityDeposit = 200;
-    const totalDueToday = depositAmount + securityDeposit;
+    const securityDeposit = 0;
+    const totalDueToday = depositAmount;
 
-    // Unique Booking Ref
     const bookingRef = `CC-${Math.floor(100000 + Math.random() * 900000)}`;
     const partner = Boolean(partnerSiteKey);
     const concierge = Boolean(conciergeRequested) || partner;
-    const conciergeNote = [
+    const combinedNotes = [
+      dietaryNotes ? `Dietary/allergies: ${String(dietaryNotes).trim()}` : '',
       specialRequests || '',
       concierge ? 'Cosy Concierge with Trystan.' : '',
     ]
       .filter(Boolean)
-      .join(' ')
+      .join(' · ')
       .trim();
 
     const stripeSecretKey = await getStripeSecretKeyAsync();
 
     if (!stripeSecretKey || stripeSecretKey === 'sk_test_placeholder_key' || stripeSecretKey.startsWith('sk_test_placeholder')) {
-      // If Stripe keys are placeholder, return informative error or mock support
       return new Response(
         JSON.stringify({
           error: 'Stripe Secret Key is not configured yet in .env. Please set a valid STRIPE_SECRET_KEY.',
@@ -167,39 +162,26 @@ export const POST: APIRoute = async ({ request, url }) => {
             balanceDueDate,
           },
         }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
       );
     }
 
     const stripe = new Stripe(stripeSecretKey);
 
-    // Build Stripe Line Items
     const line_items: Stripe.Checkout.SessionCreateParams.LineItem[] = [
       {
         price_data: {
           currency: 'gbp',
           product_data: {
-            name: `${tentType} (${nights} Nights: ${checkinDate} to ${checkoutDate}) - ${depositPercent}% Deposit`,
-            description: `Includes: ${beddingTitle}, ${fulfillmentTitle}, and ${selectedAddonsList.length} add-ons. Total stay value: £${totalRentalPrice.toFixed(2)}${remainingBalance > 0 ? ` (Balance of £${remainingBalance.toFixed(2)} due by ${balanceDueDate})` : ''}`,
+            name: `${price.tentLabel} (${nights} ${nights === 1 ? 'Night' : 'Nights'}: ${checkinDate} to ${checkoutDate}) - ${depositPercent}% Deposit`,
+            description: `Includes: ${price.beddingTitle}, ${fulfillmentTitle}, and ${selectedAddonsList.length} add-ons. Total stay value: £${totalRentalPrice.toFixed(2)}${remainingBalance > 0 ? ` (Balance of £${remainingBalance.toFixed(2)} due by ${balanceDueDate})` : ''}. ${settings.depositHold.note}`,
           },
-          unit_amount: Math.round(depositAmount * 100), // in pence
-        },
-        quantity: 1,
-      },
-      {
-        price_data: {
-          currency: 'gbp',
-          product_data: {
-            name: 'Refundable Security Deposit',
-            description: 'Held for peace of mind. Automatically released 48h after post-stay inspection.',
-          },
-          unit_amount: Math.round(securityDeposit * 100), // £200 in pence
+          unit_amount: Math.round(depositAmount * 100),
         },
         quantity: 1,
       },
     ];
 
-    // Create Stripe Embedded Session
     const session = await stripe.checkout.sessions.create({
       ui_mode: 'embedded_page',
       mode: 'payment',
@@ -215,17 +197,20 @@ export const POST: APIRoute = async ({ request, url }) => {
         customerPhone,
         customerAddress: customerAddress || '',
         campsiteLocation,
-        specialRequests: conciergeNote,
+        specialRequests: combinedNotes,
+        dietaryNotes: String(dietaryNotes || '').trim(),
+        travelBreakdown: String(travelBreakdown || '').trim(),
+        coldNightBeds: String(price.coldNightBeds),
         checkinDate,
         checkoutDate,
         nights: String(nights),
         guests: String(guests),
-        tentType,
-        beddingTier: beddingTitle,
-        beddingPrice: String(beddingPrice),
+        tentType: price.tentLabel,
+        beddingTier: price.beddingTitle,
+        beddingPrice: String(price.beddingPrice),
         addonsList: JSON.stringify(selectedAddonsList),
         fulfillment: fulfillmentTitle,
-        fulfillmentPrice: String(fulfillmentPrice),
+        fulfillmentPrice: String(price.fulfillmentPrice),
         totalRentalPrice: String(totalRentalPrice.toFixed(2)),
         depositPercent: String(depositPercent),
         depositAmount: String(depositAmount.toFixed(2)),
@@ -247,13 +232,13 @@ export const POST: APIRoute = async ({ request, url }) => {
         securityDeposit,
         totalDueToday,
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
     );
   } catch (err: any) {
     console.error('[Stripe Session Error]', err);
     return new Response(
       JSON.stringify({ error: err.message || 'Failed to create payment session.' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json' } },
     );
   }
 };
