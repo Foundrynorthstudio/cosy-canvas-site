@@ -194,18 +194,24 @@ export function calculateBookingPrice(
   const coldNightBeds = Math.max(0, Math.floor(input.coldNightBeds || 0));
   const coldNightPrice = coldNightBeds * settings.bedding.coldNightPerBed;
 
+  const foodBasketPrice =
+    settings.campingAddons.foodBasketBaseForTwo +
+    Math.max(0, guests - 2) * settings.campingAddons.foodBasketExtraGuest;
+
   const addonCatalog: Record<string, { title: string; price: number }> =
     mode === 'party'
       ? {
-          party_movie: { title: 'Movie night', price: settings.partyAddons.movieNightPerChild * guests },
+          party_movie: { title: 'Movie night', price: settings.campingAddons.movieNight },
           party_pack: { title: 'Party pack', price: settings.partyAddons.partyPackPerChild * guests },
           midnight_feast: { title: 'Midnight feast box', price: settings.partyAddons.midnightFeastPerChild * guests },
         }
       : {
           woodburner: { title: 'Wood burner', price: settings.campingAddons.woodburner },
           starlink: { title: 'Starlink Wi-Fi', price: settings.campingAddons.starlinkPerNight * nights },
-          comfort_pack: { title: 'Comfort pack', price: settings.campingAddons.comfortPack },
-          food_basket: { title: 'Food basket', price: settings.campingAddons.foodBasket },
+          comfort_pack: { title: 'Comfort pack', price: settings.campingAddons.comfortPack * guests },
+          ...(settings.campingAddons.foodBasketEnabled
+            ? { food_basket: { title: 'Food basket', price: foodBasketPrice } }
+            : {}),
           movie_night: { title: 'Movie night', price: settings.campingAddons.movieNight },
         };
 

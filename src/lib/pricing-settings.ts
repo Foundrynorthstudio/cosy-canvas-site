@@ -25,8 +25,15 @@ export interface PricingSettings {
   campingAddons: {
     woodburner: number;
     starlinkPerNight: number;
+    /** Priced per guest (£17/guest). */
     comfortPack: number;
+    /** Legacy/display base for 2 guests (£34). */
     foodBasket: number;
+    foodBasketBaseForTwo: number;
+    foodBasketExtraGuest: number;
+    /** Off until Trystan confirms food registration. */
+    foodBasketEnabled: boolean;
+    /** Flat per tent / per party (£45). */
     movieNight: number;
   };
   partyAddons: {
@@ -68,8 +75,11 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   campingAddons: {
     woodburner: 40,
     starlinkPerNight: 10,
-    comfortPack: 35,
-    foodBasket: 45,
+    comfortPack: 17,
+    foodBasket: 34,
+    foodBasketBaseForTwo: 34,
+    foodBasketExtraGuest: 12,
+    foodBasketEnabled: false,
     movieNight: 45,
   },
   partyAddons: {

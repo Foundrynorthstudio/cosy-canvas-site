@@ -54,55 +54,65 @@ const p = await getPricingSettings();
         <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111] mb-4">Bedding tiers</h2>
         <div class="grid md:grid-cols-3 gap-6">
           <div class="bg-white rounded-3xl border border-stone-200 p-6">
-            <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">Included (£0)</p>
+            <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">£0 · Bring your own bedding</p>
             <h3 class="font-display font-black text-xl mt-1">Tent only</h3>
             <p class="text-sm text-stone-600 mt-2">Bring your own sleeping bags, mats and pillows.</p>
           </div>
           <div class="bg-white rounded-3xl border border-stone-200 p-6">
             <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">£{p.bedding.campBedPerGuest} per guest</p>
             <h3 class="font-display font-black text-xl mt-1">Camp bed</h3>
-            <p class="text-sm text-stone-600 mt-2">Raised air frame, mattress, sleeping bag and pillow.</p>
+            <p class="text-sm text-stone-600 mt-2">Air frame, mattress, sleeping bag and pillow.</p>
           </div>
           <div class="bg-white rounded-3xl border border-stone-200 p-6">
-            <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">£{p.bedding.madeUpBedPerGuest} per guest · Delivered only</p>
+            <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">£35–{p.bedding.madeUpBedPerGuest} per guest · Delivered only</p>
             <h3 class="font-display font-black text-xl mt-1">Made-up bed</h3>
-            <p class="text-sm text-stone-600 mt-2">Jay-Be bed with fresh hired hotel linen, ready to climb into.</p>
+            <p class="text-sm text-stone-600 mt-2">Jay-Be bed and hired linen, delivered bookings only.</p>
           </div>
         </div>
         <p class="text-sm text-stone-600 mt-4">
-          <strong>Cold-night bed upgrade (+£{p.bedding.coldNightPerBed} per bed):</strong> 13.5 tog duvet, fleece blanket and insulated foam layer — recommended for March–April and September–October.
+          <strong>Cold-night upgrade (+£{p.bedding.coldNightPerBed} per bed):</strong> 13.5 tog duvet, fleece blanket and insulated foam layer — recommended for March–April and September–October.
         </p>
       </div>
 
       <!-- 5 Priced Add-ons -->
       <div>
         <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111] mb-2">Camping add-ons</h2>
-        <p class="text-sm text-stone-600 mb-6">Oir minis and Tunnock's treats are included on every paid stay (tell us any allergies at checkout).</p>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 text-sm">
-          <div class="bg-white rounded-2xl border border-stone-200 p-4">
-            <p class="font-bold">Wood burner</p>
-            <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.woodburner}</p>
-            <p class="text-xs text-stone-500 mt-1">Stove, flue, hearth mat &amp; starter basket.</p>
+        <p class="text-sm text-stone-600 mb-6">Oir minis, rugs, lanterns and fairy lights are standard kit in every tent (tell us any allergies at checkout).</p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+          <div class="bg-white rounded-2xl border border-stone-200 p-5">
+            <div class="flex justify-between items-baseline gap-2">
+              <p class="font-bold">Wood burner</p>
+              <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.woodburner}</p>
+            </div>
+            <p class="text-xs text-stone-600 mt-2">Stove, flue, hearth mat &amp; starter basket.</p>
           </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-4">
-            <p class="font-bold">Starlink Wi-Fi</p>
-            <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.starlinkPerNight}/night</p>
-            <p class="text-xs text-stone-500 mt-1">Fast satellite Wi-Fi anywhere in Scotland.</p>
+          <div class="bg-white rounded-2xl border border-stone-200 p-5">
+            <div class="flex justify-between items-baseline gap-2">
+              <p class="font-bold">Starlink Wi-Fi</p>
+              <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.starlinkPerNight}/night</p>
+            </div>
+            <p class="text-xs text-stone-600 mt-2">Fast satellite Wi-Fi anywhere in Scotland.</p>
           </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-4">
-            <p class="font-bold">Comfort pack</p>
-            <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.comfortPack}</p>
-            <p class="text-xs text-stone-500 mt-1">Lanterns, fairy lights, rug &amp; cosy touches.</p>
+          <div class="bg-white rounded-2xl border border-stone-200 p-5">
+            <div class="flex justify-between items-baseline gap-2">
+              <p class="font-bold">Comfort pack</p>
+              <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.comfortPack}/guest</p>
+            </div>
+            <p class="text-xs text-stone-600 mt-2">All yours to keep: padded eye mask, earplugs, body wipes and head torch. (Oir minis, rugs, lanterns &amp; fairy lights are already standard in every tent.)</p>
           </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-4">
-            <p class="font-bold">Food basket</p>
-            <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.foodBasket}</p>
-            <p class="text-xs text-stone-500 mt-1">Local Scottish produce ready on arrival.</p>
+          <div class="bg-white rounded-2xl border border-stone-200 p-5">
+            <div class="flex justify-between items-baseline gap-2">
+              <p class="font-bold">Food basket {!p.campingAddons.foodBasketEnabled && <span class="ml-1 rounded-full bg-amber-100 text-amber-800 text-[10px] uppercase px-2 py-0.5">Coming soon</span>}</p>
+              <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.foodBasketBaseForTwo} for 2 (+£{p.campingAddons.foodBasketExtraGuest}/extra)</p>
+            </div>
+            <p class="text-xs text-stone-600 mt-2">No-cook, ambient, shop-bought items: croissants or pastries, oatcakes, jam portions, fruit, granola bars, shortbread or tablet, juice cartons, cold brew or soft drinks, and bottled water. No hot drinks and nothing needing a fridge. Allergens listed on packaging.</p>
           </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-4">
-            <p class="font-bold">Movie night</p>
-            <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.movieNight}</p>
-            <p class="text-xs text-stone-500 mt-1">Centre-pole projector &amp; freestanding screen.</p>
+          <div class="bg-white rounded-2xl border border-stone-200 p-5 sm:col-span-2 lg:col-span-2">
+            <div class="flex justify-between items-baseline gap-2">
+              <p class="font-bold">Movie night</p>
+              <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.movieNight}/tent per stay</p>
+            </div>
+            <p class="text-xs text-stone-600 mt-2">Covers everyone in that tent. Includes centre-pole projector mount, freestanding screen, Bluetooth speaker, portable power station, set-up and pack-down. Stream from your own phone.</p>
           </div>
         </div>
       </div>

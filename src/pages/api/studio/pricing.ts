@@ -32,7 +32,10 @@ const pricingSchema = z.strictObject({
     woodburner: num(0),
     starlinkPerNight: num(0),
     comfortPack: num(0),
-    foodBasket: num(0),
+    foodBasket: num(0).optional().default(34),
+    foodBasketBaseForTwo: num(0).optional().default(34),
+    foodBasketExtraGuest: num(0).optional().default(12),
+    foodBasketEnabled: z.boolean().optional().default(false),
     movieNight: num(0),
   }),
   partyAddons: z.strictObject({

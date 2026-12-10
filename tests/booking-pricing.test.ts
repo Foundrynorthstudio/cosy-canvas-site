@@ -85,8 +85,36 @@ describe('booking pricing (FR-0004)', () => {
       addons: { party_movie: true, party_pack: true, midnight_feast: true },
       travelFee: 40,
     });
-    expect(res.addonsTotal).toBe((8 + 6 + 8) * 6);
-    expect(res.totalRentalPrice).toBe(119 + 132 + 40);
+    // Movie night is £45 flat per party; party pack (£6) and midnight feast (£8) are per child.
+    expect(res.addonsTotal).toBe(45 + (6 + 8) * 6);
+    expect(res.totalRentalPrice).toBe(119 + 129 + 40);
+  });
+
+  it('prices comfort pack per guest (£17) and keeps food basket disabled until enabled in Studio', () => {
+    const disabled = calculateBookingPrice({
+      guests: 4,
+      nights: 2,
+      bedding: 'none',
+      fulfillment: 'deluxe',
+      addons: { comfort_pack: true, food_basket: true, movie_night: true },
+    });
+    expect(disabled.addonsTotal).toBe(17 * 4 + 45);
+    expect(disabled.selectedAddons.map((a) => a.key)).toEqual(['comfort_pack', 'movie_night']);
+
+    const enabledSettings = structuredClone(DEFAULT_PRICING_SETTINGS);
+    enabledSettings.campingAddons.foodBasketEnabled = true;
+    const enabled = calculateBookingPrice(
+      {
+        guests: 4,
+        nights: 2,
+        bedding: 'none',
+        fulfillment: 'deluxe',
+        addons: { food_basket: true },
+      },
+      enabledSettings,
+    );
+    // £34 for two + £12 * 2 extra guests = £58
+    expect(enabled.addonsTotal).toBe(58);
   });
 
   it('enforces camping and kids party tent capacities', () => {

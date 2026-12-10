@@ -151,22 +151,25 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
               <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
                 <input type="checkbox" data-addon="comfort_pack" class="mt-1" />
                 <div>
-                  <p class="font-bold text-sm">Comfort pack · <span class="text-[#7D6E23]">£{pricing.campingAddons.comfortPack}</span></p>
-                  <p class="text-xs text-stone-500">Lanterns, fairy lights, rug &amp; cosy finishing touches.</p>
+                  <p class="font-bold text-sm">Comfort pack · <span class="text-[#7D6E23]">£{pricing.campingAddons.comfortPack}/guest</span></p>
+                  <p class="text-xs text-stone-500">Yours to keep: padded eye mask, earplugs, body wipes &amp; head torch.</p>
                 </div>
               </label>
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="food_basket" class="mt-1" />
+              <label class={`rounded-2xl border border-stone-200 p-4 flex items-start gap-3 ${pricing.campingAddons.foodBasketEnabled ? 'cursor-pointer hover:border-[#7D6E23]' : 'opacity-60 bg-stone-50'}`}>
+                <input type="checkbox" data-addon="food_basket" class="mt-1" disabled={!pricing.campingAddons.foodBasketEnabled} />
                 <div>
-                  <p class="font-bold text-sm">Food basket · <span class="text-[#7D6E23]">£{pricing.campingAddons.foodBasket}</span></p>
-                  <p class="text-xs text-stone-500">Local Scottish produce ready in your tent.</p>
+                  <p class="font-bold text-sm">
+                    Food basket · <span class="text-[#7D6E23]">£{pricing.campingAddons.foodBasketBaseForTwo} for 2 (+£{pricing.campingAddons.foodBasketExtraGuest}/extra)</span>
+                    {!pricing.campingAddons.foodBasketEnabled && <span class="ml-1 rounded-full bg-amber-100 text-amber-800 text-[10px] uppercase px-2 py-0.5">Coming soon</span>}
+                  </p>
+                  <p class="text-xs text-stone-500">No-cook ambient shop-bought breakfast &amp; snacks (pastries, oatcakes, jam, fruit, granola bars, shortbread/tablet, juice, cold drinks &amp; water).</p>
                 </div>
               </label>
               <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
                 <input type="checkbox" data-addon="movie_night" class="mt-1" />
                 <div>
-                  <p class="font-bold text-sm">Movie night · <span class="text-[#7D6E23]">£{pricing.campingAddons.movieNight}</span></p>
-                  <p class="text-xs text-stone-500">Centre-pole projector &amp; freestanding screen.</p>
+                  <p class="font-bold text-sm">Movie night · <span class="text-[#7D6E23]">£{pricing.campingAddons.movieNight}/tent</span></p>
+                  <p class="text-xs text-stone-500">Projector mount, screen, Bluetooth speaker, power station, set-up &amp; pack-down. Stream from your phone.</p>
                 </div>
               </label>
             </div>
@@ -175,8 +178,8 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
               <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
                 <input type="checkbox" data-addon="party_movie" class="mt-1" />
                 <div>
-                  <p class="font-bold text-sm">Movie night · <span class="text-[#7D6E23]">£{pricing.partyAddons.movieNightPerChild}/child</span></p>
-                  <p class="text-xs text-stone-500">Projector &amp; screen inside the tent.</p>
+                  <p class="font-bold text-sm">Movie night · <span class="text-[#7D6E23]">£{pricing.campingAddons.movieNight}/party</span></p>
+                  <p class="text-xs text-stone-500">Projector, screen, speaker &amp; power station (once per party).</p>
                 </div>
               </label>
               <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
@@ -428,17 +431,20 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     state.coldNightBeds = Math.max(0, Number(document.getElementById('cold-night-beds').value) || 0);
     const coldPrice = state.coldNightBeds * pricing.bedding.coldNightPerBed;
 
+    const foodBasketPrice =
+      pricing.campingAddons.foodBasketBaseForTwo +
+      Math.max(0, state.guests - 2) * pricing.campingAddons.foodBasketExtraGuest;
     const catalog = state.mode === 'party'
       ? {
-          party_movie: pricing.partyAddons.movieNightPerChild * state.guests,
+          party_movie: pricing.campingAddons.movieNight,
           party_pack: pricing.partyAddons.partyPackPerChild * state.guests,
           midnight_feast: pricing.partyAddons.midnightFeastPerChild * state.guests,
         }
       : {
           woodburner: pricing.campingAddons.woodburner,
           starlink: pricing.campingAddons.starlinkPerNight * state.nights,
-          comfort_pack: pricing.campingAddons.comfortPack,
-          food_basket: pricing.campingAddons.foodBasket,
+          comfort_pack: pricing.campingAddons.comfortPack * state.guests,
+          ...(pricing.campingAddons.foodBasketEnabled ? { food_basket: foodBasketPrice } : {}),
           movie_night: pricing.campingAddons.movieNight,
         };
     let addonsTotal = 0;
