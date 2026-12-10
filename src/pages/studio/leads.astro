@@ -1,0 +1,284 @@
+---
+import StudioLayout from '../../layouts/StudioLayout.astro';
+import StudioNav from '../../components/StudioNav.astro';
+import { ENQUIRY_TYPE_LABELS, listEnquiries } from '../../lib/enquiry-store';
+import { listGuestPhotos } from '../../lib/guest-photos';
+import { listGuestProfilesWithCredit } from '../../lib/guest-store';
+import { creditBalance } from '../../lib/referrals';
+import { draftNudge, listOpenStartedCheckouts } from '../../lib/started-checkouts';
+import { sessionFromCookies } from '../../lib/studio-access';
+
+const session = sessionFromCookies(Astro.cookies);
+if (!session || session.role !== 'admin') return Astro.redirect('/studio/bookings');
+
+const [enquiries, unfinished, photos, creditProfiles] = await Promise.all([
+  listEnquiries(),
+  listOpenStartedCheckouts(),
+  listGuestPhotos(),
+  listGuestProfilesWithCredit(),
+]);
+
+const newEnquiries = enquiries.filter((e) => e.status === 'new');
+const recentEnquiries = enquiries.filter((e) => e.status !== 'archived').slice(0, 60);
+const pendingPhotos = photos.filter((p) => p.status === 'pending');
+const livePhotos = photos.filter((p) => p.status === 'approved');
+
+const fmt = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const money = (n: number) => `£${n.toFixed(2)}`;
+const creditRows = creditProfiles
+  .map((profile) => ({
+    email: profile.email,
+    referralCode: profile.referralCode,
+    balance: creditBalance(profile.credits),
+    ledger: [...profile.credits].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6),
+  }))
+  .sort((a, b) => b.balance - a.balance);
+---
+
+<StudioLayout title="Leads · Cosy Studio">
+  <StudioNav active="leads" />
+  <div class="max-w-6xl mx-auto px-4 py-8 space-y-10">
+    <div>
+      <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">Website leads</p>
+      <h1 class="font-display text-3xl font-black">Leads</h1>
+      <p class="text-stone-500 text-sm mt-1">Enquiries from the website, unfinished bookings, photos to review and customer credit. Nothing here sends a message on its own.</p>
+    </div>
+
+    <section id="enquiries" class="studio-panel rounded-3xl p-6 space-y-4">
+      <div class="flex items-baseline justify-between gap-4 flex-wrap">
+        <h2 class="font-display font-black text-lg">Enquiries <span class="text-stone-400 font-normal text-sm">({newEnquiries.length} new)</span></h2>
+        <p class="text-xs text-stone-500">Reply by email from the notification. Replies go straight to the customer.</p>
+      </div>
+      {recentEnquiries.length === 0 && <p class="text-sm text-stone-500">No enquiries yet.</p>}
+      <ul class="divide-y divide-stone-200">
+        {recentEnquiries.map((e) => (
+          <li class="py-4 grid md:grid-cols-[1fr_auto] gap-3 text-sm" data-enquiry-id={e.id}>
+            <div class="space-y-1">
+              <p class="font-bold">
+                {e.name} <span class="font-normal text-stone-500">· {ENQUIRY_TYPE_LABELS[e.type]}</span>
+                {e.status === 'new' && <span class="ml-2 rounded-full bg-[#7D6E23] text-white text-[10px] px-2 py-0.5 uppercase tracking-wider">New</span>}
+              </p>
+              <p class="text-xs text-stone-500">
+                <a href={`mailto:${e.email}`} class="underline">{e.email}</a>
+                {e.phone && <> · {e.phone}</>}
+                · {fmt(e.createdAt)}
+                {e.page && <> · from {e.page}</>}
+              </p>
+              <p class="text-stone-700 whitespace-pre-wrap">{e.message}</p>
+            </div>
+            <div class="flex md:flex-col gap-2 items-start">
+              {e.status === 'new' ? (
+                <button type="button" data-enquiry-action="handled" data-id={e.id} class="rounded-full bg-[#111111] text-white text-xs font-bold uppercase tracking-wider px-4 py-2">Mark handled</button>
+              ) : (
+                <button type="button" data-enquiry-action="new" data-id={e.id} class="rounded-full border border-stone-300 text-xs font-bold uppercase tracking-wider px-4 py-2">Reopen</button>
+              )}
+              {e.status !== 'archived' && (
+                <button type="button" data-enquiry-action="archived" data-id={e.id} class="rounded-full border border-stone-300 text-xs font-bold uppercase tracking-wider px-4 py-2 text-stone-500">Archive</button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section id="unfinished" class="studio-panel rounded-3xl p-6 space-y-4">
+      <div>
+        <h2 class="font-display font-black text-lg">Started, not finished <span class="text-stone-400 font-normal text-sm">({unfinished.length})</span></h2>
+        <p class="text-xs text-stone-500 mt-1">Guests who entered their email and reached checkout but haven't paid. The message below is a draft for you to copy and send, or dismiss. Nothing is sent automatically.</p>
+      </div>
+      {unfinished.length === 0 && <p class="text-sm text-stone-500">No unfinished checkouts right now.</p>}
+      <div class="space-y-4">
+        {unfinished.map((c) => (
+          <article class="rounded-2xl border border-stone-200 p-4 space-y-3 text-sm" data-checkout-ref={c.bookingRef}>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 items-baseline">
+              <p class="font-bold">{c.name}</p>
+              <a href={`mailto:${c.email}`} class="underline text-xs">{c.email}</a>
+              {c.phone && <span class="text-xs text-stone-500">{c.phone}</span>}
+              <span class="text-xs text-stone-400">{c.bookingRef} · started {fmt(c.createdAt)}{c.nudgedAt && <> · nudged {fmt(c.nudgedAt)}</>}</span>
+            </div>
+            <p class="text-xs text-stone-600">
+              {c.tentType} · {c.checkinDate} to {c.checkoutDate} · {c.campsiteLocation} · deposit {money(c.depositAmount)}
+            </p>
+            <textarea readonly rows="6" class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-mono" data-nudge>{draftNudge(c)}</textarea>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-copy-nudge class="rounded-full bg-[#111111] text-white text-xs font-bold uppercase tracking-wider px-4 py-2">Copy message</button>
+              <button type="button" data-checkout-action="nudged" data-ref={c.bookingRef} class="rounded-full border border-stone-300 text-xs font-bold uppercase tracking-wider px-4 py-2">I've sent it</button>
+              <button type="button" data-checkout-action="dismissed" data-ref={c.bookingRef} class="rounded-full border border-stone-300 text-xs font-bold uppercase tracking-wider px-4 py-2 text-stone-500">Dismiss</button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section id="photos" class="studio-panel rounded-3xl p-6 space-y-4">
+      <h2 class="font-display font-black text-lg">Photos to review <span class="text-stone-400 font-normal text-sm">({pendingPhotos.length} pending)</span></h2>
+      <p class="text-xs text-stone-500">Approve only photos the guest has consented to share. Approved photos go live on the public site. Rejected ones stay in Studio only.</p>
+      {pendingPhotos.length === 0 && <p class="text-sm text-stone-500">Nothing waiting for review.</p>}
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {pendingPhotos.map((p) => (
+          <figure class="rounded-2xl border border-stone-200 overflow-hidden bg-white text-xs" data-photo-id={p.id}>
+            <img src={`/api/studio/photos/${p.id}`} alt={p.caption || 'Guest photo'} loading="lazy" class="w-full h-56 object-cover bg-stone-100" />
+            <figcaption class="p-3 space-y-2">
+              <p class="font-bold">{p.kind === 'couple' ? 'Couple photo' : `Tent ${p.tent || '—'}`} · {p.bookingRef}</p>
+              <p class="text-stone-500">{p.name} · {p.email}</p>
+              {p.caption && <p class="text-stone-700">"{p.caption}"</p>}
+              <p class={p.marketingConsent ? 'text-green-700 font-semibold' : 'text-red-700 font-semibold'}>
+                {p.marketingConsent ? 'Consent ticked' : 'No consent. Cannot be approved.'}
+              </p>
+              <div class="flex gap-2 pt-1">
+                <button type="button" data-photo-action="approved" data-id={p.id} disabled={!p.marketingConsent} class="rounded-full bg-[#111111] text-white font-bold uppercase tracking-wider px-3 py-1.5 disabled:opacity-40">Approve</button>
+                <button type="button" data-photo-action="rejected" data-id={p.id} class="rounded-full border border-stone-300 font-bold uppercase tracking-wider px-3 py-1.5">Reject</button>
+              </div>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      {livePhotos.length > 0 && (
+        <details class="pt-2">
+          <summary class="cursor-pointer text-sm font-bold">Live on the site ({livePhotos.length})</summary>
+          <ul class="mt-3 space-y-2 text-xs">
+            {livePhotos.map((p) => (
+              <li class="flex items-center gap-3" data-photo-id={p.id}>
+                <span class="flex-1">{p.kind === 'couple' ? 'Couple photo' : `Tent ${p.tent || '—'}`} · {p.bookingRef} · {p.name}</span>
+                <a href={`/api/photos/${p.id}`} target="_blank" rel="noopener" class="underline">View</a>
+                <button type="button" data-photo-action="rejected" data-id={p.id} class="rounded-full border border-stone-300 font-bold uppercase tracking-wider px-3 py-1">Take down</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+
+    <section id="credit" class="studio-panel rounded-3xl p-6 space-y-5">
+      <div>
+        <h2 class="font-display font-black text-lg">Customer credit</h2>
+        <p class="text-xs text-stone-500 mt-1">Credit is applied automatically at checkout for the same email. Referral credit appears once a friend's booking is paid. Every change is logged below with a reason.</p>
+      </div>
+
+      <form id="credit-form" class="grid sm:grid-cols-[2fr_1fr_2fr_auto] gap-3 items-end text-sm">
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Customer email</span>
+          <input name="email" type="email" required class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Amount (£, − to remove)</span>
+          <input name="amountGbp" type="number" step="0.01" required class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Reason</span>
+          <input name="note" type="text" required minlength="3" maxlength="200" placeholder="e.g. Goodwill after late delivery" class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+        </label>
+        <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-wider px-5 py-2.5">Save</button>
+      </form>
+      <p id="credit-status" class="text-sm" role="status"></p>
+
+      {creditRows.length === 0 && <p class="text-sm text-stone-500">No customers have credit yet.</p>}
+      <div class="space-y-4">
+        {creditRows.map((row) => (
+          <div class="rounded-2xl border border-stone-200 p-4 text-sm">
+            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <a href={`/studio/guests/${encodeURIComponent(row.email)}`} class="font-bold underline">{row.email}</a>
+              <span class="font-display font-black text-lg">{money(row.balance)}</span>
+              <span class="text-xs text-stone-500">Referral code: <span class="font-mono font-bold text-stone-800">{row.referralCode || 'not issued yet'}</span></span>
+            </div>
+            <ul class="mt-2 text-xs text-stone-600 space-y-1">
+              {row.ledger.map((entry) => (
+                <li>
+                  {fmt(entry.createdAt)} · {entry.kind.replace('_', ' ')} · <span class={entry.amountGbp < 0 ? 'text-red-700' : 'text-green-700'}>{entry.amountGbp > 0 ? '+' : ''}{money(entry.amountGbp)}</span>
+                  {entry.expiresAt && entry.amountGbp > 0 && <> · expires {new Date(entry.expiresAt).toLocaleDateString('en-GB')}</>}
+                  {entry.note && <> · {entry.note}</>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+</StudioLayout>
+
+<script>
+  async function post(url: string, body: unknown) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message || 'Something went wrong.');
+    return data;
+  }
+
+  document.addEventListener('click', async (event) => {
+    const target = event.target as HTMLElement;
+
+    const enquiryBtn = target.closest<HTMLButtonElement>('[data-enquiry-action]');
+    if (enquiryBtn) {
+      enquiryBtn.disabled = true;
+      try {
+        await post(`/api/studio/leads/enquiries/${enquiryBtn.dataset.id}`, { status: enquiryBtn.dataset.enquiryAction });
+        window.location.reload();
+      } catch (error) {
+        alert((error as Error).message);
+        enquiryBtn.disabled = false;
+      }
+      return;
+    }
+
+    const checkoutBtn = target.closest<HTMLButtonElement>('[data-checkout-action]');
+    if (checkoutBtn) {
+      checkoutBtn.disabled = true;
+      try {
+        await post(`/api/studio/leads/checkouts/${checkoutBtn.dataset.ref}`, { action: checkoutBtn.dataset.checkoutAction });
+        window.location.reload();
+      } catch (error) {
+        alert((error as Error).message);
+        checkoutBtn.disabled = false;
+      }
+      return;
+    }
+
+    const copyBtn = target.closest<HTMLButtonElement>('[data-copy-nudge]');
+    if (copyBtn) {
+      const area = copyBtn.closest('article')?.querySelector<HTMLTextAreaElement>('[data-nudge]');
+      if (area) {
+        await navigator.clipboard.writeText(area.value);
+        copyBtn.textContent = 'Copied';
+      }
+      return;
+    }
+
+    const photoBtn = target.closest<HTMLButtonElement>('[data-photo-action]');
+    if (photoBtn) {
+      photoBtn.disabled = true;
+      try {
+        await post(`/api/studio/photos/${photoBtn.dataset.id}`, { status: photoBtn.dataset.photoAction });
+        window.location.reload();
+      } catch (error) {
+        alert((error as Error).message);
+        photoBtn.disabled = false;
+      }
+    }
+  });
+
+  const creditForm = document.getElementById('credit-form') as HTMLFormElement | null;
+  const creditStatus = document.getElementById('credit-status');
+  creditForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(creditForm);
+    if (creditStatus) creditStatus.textContent = 'Saving…';
+    try {
+      await post('/api/studio/leads/credit', {
+        email: String(data.get('email') || ''),
+        amountGbp: Number(data.get('amountGbp')),
+        note: String(data.get('note') || ''),
+      });
+      window.location.reload();
+    } catch (error) {
+      if (creditStatus) {
+        creditStatus.className = 'text-sm text-red-700';
+        creditStatus.textContent = (error as Error).message;
+      }
+    }
+  });
+</script>

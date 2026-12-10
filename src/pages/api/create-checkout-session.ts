@@ -10,6 +10,8 @@ import {
 import { getAllBookings } from '../../lib/booking-store';
 import { durnessUnavailableMessage, isDurnessBooking, takenDurnessMonthKeys } from '../../lib/durness';
 import { getPricingSettings } from '../../lib/pricing-settings';
+import { planCheckoutCredit, type CheckoutCreditPlan } from '../../lib/referrals';
+import { recordStartedCheckout } from '../../lib/started-checkouts';
 import { getStripeSecretKeyAsync } from '../../lib/stripe-client';
 
 function normaliseBedding(raw: unknown): BeddingChoice {
@@ -43,6 +45,7 @@ export const POST: APIRoute = async ({ request, url }) => {
       specialRequests = '',
       partnerSiteKey = '',
       conciergeRequested = false,
+      referralCode = '',
     } = data;
 
     if (!checkinDate || !checkoutDate || !guests || !customerName || !customerEmail || !campsiteLocation) {
@@ -168,6 +171,38 @@ export const POST: APIRoute = async ({ request, url }) => {
 
     const stripe = new Stripe(stripeSecretKey);
 
+    // Account credit (same email) and a friend's referral code, applied as a one-use Stripe promotion code.
+    let creditPlan: CheckoutCreditPlan;
+    try {
+      creditPlan = await planCheckoutCredit({
+        email: customerEmail,
+        referralCode: String(referralCode || ''),
+        amountDueGbp: depositAmount,
+      });
+    } catch (error: any) {
+      return new Response(JSON.stringify({ error: error.message || 'That referral code could not be used.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    let discountPromotionId: string | null = null;
+    if (creditPlan.discountGbp > 0) {
+      const coupon = await stripe.coupons.create({
+        amount_off: Math.round(creditPlan.discountGbp * 100),
+        currency: 'gbp',
+        duration: 'once',
+        max_redemptions: 1,
+        name: creditPlan.friendDiscountGbp > 0 ? 'Referral and credit' : 'Cosy Canvas credit',
+      });
+      const promo = await stripe.promotionCodes.create({
+        promotion: { type: 'coupon', coupon: coupon.id },
+        code: `CREDIT-${bookingRef.slice(3)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        max_redemptions: 1,
+      });
+      discountPromotionId = promo.id;
+    }
+
     const line_items: Stripe.Checkout.SessionCreateParams.LineItem[] = [
       {
         price_data: {
@@ -185,7 +220,8 @@ export const POST: APIRoute = async ({ request, url }) => {
     const session = await stripe.checkout.sessions.create({
       ui_mode: 'embedded_page',
       mode: 'payment',
-      allow_promotion_codes: true,
+      // Stripe rejects allow_promotion_codes together with discounts, so guests with credit cannot also type a code.
+      ...(discountPromotionId ? { discounts: [{ promotion_code: discountPromotionId }] } : { allow_promotion_codes: true }),
       payment_method_types: ['card'],
       customer_email: customerEmail,
       line_items,
@@ -195,6 +231,10 @@ export const POST: APIRoute = async ({ request, url }) => {
         customerName,
         customerEmail,
         customerPhone,
+        creditUsedGbp: creditPlan.creditUsedGbp.toFixed(2),
+        friendDiscountGbp: creditPlan.friendDiscountGbp.toFixed(2),
+        referralCode: creditPlan.referralCode,
+        referrerEmail: creditPlan.referrerEmail,
         customerAddress: customerAddress || '',
         campsiteLocation,
         specialRequests: combinedNotes,
@@ -223,6 +263,23 @@ export const POST: APIRoute = async ({ request, url }) => {
         partnerSiteKey: partnerSiteKey || '',
       },
     });
+
+    // Unfinished-checkout list in Studio. Failure here must not block the guest's payment.
+    try {
+      await recordStartedCheckout({
+        bookingRef,
+        name: customerName,
+        email: customerEmail,
+        phone: customerPhone || '',
+        tentType: price.tentLabel,
+        checkinDate,
+        checkoutDate,
+        campsiteLocation,
+        depositAmount,
+      });
+    } catch (error) {
+      console.error('[checkout] could not record started checkout', error);
+    }
 
     return new Response(
       JSON.stringify({

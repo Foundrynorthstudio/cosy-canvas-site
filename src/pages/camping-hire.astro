@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { getPricingSettings } from "../lib/pricing-settings";
+import AskUs from "../components/AskUs.astro";
 
 const p = await getPricingSettings();
 ---
@@ -113,4 +114,5 @@ const p = await getPricingSettings();
       </div>
     </div>
   </section>
+  <AskUs defaultType="camping" whatsappMessage="Hi! I have a question about camping hire." />
 </Layout>

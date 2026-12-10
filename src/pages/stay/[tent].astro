@@ -1,0 +1,50 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import StayPhotoForm from '../../components/StayPhotoForm.astro';
+import { getWebsiteSettings, googleReviewLink } from '../../lib/website-settings';
+
+/** Printed QR card in each tent. One page per tent number. */
+const tent = (Astro.params.tent || '').trim();
+if (!/^[A-Za-z0-9-]{1,12}$/.test(tent)) return new Response('Not found', { status: 404 });
+
+const settings = await getWebsiteSettings();
+const reviewUrl = await googleReviewLink(settings);
+---
+
+<Layout
+  title={`Thanks for staying in tent ${tent} | The Cosy Canvas Co.`}
+  description="Leave a review, share your photos and claim your rebook credit after your Cosy Canvas stay."
+  robots="noindex, nofollow"
+>
+  <div class="bg-[#111111] text-white py-12 md:py-16 border-b border-stone-800">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6">
+      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">Tent {tent}</span>
+      <h1 class="font-display text-3xl md:text-4xl font-black">Thanks for staying with us</h1>
+      <p class="text-stone-300 text-sm mt-3 leading-relaxed">
+        We hope you had a cosy time. Three quick things below: a review, a photo, and a rebook credit for your next trip.
+      </p>
+    </div>
+  </div>
+
+  <section class="py-12 bg-[#FAF7EE]">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-10">
+      {reviewUrl && (
+        <div class="bg-white rounded-3xl border border-stone-200 p-6 space-y-3">
+          <h2 class="font-display font-black text-xl">1. Leave a review</h2>
+          <p class="text-sm text-stone-600">Reviews help other families find us. It takes less than a minute.</p>
+          <a href={reviewUrl} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3 hover:bg-[#7D6E23] transition">
+            <i class="fa-brands fa-google"></i> Review us on Google
+          </a>
+        </div>
+      )}
+
+      <div class="bg-white rounded-3xl border border-stone-200 p-6 space-y-6">
+        <div>
+          <h2 class="font-display font-black text-xl">2. Share a photo of your tent</h2>
+          <p class="text-sm text-stone-600 mt-1">Photos help us show the tents as they really look. Only photos you say yes to, and we review each one before it goes live.</p>
+        </div>
+        <StayPhotoForm kind="guest" tent={tent} referralFriendGbp={settings.referral.friendDiscountGbp} />
+      </div>
+    </div>
+  </section>
+</Layout>

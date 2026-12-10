@@ -22,6 +22,16 @@ const { reviews, rating, reviewCount, mapsUrl, fromGoogle } = await getGuestRevi
       {reviews.map((review) => (
         <div class="light-card rounded-2xl p-6 flex flex-col justify-between bg-white/90">
           <div>
+            {/^Donna/i.test(review.author) && (
+              <video
+                class="w-full rounded-xl mb-4 bg-black max-h-80 object-cover"
+                src="/video/donna-robertson-testimonial.mp4"
+                controls
+                playsinline
+                preload="metadata"
+                aria-label="Donna Robertson's video testimonial"
+              />
+            )}
             <div class="text-[#F7BA1E] text-sm mb-3" set:html={starIcons(review.rating)} />
             <p class="text-stone-600 text-xs leading-relaxed italic mb-4">
               “{review.quote}”

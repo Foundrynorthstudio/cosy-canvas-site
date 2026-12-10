@@ -300,6 +300,7 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
         <input id="cust-email" type="email" placeholder="Email address *" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
         <input id="cust-phone" type="tel" placeholder="Phone number *" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
         <input id="cust-campsite" type="text" placeholder="Campsite or pitch location *" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
+        <input id="cust-referral" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Friend's referral code (optional)" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 uppercase" />
         <textarea id="cust-requests" rows="2" placeholder="Any other notes (optional)" class="w-full rounded-xl border border-stone-300 px-3 py-2.5"></textarea>
         <p id="modal-error" class="text-xs text-red-700 font-semibold hidden"></p>
         <button type="button" id="proceed-payment-btn" class="w-full rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest py-3.5">
@@ -583,6 +584,7 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
           customerPhone: phone,
           campsiteLocation: campsite,
           specialRequests: document.getElementById('cust-requests').value.trim(),
+          referralCode: document.getElementById('cust-referral').value.trim(),
         }),
       });
       const data = await res.json();

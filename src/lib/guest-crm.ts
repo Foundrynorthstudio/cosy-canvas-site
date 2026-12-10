@@ -144,6 +144,9 @@ export async function buildGuestDirectory(bookings: BookingRecord[]): Promise<Gu
         discounts: [],
         recommendations: [],
         comms: [],
+        referralCode: '',
+        referredBy: '',
+        credits: [],
         createdAt: '',
         updatedAt: '',
       } satisfies GuestProfile);

@@ -1,13 +1,17 @@
 ---
 import { countNewFeatureRequests } from '../lib/feature-request-store';
+import { countNewEnquiries } from '../lib/enquiry-store';
+import { countPendingPhotos } from '../lib/guest-photos';
 import { parseStudioSession, STUDIO_COOKIE } from '../lib/journal-auth';
 
 interface Props {
-  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics' | 'notes' | 'ops' | 'audit' | 'requests' | 'pricing';
+  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics' | 'notes' | 'ops' | 'audit' | 'requests' | 'pricing' | 'leads' | 'website';
 }
 const { active } = Astro.props;
 const session = parseStudioSession(Astro.cookies.get(STUDIO_COOKIE)?.value);
 const newRequests = session && session.role !== 'crew' ? await countNewFeatureRequests() : 0;
+const leadsToReview =
+  session && session.role !== 'crew' ? (await countNewEnquiries()) + (await countPendingPhotos()) : 0;
 ---
 
 <header class="border-b border-[#7D6E23]/15 bg-white/80 backdrop-blur-md sticky top-0 z-40">
@@ -25,7 +29,20 @@ const newRequests = session && session.role !== 'crew' ? await countNewFeatureRe
         <a href="/studio/audit" class={active === 'audit' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Audit</a>
       )}
       {session?.role !== 'crew' && (
+        <a href="/studio/leads" class={`inline-flex items-center gap-1.5 ${active === 'leads' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}`}>
+          Leads
+          {leadsToReview > 0 && (
+            <span class="rounded-full bg-[#7D6E23] text-white text-[10px] leading-none px-1.5 py-1 normal-case tracking-normal" aria-label={`${leadsToReview} to review`}>
+              {leadsToReview}
+            </span>
+          )}
+        </a>
+      )}
+      {session?.role !== 'crew' && (
         <a href="/studio/pricing" class={active === 'pricing' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Pricing</a>
+      )}
+      {session?.role !== 'crew' && (
+        <a href="/studio/website" class={active === 'website' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Website</a>
       )}
       {session?.role !== 'crew' && (
         <a href="/studio/requests" class={`inline-flex items-center gap-1.5 ${active === 'requests' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}`}>

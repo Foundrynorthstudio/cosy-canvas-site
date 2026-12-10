@@ -45,7 +45,7 @@ async function resendKeyAsync(): Promise<string> {
   return runtimeSecret('RESEND_API_KEY');
 }
 
-function adminInbox(): string {
+export function adminInbox(): string {
   return readSecretEnv('ADMIN_NOTIFICATION_EMAIL') || COSY_HELLO_EMAIL;
 }
 
@@ -55,6 +55,7 @@ export async function sendHtmlEmail(options: {
   html: string;
   from?: string;
   bcc?: string | string[];
+  replyTo?: string;
   attachments?: { filename: string; content: Buffer | Uint8Array; contentType?: string }[];
 }): Promise<{ success: boolean; mocked?: boolean; error?: string; id?: string }> {
   assertOutboundAllowed('Email');
@@ -81,6 +82,7 @@ export async function sendHtmlEmail(options: {
         html: options.html,
         attachments,
         ...(bccList.length ? { bcc: bccList } : {}),
+        ...(options.replyTo ? { replyTo: options.replyTo } : {}),
       });
       if (error) {
         const message = error.message || JSON.stringify(error);

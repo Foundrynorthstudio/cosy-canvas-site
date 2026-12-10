@@ -1,0 +1,140 @@
+---
+interface Props {
+  kind: 'guest' | 'couple';
+  tent?: string;
+  /** Guest tent cards issue the rebook credit and referral code. The wedding page only confirms the booking. */
+  claimCredit?: boolean;
+  referralFriendGbp?: number;
+}
+
+const { kind, tent = '', claimCredit = true, referralFriendGbp = 0 } = Astro.props;
+const consentText =
+  kind === 'couple'
+    ? 'I’m happy for this photo to appear on your wedding page on the Cosy Canvas website once Trystan has approved it.'
+    : 'I’m happy for Cosy Canvas to share this photo on the website and social media. Photos are reviewed before they go live.';
+---
+
+<div class="space-y-6" data-stay-root data-kind={kind} data-tent={tent}>
+  <form data-verify class="space-y-3 text-sm">
+    <p class="font-bold text-[#111111]">Step 1: confirm your stay</p>
+    <p class="text-stone-600 text-xs">Use the booking reference and email from your confirmation email.</p>
+    <div class="grid sm:grid-cols-2 gap-3">
+      <input name="bookingRef" type="text" required autocomplete="off" placeholder="Booking reference (e.g. CC-123456)" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 uppercase" />
+      <input name="email" type="email" required autocomplete="email" placeholder="Email used for the booking" class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
+    </div>
+    <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3 hover:bg-[#7D6E23] transition disabled:opacity-60">Continue</button>
+    <p data-verify-status class="text-sm min-h-[1.25rem]" role="status" aria-live="polite"></p>
+  </form>
+
+  <div data-after-verify class="hidden space-y-6">
+    <div data-credit-box class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/20 p-5 text-sm space-y-2"></div>
+
+    <form data-upload class="space-y-3 text-sm" enctype="multipart/form-data">
+      <p class="font-bold text-[#111111]">Step 2: add your photo{kind === 'couple' ? 's' : ''}</p>
+      <input name="photo" type="file" required accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="block w-full text-sm file:mr-4 file:rounded-full file:border-0 file:bg-[#111111] file:px-4 file:py-2 file:text-xs file:font-bold file:uppercase file:text-white" />
+      <p class="text-xs text-stone-500">JPEG, PNG, WebP or HEIC, up to 12 MB.</p>
+      <input name="caption" type="text" maxlength="200" placeholder={kind === 'couple' ? 'Caption (optional), e.g. Our first dance' : 'Caption (optional)'} class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
+      <label class="flex items-start gap-3 text-xs text-stone-700">
+        <input name="consent" type="checkbox" value="true" class="mt-0.5 h-4 w-4" />
+        <span>{consentText}</span>
+      </label>
+      <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3 hover:bg-[#7D6E23] transition disabled:opacity-60">Upload photo</button>
+      <p data-upload-status class="text-sm min-h-[1.25rem]" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</div>
+
+<script define:vars={{ referralFriendGbp, claimCredit }}>
+  const root = document.querySelector('[data-stay-root]');
+  if (root) {
+    const verifyForm = root.querySelector('[data-verify]');
+    const verifyStatus = root.querySelector('[data-verify-status]');
+    const afterVerify = root.querySelector('[data-after-verify]');
+    const creditBox = root.querySelector('[data-credit-box]');
+    const uploadForm = root.querySelector('[data-upload]');
+    const uploadStatus = root.querySelector('[data-upload-status]');
+    let verified = null;
+
+    const setStatus = (el, text, ok) => {
+      el.className = 'text-sm min-h-[1.25rem] ' + (ok === true ? 'text-green-700 font-semibold' : ok === false ? 'text-red-700' : 'text-stone-600');
+      el.textContent = text;
+    };
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const gbp = (n) => '£' + Number(n).toFixed(0);
+
+    verifyForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(verifyForm);
+      const payload = {
+        bookingRef: String(data.get('bookingRef') || '').trim(),
+        email: String(data.get('email') || '').trim(),
+        claimCredit,
+      };
+      const button = verifyForm.querySelector('button');
+      button.disabled = true;
+      setStatus(verifyStatus, 'Checking…', null);
+      try {
+        const res = await fetch('/api/stay/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body?.error?.message || 'Could not confirm your stay.');
+        verified = payload;
+        const d = body.data;
+        if (!claimCredit) {
+          creditBox.innerHTML = '<p class="font-bold">Your booking is confirmed. Add your photos below.</p>';
+          afterVerify.classList.remove('hidden');
+          verifyForm.classList.add('hidden');
+          afterVerify.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        const rebook = d.alreadyClaimed
+          ? `<p>Your rebook credit is already on your account. It applies automatically when you book with ${esc(payload.email)}.</p>`
+          : `<p class="font-bold">Thank you for staying with us. ${gbp(d.rebookCreditGbp)} rebook credit has been added to your account.</p><p>It applies automatically when you book with ${esc(payload.email)}, no code needed.</p>`;
+        creditBox.innerHTML = `${rebook}
+          <p class="pt-2 border-t border-[#7D6E23]/20">Know someone who'd love it? Give them your code <span class="font-mono font-black text-base text-[#111111]">${esc(d.referralCode)}</span>. They get ${gbp(referralFriendGbp)} off their first booking.</p>`;
+        afterVerify.classList.remove('hidden');
+        verifyForm.classList.add('hidden');
+        afterVerify.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (error) {
+        setStatus(verifyStatus, error.message, false);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    uploadForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!verified) return;
+      const file = uploadForm.querySelector('input[name="photo"]').files[0];
+      if (!file) return setStatus(uploadStatus, 'Please choose a photo.', false);
+      if (file.size > 12 * 1024 * 1024) return setStatus(uploadStatus, 'That photo is over 12 MB. Try a smaller image.', false);
+
+      const body = new FormData();
+      body.set('bookingRef', verified.bookingRef);
+      body.set('email', verified.email);
+      body.set('kind', root.dataset.kind);
+      body.set('tent', root.dataset.tent || '');
+      body.set('caption', String(uploadForm.querySelector('input[name="caption"]').value || '').trim());
+      body.set('consent', uploadForm.querySelector('input[name="consent"]').checked ? 'true' : 'false');
+      body.set('photo', file);
+
+      const button = uploadForm.querySelector('button');
+      button.disabled = true;
+      setStatus(uploadStatus, 'Uploading…', null);
+      try {
+        const res = await fetch('/api/stay/photos', { method: 'POST', body });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error?.message || 'The upload did not go through.');
+        uploadForm.reset();
+        setStatus(uploadStatus, 'Thank you! We\u2019ll review your photo before it goes live.', true);
+      } catch (error) {
+        setStatus(uploadStatus, error.message, false);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+</script>

@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { getPricingSettings } from "../lib/pricing-settings";
+import AskUs from "../components/AskUs.astro";
 
 const p = await getPricingSettings();
 ---
@@ -71,4 +72,6 @@ const p = await getPricingSettings();
       </div>
     </div>
   </section>
+
+  <AskUs defaultType="kids_party" heading="Planning a kids sleepover? Ask us" whatsappMessage="Hi! I'd like to ask about a kids sleepover party." />
 </Layout>

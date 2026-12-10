@@ -9,6 +9,8 @@ import { getStripeSecretKeyAsync } from '../../lib/stripe-client';
 import { runtimeSecret } from '../../lib/cloud-kv';
 import { sendMetaCapiPurchase } from '../../lib/meta-capi';
 import { captureOpsCheckout, captureOpsInvoice, isOpsCheckoutSession, isOpsInvoice } from '../../lib/ops-stripe';
+import { settleCheckoutCredit } from '../../lib/referrals';
+import { markCheckoutPaid } from '../../lib/started-checkouts';
 
 export const POST: APIRoute = async ({ request, url }) => {
   const stripeSecretKey = await getStripeSecretKeyAsync();
@@ -69,6 +71,18 @@ export const POST: APIRoute = async ({ request, url }) => {
       // Belt-and-braces: capture already sets cancel_at; retry if that path no-oped.
       await ensurePayUpSubscriptionEnds(session);
       const sessionType = session.metadata?.type;
+      if (captured && sessionType === 'deposit') {
+        // Spend account credit, reward the referrer, and close the unfinished-checkout entry. All idempotent by session id.
+        await settleCheckoutCredit({
+          sessionId: session.id,
+          email: session.metadata?.customerEmail || '',
+          creditUsedGbp: Number(session.metadata?.creditUsedGbp) || 0,
+          referralCode: session.metadata?.referralCode || '',
+          referrerEmail: session.metadata?.referrerEmail || '',
+          bookingRef: session.metadata?.bookingRef || '',
+        });
+      }
+      if (captured) await markCheckoutPaid(session.metadata?.bookingRef || '');
       if (captured && sessionType !== 'balance' && sessionType !== 'concierge') {
         await sendMetaCapiPurchase(captured, {
           origin: url.origin,

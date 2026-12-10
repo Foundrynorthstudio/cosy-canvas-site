@@ -1,0 +1,116 @@
+---
+import { getWebsiteSettings, whatsappUrl } from '../lib/website-settings';
+
+interface Props {
+  heading?: string;
+  intro?: string;
+  defaultType?: 'camping' | 'kids_party' | 'event' | 'other';
+  /** Extra line under the WhatsApp button, e.g. the page's product. */
+  whatsappMessage?: string;
+}
+
+const {
+  heading = 'Not sure? Ask us',
+  intro = 'Send us a few details and Trystan will reply personally. No booking, no obligation.',
+  defaultType = 'camping',
+  whatsappMessage,
+} = Astro.props;
+
+const settings = await getWebsiteSettings();
+const whatsapp = whatsappUrl(settings, whatsappMessage);
+---
+
+<section id="ask-us" class="py-14 bg-white border-t border-stone-200">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6">
+    <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest block mb-1 font-bold">Quick enquiry</span>
+    <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111]">{heading}</h2>
+    <p class="text-sm text-stone-600 mt-2 mb-6">{intro}</p>
+
+    <form id="ask-us-form" class="grid sm:grid-cols-2 gap-4 text-sm" novalidate>
+      <label class="block">
+        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Your name</span>
+        <input name="name" type="text" autocomplete="name" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
+      </label>
+      <label class="block">
+        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Email</span>
+        <input name="email" type="email" autocomplete="email" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
+      </label>
+      <label class="block">
+        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Phone (optional)</span>
+        <input name="phone" type="tel" autocomplete="tel" class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
+      </label>
+      <label class="block">
+        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">What are you thinking of?</span>
+        <select name="type" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 bg-white">
+          <option value="camping" selected={defaultType === 'camping'}>Camping</option>
+          <option value="kids_party" selected={defaultType === 'kids_party'}>Kids party</option>
+          <option value="event" selected={defaultType === 'event'}>Event or wedding</option>
+          <option value="other" selected={defaultType === 'other'}>Something else</option>
+        </select>
+      </label>
+      <label class="block sm:col-span-2">
+        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Dates, location and guest numbers</span>
+        <textarea name="message" rows="3" required placeholder="e.g. 3 adults, 2 kids, around 12–14 June near Stirling" class="w-full rounded-xl border border-stone-300 px-3 py-2.5"></textarea>
+      </label>
+      <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
+
+      <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center gap-3">
+        <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3.5 hover:bg-[#7D6E23] transition disabled:opacity-60">
+          Send enquiry
+        </button>
+        {whatsapp && (
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-full border border-[#25D366] text-[#128C7E] font-bold text-xs uppercase tracking-widest px-6 py-3.5 hover:bg-[#25D366]/10 transition">
+            <i class="fa-brands fa-whatsapp"></i>
+            Chat on WhatsApp
+          </a>
+        )}
+      </div>
+      <p id="ask-us-status" class="sm:col-span-2 text-sm min-h-[1.25rem]" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+
+<script>
+  const form = document.getElementById('ask-us-form') as HTMLFormElement | null;
+  const statusEl = document.getElementById('ask-us-status');
+  if (form && statusEl) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const payload = {
+        name: String(data.get('name') || ''),
+        email: String(data.get('email') || ''),
+        phone: String(data.get('phone') || ''),
+        type: String(data.get('type') || 'other'),
+        message: String(data.get('message') || ''),
+        website: String(data.get('website') || ''),
+        page: window.location.pathname,
+      };
+      const button = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      if (button) button.disabled = true;
+      statusEl.className = 'sm:col-span-2 text-sm min-h-[1.25rem] text-stone-600';
+      statusEl.textContent = 'Sending…';
+      try {
+        const res = await fetch('/api/enquiry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok) {
+          form.reset();
+          statusEl.className = 'sm:col-span-2 text-sm min-h-[1.25rem] text-green-700 font-semibold';
+          statusEl.textContent = 'Thanks! Trystan will reply personally, usually within a working day.';
+        } else {
+          statusEl.className = 'sm:col-span-2 text-sm min-h-[1.25rem] text-red-700';
+          statusEl.textContent = body?.error?.message || 'Something went wrong. Please try again or use WhatsApp.';
+        }
+      } catch {
+        statusEl.className = 'sm:col-span-2 text-sm min-h-[1.25rem] text-red-700';
+        statusEl.textContent = 'Network problem. Please try again.';
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  }
+</script>

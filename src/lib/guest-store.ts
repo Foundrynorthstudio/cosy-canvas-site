@@ -30,6 +30,22 @@ export interface GuestCommsEntry {
   relatedBookingRef: string;
 }
 
+/**
+ * One movement on a guest's credit balance. Positive amounts are credit added (earned or manual),
+ * negative amounts are credit used. `ref` makes webhook and claim writes idempotent.
+ */
+export interface GuestCreditEntry {
+  id: string;
+  kind: 'referral_reward' | 'rebook_offer' | 'manual' | 'used';
+  amountGbp: number;
+  createdAt: string;
+  /** Only set on earned credit. Expired credit stops counting towards the balance. */
+  expiresAt?: string;
+  ref: string;
+  note: string;
+  createdBy: string;
+}
+
 export interface GuestProfile {
   email: string;
   preferredName: string;
@@ -38,6 +54,11 @@ export interface GuestProfile {
   discounts: GuestDiscount[];
   recommendations: GuestRecommendation[];
   comms: GuestCommsEntry[];
+  /** Shareable referral code (friends get a discount, this guest gets credit). Empty until first needed. */
+  referralCode: string;
+  /** Referral code this guest used on a paid booking. Only one referral per guest. */
+  referredBy: string;
+  credits: GuestCreditEntry[];
   createdAt: string;
   updatedAt: string;
 }
@@ -62,9 +83,61 @@ function emptyProfile(email: string): GuestProfile {
     discounts: [],
     recommendations: [],
     comms: [],
+    referralCode: '',
+    referredBy: '',
+    credits: [],
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/** Fills fields added after a profile was first saved, so older records still read correctly. */
+export function normalizeProfile(profile: GuestProfile): GuestProfile {
+  return {
+    ...profile,
+    referralCode: profile.referralCode ?? '',
+    referredBy: profile.referredBy ?? '',
+    credits: Array.isArray(profile.credits) ? profile.credits : [],
+  };
+}
+
+/**
+ * Locked read-modify-write for one guest account. Creates the profile if missing.
+ * `work` returns the next profile, or null to leave the stored record unchanged.
+ */
+export async function mutateGuestAccount(
+  email: string,
+  work: (profile: GuestProfile) => GuestProfile | null,
+): Promise<GuestProfile | null> {
+  return enqueueWrite(async () => {
+    const key = normalizeGuestEmail(email);
+    if (!key) throw new Error('Guest email required');
+    const profiles = (await loadProfiles()).map(normalizeProfile);
+    const index = profiles.findIndex((profile) => profile.email === key);
+    const base = index === -1 ? emptyProfile(key) : profiles[index];
+    const next = work(base);
+    if (!next) return index === -1 ? null : profiles[index];
+    const saved: GuestProfile = { ...next, email: key, updatedAt: new Date().toISOString() };
+    if (index === -1) profiles.unshift(saved);
+    else profiles[index] = saved;
+    await persist(profiles);
+    return saved;
+  });
+}
+
+export async function findGuestByReferralCode(code: string): Promise<GuestProfile | null> {
+  const wanted = code.trim().toUpperCase();
+  if (!wanted) return null;
+  const profiles = await loadProfiles();
+  return profiles.map(normalizeProfile).find((profile) => profile.referralCode === wanted) ?? null;
+}
+
+export async function getNormalizedGuestProfile(email: string): Promise<GuestProfile> {
+  return normalizeProfile(await getGuestProfile(email));
+}
+
+export async function listGuestProfilesWithCredit(): Promise<GuestProfile[]> {
+  return (await loadProfiles()).map(normalizeProfile).filter((profile) => profile.credits.length > 0);
 }
 
 async function loadProfiles(): Promise<GuestProfile[]> {

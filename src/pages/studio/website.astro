@@ -1,0 +1,127 @@
+---
+import StudioLayout from '../../layouts/StudioLayout.astro';
+import StudioNav from '../../components/StudioNav.astro';
+import { getWebsiteSettings } from '../../lib/website-settings';
+import { sessionFromCookies } from '../../lib/studio-access';
+
+const session = sessionFromCookies(Astro.cookies);
+if (!session || session.role !== 'admin') return Astro.redirect('/studio/bookings');
+
+const s = await getWebsiteSettings();
+const pitchedText = s.pitchedLocations.map((loc) => (loc.area ? `${loc.name} | ${loc.area}` : loc.name)).join('\n');
+---
+
+<StudioLayout title="Website settings · Cosy Studio">
+  <StudioNav active="website" />
+  <div class="max-w-4xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">Admin settings</p>
+      <h1 class="font-display text-3xl font-black">Website settings</h1>
+      <p class="text-stone-500 text-sm mt-1">
+        Contact, reviews, referral amounts and pitched locations shown on the public site. Claude cannot edit these.
+        {s.updatedAt && (
+          <span class="block text-xs text-stone-400 mt-1">
+            Last saved {new Date(s.updatedAt).toLocaleString('en-GB')} by {s.updatedBy || 'Studio'}
+          </span>
+        )}
+      </p>
+    </div>
+
+    <form id="website-form" class="space-y-6 text-sm">
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Contact &amp; reviews</h2>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">WhatsApp number (international, digits only)</span>
+          <input name="whatsappNumber" type="text" value={s.whatsappNumber} placeholder="447700900000" class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+          <span class="block text-xs text-stone-400 mt-1">Leave empty to hide the WhatsApp button on the public site.</span>
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Leave-a-review link</span>
+          <input name="googleReviewUrl" type="url" value={s.googleReviewUrl} placeholder="https://search.google.com/local/writereview?placeid=…" class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+          <span class="block text-xs text-stone-400 mt-1">Used by the tent QR card. Empty falls back to the Google Places review link, if configured.</span>
+        </label>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Referrals &amp; rebook credit</h2>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Friend discount with a referral code (£)</span>
+            <input name="friendDiscountGbp" type="number" step="1" min="0" value={s.referral.friendDiscountGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Referrer credit once friend pays (£)</span>
+            <input name="referrerCreditGbp" type="number" step="1" min="0" value={s.referral.referrerCreditGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Rebook credit from the tent QR card (£)</span>
+            <input name="rebookCreditGbp" type="number" step="1" min="0" value={s.referral.rebookCreditGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Credit expires after (months)</span>
+            <input name="expiryMonths" type="number" step="1" min="1" max="36" value={s.referral.expiryMonths} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">We've pitched here</h2>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Locations (one per line, "Place | Area")</span>
+          <textarea name="pitchedLocations" rows="8" class="w-full rounded-xl border border-stone-200 px-3 py-2 font-mono text-xs" placeholder="Callendar Park | Falkirk">{pitchedText}</textarea>
+          <span class="block text-xs text-stone-400 mt-1">Shown on the campsites page with a "Book for here" button. Use public places only, never a customer's home address.</span>
+        </label>
+      </section>
+
+      <div class="flex items-center gap-4">
+        <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3 hover:bg-[#7D6E23] transition">
+          Save website settings
+        </button>
+        <span id="website-status" class="text-sm text-stone-500" role="status"></span>
+      </div>
+    </form>
+  </div>
+</StudioLayout>
+
+<script>
+  const form = document.getElementById('website-form') as HTMLFormElement;
+  const statusEl = document.getElementById('website-status')!;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const num = (key: string) => Number(data.get(key));
+    const pitchedLocations = String(data.get('pitchedLocations') || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const [name, ...rest] = line.split('|');
+        return { name: name.trim(), area: rest.join('|').trim() };
+      });
+    const payload = {
+      whatsappNumber: String(data.get('whatsappNumber') || ''),
+      googleReviewUrl: String(data.get('googleReviewUrl') || ''),
+      referral: {
+        friendDiscountGbp: num('friendDiscountGbp'),
+        referrerCreditGbp: num('referrerCreditGbp'),
+        rebookCreditGbp: num('rebookCreditGbp'),
+        expiryMonths: num('expiryMonths'),
+      },
+      pitchedLocations,
+    };
+    statusEl.textContent = 'Saving…';
+    const res = await fetch('/api/studio/website', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      statusEl.className = 'text-sm text-green-700 font-semibold';
+      statusEl.textContent = 'Saved. The public site is updated.';
+    } else {
+      statusEl.className = 'text-sm text-red-700';
+      statusEl.textContent = body?.error?.message || 'Could not save.';
+    }
+  });
+</script>
