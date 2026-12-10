@@ -106,6 +106,7 @@ export const STORE_KEYS = {
   enquiries: { kv: 'enquiries-v1.json', local: 'enquiries.json' },
   startedCheckouts: { kv: 'started-checkouts-v1.json', local: 'started-checkouts.json' },
   guestPhotos: { kv: 'guest-photos-v1.json', local: 'guest-photos.json' },
+  villages: { kv: 'villages-v1.json', local: 'villages.json' },
 } as const;
 
 export async function readJsonStore<T>(store: keyof typeof STORE_KEYS): Promise<T | null> {

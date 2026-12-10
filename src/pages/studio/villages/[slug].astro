@@ -1,0 +1,435 @@
+---
+import StudioLayout from '../../../layouts/StudioLayout.astro';
+import StudioNav from '../../../components/StudioNav.astro';
+import { getAllBookings } from '../../../lib/booking-store';
+import { sessionFromCookies } from '../../../lib/studio-access';
+import {
+  bookingsForVillage,
+  calculateLogisticsFee,
+  villageAvailability,
+  villageOpsSummary,
+} from '../../../lib/village-pricing';
+import {
+  getVillageBySlug,
+  THEME_LABELS,
+  VILLAGE_PRESET_LABELS,
+  VILLAGE_PRESETS,
+  VILLAGE_THEMES,
+} from '../../../lib/village-store';
+
+const session = sessionFromCookies(Astro.cookies);
+if (!session || session.role !== 'admin') return Astro.redirect('/studio/bookings');
+
+const slug = (Astro.params.slug || '').trim();
+const village = await getVillageBySlug(slug);
+if (!village) return Astro.redirect('/studio/villages');
+
+const allBookings = await getAllBookings();
+const mine = bookingsForVillage(village, allBookings);
+const avail = villageAvailability(village, allBookings);
+const logistics = calculateLogisticsFee(village, avail.bookedTotal);
+const ops = villageOpsSummary(village, allBookings);
+const organiserUrl = `${Astro.url.origin}/village/${village.slug}/organiser?token=${village.organiserToken}`;
+const guestUrl = `${Astro.url.origin}/village/${village.slug}`;
+const holdByRef = new Map((village.depositHolds || []).map((h) => [h.bookingRef, h]));
+---
+
+<StudioLayout title={`${village.name} · Village Builder · Cosy Studio`}>
+  <StudioNav active="villages" />
+  <div class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <a href="/studio/villages" class="text-xs font-bold uppercase tracking-wider text-stone-500 hover:text-[#111111]">← All villages</a>
+        <h1 class="font-display text-3xl font-black mt-1">{village.name}</h1>
+        <p class="text-stone-500 text-sm mt-1">
+          {VILLAGE_PRESET_LABELS[village.preset]} · {village.venueName} · {village.eventStartDate} to {village.eventEndDate}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
+        <a href={guestUrl} target="_blank" class="rounded-full bg-[#111111] text-white px-4 py-2.5 hover:bg-[#7D6E23] transition">Open guest page →</a>
+        <a href={organiserUrl} target="_blank" class="rounded-full border border-stone-300 px-4 py-2.5 hover:border-[#111111]">Organiser link →</a>
+      </div>
+    </div>
+
+    <!-- KPI strip -->
+    <div class="grid sm:grid-cols-4 gap-4 text-sm">
+      <div class="studio-panel rounded-2xl p-4">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Tents booked</p>
+        <p class="font-display text-2xl font-black mt-1">{avail.bookedTotal} / {village.maxTents5m + village.maxTents6m}</p>
+        <p class="text-xs text-stone-500">{avail.booked5m}× 5M · {avail.booked6m}× 6M</p>
+      </div>
+      <div class="studio-panel rounded-2xl p-4">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Go / no-go minimum</p>
+        <p class={`font-display text-2xl font-black mt-1 ${avail.meetsMinimum ? 'text-green-700' : 'text-amber-700'}`}>
+          {avail.bookedTotal} / {village.minTentsGoNoGo}
+        </p>
+        <p class="text-xs text-stone-500">{avail.meetsMinimum ? 'Minimum met' : 'Below minimum'}</p>
+      </div>
+      <div class="studio-panel rounded-2xl p-4">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Logistics fee (net)</p>
+        <p class="font-display text-2xl font-black mt-1">£{logistics.netFeeGbp.toFixed(0)}</p>
+        <p class="text-xs text-stone-500">Gross £{logistics.grossFeeGbp.toFixed(0)} · −£{logistics.tierDiscountGbp.toFixed(0)} tier</p>
+      </div>
+      <div class="studio-panel rounded-2xl p-4">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Crew plan (2 hrs/tent)</p>
+        <p class="font-display text-2xl font-black mt-1">{ops.crewHoursTotal} hrs</p>
+        <p class="text-xs text-stone-500">{ops.recommendedCrew} crew recommended</p>
+      </div>
+    </div>
+
+    {avail.leadTimeNote && (
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900 font-semibold">
+        Availability flag: {avail.leadTimeNote}
+      </div>
+    )}
+    {ops.crewWarning && (
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900 font-semibold">
+        Crew warning: {ops.crewWarning}
+      </div>
+    )}
+
+    <!-- Builder settings form -->
+    <form id="village-form" class="space-y-6 text-sm">
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Basics &amp; status</h2>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Status</span>
+            <select name="status" class="w-full rounded-xl border border-stone-200 px-3 py-2 bg-white">
+              <option value="draft" selected={village.status === 'draft'}>Draft (admins only)</option>
+              <option value="live" selected={village.status === 'live'}>Live (open to guests)</option>
+              <option value="closed" selected={village.status === 'closed'}>Closed</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Preset</span>
+            <select name="preset" class="w-full rounded-xl border border-stone-200 px-3 py-2 bg-white">
+              {VILLAGE_PRESETS.map((p) => (
+                <option value={p} selected={village.preset === p}>{VILLAGE_PRESET_LABELS[p]}</option>
+              ))}
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Booking deadline</span>
+            <input name="bookingDeadline" type="date" value={village.bookingDeadline} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Village name</span>
+            <input name="name" type="text" value={village.name} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Venue name</span>
+            <input name="venueName" type="text" value={village.venueName} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Venue postcode</span>
+            <input name="venuePostcode" type="text" value={village.venuePostcode} class="w-full rounded-xl border border-stone-200 px-3 py-2 uppercase" />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Event start</span>
+            <input name="eventStartDate" type="date" value={village.eventStartDate} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Event end</span>
+            <input name="eventEndDate" type="date" value={village.eventEndDate} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Organiser email</span>
+            <input name="organiserEmail" type="email" value={village.organiserEmail} class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Arrival info (Guest Screen 1)</h2>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <label class="block sm:col-span-2">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Welcome note</span>
+            <textarea name="welcomeNote" rows="2" class="w-full rounded-xl border border-stone-200 px-3 py-2">{village.welcomeNote}</textarea>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Directions</span>
+            <textarea name="directions" rows="3" class="w-full rounded-xl border border-stone-200 px-3 py-2">{village.directions}</textarea>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">What to bring</span>
+            <textarea name="whatToBring" rows="3" class="w-full rounded-xl border border-stone-200 px-3 py-2">{village.whatToBring}</textarea>
+          </label>
+          <label class="block sm:col-span-2">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Showers &amp; toilets</span>
+            <textarea name="facilities" rows="2" class="w-full rounded-xl border border-stone-200 px-3 py-2">{village.facilities}</textarea>
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Tents, themes &amp; deposit hold</h2>
+        <div class="grid sm:grid-cols-5 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Max 5M tents</span>
+            <input name="maxTents5m" type="number" min="0" value={village.maxTents5m} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Max 6M tents</span>
+            <input name="maxTents6m" type="number" min="0" value={village.maxTents6m} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Min go/no-go</span>
+            <input name="minTentsGoNoGo" type="number" min="1" value={village.minTentsGoNoGo} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Extra person (£)</span>
+            <input name="extraPersonGbp" type="number" min="0" value={village.extraPersonGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Card hold (£)</span>
+            <input name="depositHoldGbp" type="number" min="0" value={village.depositHoldGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-4 pt-2">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Theme mode</span>
+            <select name="themeMode" class="w-full rounded-xl border border-stone-200 px-3 py-2 bg-white">
+              <option value="signature_only" selected={village.themeMode === 'signature_only'}>Signature only (included)</option>
+              <option value="single_theme_organiser" selected={village.themeMode === 'single_theme_organiser'}>One theme for all (organiser pays)</option>
+              <option value="single_theme_guest" selected={village.themeMode === 'single_theme_guest'}>One theme for all (guest pays)</option>
+              <option value="guest_choice" selected={village.themeMode === 'guest_choice'}>Guest's choice paid upgrade</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Default / single theme</span>
+            <select name="singleTheme" class="w-full rounded-xl border border-stone-200 px-3 py-2 bg-white">
+              {VILLAGE_THEMES.map((t) => (
+                <option value={t} selected={village.singleTheme === t}>{THEME_LABELS[t]}</option>
+              ))}
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Theme upgrade price (£)</span>
+            <input name="themeUpgradeGbp" type="number" min="0" value={village.themeUpgradeGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-4">
+        <h2 class="font-display font-black text-lg">Deal type &amp; internal logistics calculator</h2>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Deal type</span>
+            <select name="dealType" class="w-full rounded-xl border border-stone-200 px-3 py-2 bg-white">
+              <option value="organiser_funded" selected={village.dealType === 'organiser_funded'}>Organiser-funded fixed logistics fee</option>
+              <option value="commission" selected={village.dealType === 'commission'}>Commission (logistics in tent price)</option>
+              <option value="trade" selected={village.dealType === 'trade'}>Trade price</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Base logistics fee (£)</span>
+            <input name="baseFeeGbp" type="number" min="0" value={village.logistics.baseFeeGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">One-way miles</span>
+            <input name="milesOneWay" type="number" min="0" value={village.logistics.milesOneWay} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Rate/mile beyond 50m (£)</span>
+            <input name="mileageRateBeyond50" type="number" step="0.05" min="0" value={village.logistics.mileageRateBeyond50} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Crew overnights</span>
+            <input name="overnights" type="number" min="0" value={village.logistics.overnights} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Overnight rate (£)</span>
+            <input name="overnightRateGbp" type="number" min="0" value={village.logistics.overnightRateGbp} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+        </div>
+      </section>
+
+      <div class="flex items-center gap-4">
+        <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-8 py-3.5 hover:bg-[#7D6E23] transition">
+          Save village settings
+        </button>
+        <span id="village-status" class="text-sm text-stone-500" role="status"></span>
+      </div>
+    </form>
+
+    <!-- Ops outputs at deadline -->
+    <div class="grid md:grid-cols-2 gap-6">
+      <section class="studio-panel rounded-3xl p-6 space-y-3">
+        <h2 class="font-display font-black text-lg">Kit allocation &amp; load sheet</h2>
+        {ops.kitItems.length === 0 ? (
+          <p class="text-sm text-stone-500">No bookings yet.</p>
+        ) : (
+          <ul class="divide-y divide-stone-100 text-sm">
+            {ops.kitItems.map((row) => (
+              <li class="py-2 flex justify-between">
+                <span>{row.item}</span>
+                <span class="font-mono font-bold">{row.qty}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6 space-y-3">
+        <h2 class="font-display font-black text-lg">Supplier order list</h2>
+        {ops.supplierOrders.length === 0 ? (
+          <p class="text-sm text-stone-500">No supplier orders yet.</p>
+        ) : (
+          <ul class="divide-y divide-stone-100 text-sm">
+            {ops.supplierOrders.map((row) => (
+              <li class="py-2 flex justify-between gap-4">
+                <span><strong>{row.supplier}</strong> · {row.item}</span>
+                <span class="font-mono font-bold">{row.qty}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+
+    <!-- Guest bookings + Deposit hold queue -->
+    <section class="studio-panel rounded-3xl p-6 space-y-4">
+      <h2 class="font-display font-black text-lg">Guest bookings &amp; deposit hold queue ({mine.length})</h2>
+      {mine.length === 0 ? (
+        <p class="text-sm text-stone-500">No guest bookings yet.</p>
+      ) : (
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-stone-200 text-xs uppercase tracking-wider text-stone-500">
+                <th class="py-2 pr-4">Ref</th>
+                <th class="py-2 pr-4">Guest</th>
+                <th class="py-2 pr-4">Tent</th>
+                <th class="py-2 pr-4">Paid</th>
+                <th class="py-2 pr-4">£{village.depositHoldGbp} Hold</th>
+                <th class="py-2">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              {mine.map((b) => {
+                const hold = holdByRef.get(b.bookingRef);
+                const holdStatus = hold?.status || 'pending_approval';
+                return (
+                  <tr>
+                    <td class="py-2.5 pr-4 font-mono text-xs">{b.bookingRef}</td>
+                    <td class="py-2.5 pr-4">
+                      <p class="font-semibold">{b.customerName}</p>
+                      <p class="text-xs text-stone-500">{b.customerEmail}</p>
+                    </td>
+                    <td class="py-2.5 pr-4">{b.tentType} ({b.guests}p)</td>
+                    <td class="py-2.5 pr-4 font-mono">£{Number(b.totalPaidToday || 0).toFixed(0)}</td>
+                    <td class="py-2.5 pr-4">
+                      <span class="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-bold">{holdStatus.replace('_', ' ')}</span>
+                    </td>
+                    <td class="py-2.5 flex flex-wrap gap-1.5 text-xs">
+                      <button type="button" data-hold="held" data-ref={b.bookingRef} class="rounded-full bg-[#111111] text-white px-3 py-1 font-bold">Mark held</button>
+                      <button type="button" data-hold="released" data-ref={b.bookingRef} class="rounded-full border border-stone-300 px-3 py-1 font-bold">Release</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+
+    {(village.waitlist || []).length > 0 && (
+      <section class="studio-panel rounded-3xl p-6 space-y-3">
+        <h2 class="font-display font-black text-lg">Waitlist ({village.waitlist.length})</h2>
+        <ul class="divide-y divide-stone-100 text-sm">
+          {village.waitlist.map((w) => (
+            <li class="py-2.5 flex flex-wrap justify-between gap-2">
+              <span><strong>{w.name}</strong> ({w.guests}p) · <a href={`mailto:${w.email}`} class="underline">{w.email}</a> {w.phone && `· ${w.phone}`}</span>
+              <span class="text-xs text-stone-500">{w.notes}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</StudioLayout>
+
+<script define:vars={{ village }}>
+  const form = document.getElementById('village-form');
+  const statusEl = document.getElementById('village-status');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const fd = new FormData(form);
+    const num = (k) => Number(fd.get(k));
+    const payload = {
+      name: String(fd.get('name') || ''),
+      preset: String(fd.get('preset') || village.preset),
+      status: String(fd.get('status') || village.status),
+      venueName: String(fd.get('venueName') || ''),
+      venuePostcode: String(fd.get('venuePostcode') || ''),
+      venueAddress: village.venueAddress || '',
+      eventStartDate: String(fd.get('eventStartDate') || ''),
+      eventEndDate: String(fd.get('eventEndDate') || ''),
+      bookingDeadline: String(fd.get('bookingDeadline') || ''),
+      organiserName: village.organiserName || '',
+      organiserEmail: String(fd.get('organiserEmail') || ''),
+      heroTagline: village.heroTagline || '',
+      welcomeNote: String(fd.get('welcomeNote') || ''),
+      directions: String(fd.get('directions') || ''),
+      whatToBring: String(fd.get('whatToBring') || ''),
+      facilities: String(fd.get('facilities') || ''),
+      maxTents5m: num('maxTents5m'),
+      maxTents6m: num('maxTents6m'),
+      minTentsGoNoGo: num('minTentsGoNoGo'),
+      extraPersonGbp: num('extraPersonGbp'),
+      depositHoldGbp: num('depositHoldGbp'),
+      nightPackages: village.nightPackages,
+      themeMode: String(fd.get('themeMode') || village.themeMode),
+      singleTheme: String(fd.get('singleTheme') || village.singleTheme),
+      themeUpgradeGbp: num('themeUpgradeGbp'),
+      themeStock: village.themeStock,
+      extras: village.extras,
+      dealType: String(fd.get('dealType') || village.dealType),
+      logistics: {
+        baseFeeGbp: num('baseFeeGbp'),
+        milesOneWay: num('milesOneWay'),
+        mileageRateBeyond50: num('mileageRateBeyond50'),
+        overnights: num('overnights'),
+        overnightRateGbp: num('overnightRateGbp'),
+        reductionTiers: village.logistics.reductionTiers,
+      },
+    };
+    statusEl.textContent = 'Saving…';
+    const res = await fetch(`/api/studio/villages/${village.slug}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      statusEl.className = 'text-sm text-green-700 font-semibold';
+      statusEl.textContent = 'Saved.';
+    } else {
+      statusEl.className = 'text-sm text-red-700';
+      statusEl.textContent = body?.error?.message || 'Could not save.';
+    }
+  });
+
+  document.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-hold]');
+    if (!btn) return;
+    btn.disabled = true;
+    const res = await fetch(`/api/studio/villages/${village.slug}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'deposit_hold',
+        bookingRef: btn.dataset.ref,
+        amountGbp: village.depositHoldGbp,
+        status: btn.dataset.hold,
+      }),
+    });
+    if (res.ok) window.location.reload();
+    else {
+      alert('Could not update hold status.');
+      btn.disabled = false;
+    }
+  });
+</script>

@@ -5,7 +5,7 @@ import { countPendingPhotos } from '../lib/guest-photos';
 import { parseStudioSession, STUDIO_COOKIE } from '../lib/journal-auth';
 
 interface Props {
-  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics' | 'notes' | 'ops' | 'audit' | 'requests' | 'pricing' | 'leads' | 'website';
+  active: 'home' | 'journal' | 'bookings' | 'emails' | 'guests' | 'inventory' | 'logistics' | 'notes' | 'ops' | 'audit' | 'requests' | 'pricing' | 'leads' | 'website' | 'villages';
 }
 const { active } = Astro.props;
 const session = parseStudioSession(Astro.cookies.get(STUDIO_COOKIE)?.value);
@@ -20,6 +20,9 @@ const leadsToReview =
     <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs uppercase tracking-wider font-bold">
       <a href="/studio/ops" class={active === 'ops' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Ops</a>
       <a href="/studio/bookings" class={active === 'bookings' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Bookings</a>
+      {session?.role !== 'crew' && (
+        <a href="/studio/villages" class={active === 'villages' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Villages</a>
+      )}
       <a href="/studio/guests" class={active === 'guests' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Guests</a>
       <a href="/studio/inventory" class={active === 'inventory' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Inventory</a>
       <a href="/studio/logistics" class={active === 'logistics' ? 'text-[#7D6E23]' : 'text-stone-500 hover:text-[#111111]'}>Logistics</a>

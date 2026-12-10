@@ -1,0 +1,127 @@
+---
+import StudioLayout from '../../../layouts/StudioLayout.astro';
+import StudioNav from '../../../components/StudioNav.astro';
+import { getAllBookings } from '../../../lib/booking-store';
+import { sessionFromCookies } from '../../../lib/studio-access';
+import { villageAvailability } from '../../../lib/village-pricing';
+import { listVillages, VILLAGE_PRESET_LABELS, VILLAGE_PRESETS } from '../../../lib/village-store';
+
+const session = sessionFromCookies(Astro.cookies);
+if (!session || session.role !== 'admin') return Astro.redirect('/studio/bookings');
+
+const [villages, allBookings] = await Promise.all([listVillages(), getAllBookings()]);
+---
+
+<StudioLayout title="Village Builder · Cosy Studio">
+  <StudioNav active="villages" />
+  <div class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+    <div>
+      <p class="text-[#7D6E23] font-mono text-xs uppercase tracking-[0.25em]">Group bookings (5+ tents)</p>
+      <h1 class="font-display text-3xl font-black">Village Builder</h1>
+      <p class="text-stone-500 text-sm mt-1">Launch a branded group booking page from a preset in minutes. 1–4 tents stay on the standard booking page.</p>
+    </div>
+
+    <section class="studio-panel rounded-3xl p-6 space-y-4">
+      <h2 class="font-display font-black text-lg">Create a new village</h2>
+      <form id="new-village-form" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Preset</span>
+          <select name="preset" class="w-full rounded-xl border border-stone-200 px-3 py-2 bg-white">
+            {VILLAGE_PRESETS.map((p) => (
+              <option value={p} selected={p === 'wedding'}>{VILLAGE_PRESET_LABELS[p]}</option>
+            ))}
+          </select>
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Village / Couple name *</span>
+          <input name="name" type="text" required placeholder="e.g. Thomas & Darcey" class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Venue name *</span>
+          <input name="venueName" type="text" required placeholder="e.g. Comrie Croft" class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Venue postcode</span>
+          <input name="venuePostcode" type="text" placeholder="e.g. PH7 4JZ" class="w-full rounded-xl border border-stone-200 px-3 py-2 uppercase" />
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Check-in date *</span>
+          <input name="eventStartDate" type="date" required class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+        </label>
+        <label class="block">
+          <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Check-out date *</span>
+          <input name="eventEndDate" type="date" required class="w-full rounded-xl border border-stone-200 px-3 py-2" />
+        </label>
+        <div class="sm:col-span-2 lg:col-span-3 flex items-center gap-4">
+          <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3 hover:bg-[#7D6E23] transition">
+            Create village →
+          </button>
+          <span id="new-village-status" class="text-sm text-stone-500" role="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="studio-panel rounded-3xl p-6 space-y-4">
+      <h2 class="font-display font-black text-lg">Villages ({villages.length})</h2>
+      {villages.length === 0 ? (
+        <p class="text-sm text-stone-500">No villages yet. Create your first one above.</p>
+      ) : (
+        <div class="divide-y divide-stone-200">
+          {villages.map((v) => {
+            const avail = villageAvailability(v, allBookings);
+            return (
+              <div class="py-4 flex flex-wrap items-center justify-between gap-4 text-sm">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <a href={`/studio/villages/${v.slug}`} class="font-display font-black text-lg hover:text-[#7D6E23]">{v.name}</a>
+                    <span class={`rounded-full text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 ${v.status === 'live' ? 'bg-green-100 text-green-800' : v.status === 'closed' ? 'bg-stone-200 text-stone-700' : 'bg-amber-100 text-amber-800'}`}>
+                      {v.status}
+                    </span>
+                    <span class="text-xs text-stone-400">{VILLAGE_PRESET_LABELS[v.preset]}</span>
+                  </div>
+                  <p class="text-xs text-stone-500 mt-0.5">
+                    {v.venueName} · {v.eventStartDate} to {v.eventEndDate} · {avail.bookedTotal}/{v.maxTents5m + v.maxTents6m} tents booked (min {v.minTentsGoNoGo})
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
+                  <a href={`/studio/villages/${v.slug}`} class="rounded-full bg-[#111111] text-white px-4 py-2 hover:bg-[#7D6E23] transition">Manage</a>
+                  <a href={`/village/${v.slug}`} target="_blank" class="rounded-full border border-stone-300 px-4 py-2 hover:border-[#111111]">Guest page</a>
+                  <a href={`/village/${v.slug}/organiser?token=${v.organiserToken}`} target="_blank" class="rounded-full border border-stone-300 px-4 py-2 hover:border-[#111111]">Organiser link</a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  </div>
+</StudioLayout>
+
+<script>
+  const form = document.getElementById('new-village-form') as HTMLFormElement;
+  const statusEl = document.getElementById('new-village-status')!;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const fd = new FormData(form);
+    statusEl.textContent = 'Creating…';
+    const res = await fetch('/api/studio/villages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        preset: String(fd.get('preset') || 'wedding'),
+        name: String(fd.get('name') || ''),
+        venueName: String(fd.get('venueName') || ''),
+        venuePostcode: String(fd.get('venuePostcode') || ''),
+        eventStartDate: String(fd.get('eventStartDate') || ''),
+        eventEndDate: String(fd.get('eventEndDate') || ''),
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && body?.data?.slug) {
+      window.location.href = `/studio/villages/${body.data.slug}`;
+    } else {
+      statusEl.className = 'text-sm text-red-700';
+      statusEl.textContent = body?.error?.message || 'Could not create village.';
+    }
+  });
+</script>

@@ -1,0 +1,103 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { getAllBookings } from '../../../lib/booking-store';
+import { sessionFromCookies } from '../../../lib/studio-access';
+import { bookingsForVillage, calculateLogisticsFee, villageAvailability } from '../../../lib/village-pricing';
+import { getVillageBySlug } from '../../../lib/village-store';
+
+const slug = (Astro.params.slug || '').trim();
+const token = (Astro.url.searchParams.get('token') || '').trim();
+const village = await getVillageBySlug(slug);
+if (!village) return new Response('Not found', { status: 404 });
+
+const session = sessionFromCookies(Astro.cookies);
+const authorised = session?.role === 'admin' || (token && token === village.organiserToken);
+if (!authorised) return new Response('Not found', { status: 404 });
+
+const allBookings = await getAllBookings();
+const mine = bookingsForVillage(village, allBookings);
+const avail = villageAvailability(village, allBookings);
+const logistics = calculateLogisticsFee(village, avail.bookedTotal);
+---
+
+<Layout
+  title={`${village.name} · Organiser Progress | The Cosy Canvas Co.`}
+  description="Read-only village booking progress."
+  robots="noindex, nofollow"
+>
+  <div class="bg-[#111111] text-white py-12 border-b border-stone-800">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6">
+      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">Organiser progress (read-only)</span>
+      <h1 class="font-display text-3xl md:text-4xl font-black">{village.name}</h1>
+      <p class="text-stone-300 text-sm mt-2">{village.venueName} · {village.eventStartDate} to {village.eventEndDate} · Deadline {village.bookingDeadline}</p>
+    </div>
+  </div>
+
+  <section class="py-10 bg-[#FAF7EE]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-stone-200 p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Tents booked</p>
+          <p class="font-display text-3xl font-black mt-1">{avail.bookedTotal}</p>
+          <p class="text-xs text-stone-500 mt-1">
+            {avail.booked5m}× 5M · {avail.booked6m}× 6M ({avail.remainingTotal} remaining)
+          </p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Minimum go/no-go</p>
+          <p class={`font-display text-3xl font-black mt-1 ${avail.meetsMinimum ? 'text-green-700' : 'text-amber-700'}`}>
+            {avail.bookedTotal} / {village.minTentsGoNoGo}
+          </p>
+          <p class="text-xs text-stone-500 mt-1">
+            {avail.meetsMinimum ? 'Minimum reached — village is go!' : `${village.minTentsGoNoGo - avail.bookedTotal} more needed`}
+          </p>
+        </div>
+
+        {village.dealType === 'organiser_funded' && (
+          <div class="bg-white rounded-2xl border border-stone-200 p-5">
+            <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Organiser logistics fee</p>
+            <p class="font-display text-3xl font-black mt-1">£{logistics.netFeeGbp.toFixed(0)}</p>
+            <p class="text-xs text-stone-500 mt-1">
+              {logistics.tierDiscountGbp > 0
+                ? `Includes £${logistics.tierDiscountGbp} tier reduction (${logistics.appliedTierMinTents}+ tents)`
+                : `Base £${logistics.grossFeeGbp} before tier reductions`}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div class="bg-white rounded-3xl border border-stone-200 p-6 space-y-4">
+        <h2 class="font-display font-black text-xl">Booked guests ({mine.length})</h2>
+        {mine.length === 0 ? (
+          <p class="text-sm text-stone-500">No guest bookings yet. Share <a href={`/village/${village.slug}`} class="underline">/village/{village.slug}</a> with your guests.</p>
+        ) : (
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b border-stone-200 text-xs uppercase tracking-wider text-stone-500">
+                  <th class="py-2 pr-4">Guest</th>
+                  <th class="py-2 pr-4">Tent</th>
+                  <th class="py-2 pr-4">People</th>
+                  <th class="py-2 pr-4">Dates</th>
+                  <th class="py-2">Ref</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                {mine.map((b) => (
+                  <tr>
+                    <td class="py-2.5 pr-4 font-semibold">{b.customerName}</td>
+                    <td class="py-2.5 pr-4">{b.tentType}</td>
+                    <td class="py-2.5 pr-4">{b.guests}</td>
+                    <td class="py-2.5 pr-4 text-xs text-stone-500">{b.checkinDate} → {b.checkoutDate}</td>
+                    <td class="py-2.5 font-mono text-xs text-stone-400">{b.bookingRef}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  </section>
+</Layout>

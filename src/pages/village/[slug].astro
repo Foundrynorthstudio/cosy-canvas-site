@@ -1,0 +1,396 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getAllBookings } from '../../lib/booking-store';
+import { listGuestPhotos } from '../../lib/guest-photos';
+import { sessionFromCookies } from '../../lib/studio-access';
+import { runtimeSecret } from '../../lib/cloud-kv';
+import { villageAvailability } from '../../lib/village-pricing';
+import { getVillageBySlug, THEME_LABELS, VILLAGE_PRESET_LABELS } from '../../lib/village-store';
+
+const slug = (Astro.params.slug || '').trim();
+const village = await getVillageBySlug(slug);
+if (!village) return new Response('Not found', { status: 404 });
+
+const session = sessionFromCookies(Astro.cookies);
+const isAdmin = session?.role === 'admin';
+if (village.status !== 'live' && !isAdmin) return new Response('Not found', { status: 404 });
+
+const [bookings, allPhotos, stripePubKey] = await Promise.all([
+  getAllBookings(),
+  listGuestPhotos(),
+  runtimeSecret('PUBLIC_STRIPE_PUBLISHABLE_KEY'),
+]);
+const avail = villageAvailability(village, bookings);
+const couplePhotos = allPhotos.filter((p) => p.kind === 'couple' && p.status === 'approved').slice(0, 6);
+const enabledExtras = village.extras.filter((e) => e.enabled).slice(0, 2);
+const showWaitlist = avail.soldOut || avail.pastDeadline;
+---
+
+<Layout
+  title={`${village.name} · Cosy Village | The Cosy Canvas Co.`}
+  description={`Book your bell tent for ${village.name} at ${village.venueName}.`}
+  robots="noindex, nofollow"
+>
+  {village.status !== 'live' && (
+    <div class="bg-amber-100 border-b border-amber-300 text-amber-900 text-xs font-bold text-center py-2 px-4">
+      Studio preview ({village.status}) — only admins can see this page until you set it to Live.
+    </div>
+  )}
+
+  <div class="bg-[#111111] text-white py-14 md:py-20 border-b border-stone-800">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6">
+      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">
+        {VILLAGE_PRESET_LABELS[village.preset]} Village · {village.venueName}
+      </span>
+      <h1 class="font-display text-3xl md:text-5xl font-black text-white">{village.name}</h1>
+      <p class="text-stone-300 text-sm md:text-base mt-3 max-w-2xl leading-relaxed">{village.welcomeNote}</p>
+      <div class="mt-6 flex flex-wrap gap-3 text-xs font-mono">
+        <span class="rounded-full bg-white/10 px-4 py-2">{village.eventStartDate} to {village.eventEndDate}</span>
+        {village.bookingDeadline && (
+          <span class="rounded-full bg-white/10 px-4 py-2">Book by {village.bookingDeadline}</span>
+        )}
+        {avail.fewTentsLeft && !showWaitlist && (
+          <span class="rounded-full bg-[#F7BA1E] text-[#111111] font-bold px-4 py-2">Few tents left</span>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <section class="py-12 bg-[#FAF7EE]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 space-y-10">
+      <!-- Screen 1: Arrival info & photos -->
+      <div class="bg-white rounded-3xl border border-stone-200 p-6 md:p-8 space-y-6">
+        <div>
+          <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest font-bold">1 · Village &amp; arrival info</span>
+          <h2 class="font-display text-2xl font-black mt-1">What to expect at {village.venueName}</h2>
+        </div>
+        <div class="grid md:grid-cols-3 gap-6 text-sm">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Directions</p>
+            <p class="text-stone-700 leading-relaxed">{village.directions}</p>
+            {village.venuePostcode && <p class="font-mono text-xs text-stone-500 mt-1">{village.venuePostcode}</p>}
+          </div>
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">What to bring</p>
+            <p class="text-stone-700 leading-relaxed">{village.whatToBring}</p>
+          </div>
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Showers &amp; toilets</p>
+            <p class="text-stone-700 leading-relaxed">{village.facilities}</p>
+          </div>
+        </div>
+        {couplePhotos.length > 0 && (
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-3 pt-2">
+            {couplePhotos.map((photo) => (
+              <img src={`/api/photos/${photo.id}`} alt={photo.caption || village.name} loading="lazy" class="w-full h-44 object-cover rounded-2xl bg-stone-100" />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showWaitlist ? (
+        <div class="bg-white rounded-3xl border border-stone-200 p-6 md:p-8 space-y-4">
+          <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest font-bold">Waitlist</span>
+          <h2 class="font-display text-2xl font-black">
+            {avail.pastDeadline ? 'Booking deadline has passed' : 'All tents are currently booked'}
+          </h2>
+          <p class="text-sm text-stone-600">
+            Leave your details below and Trystan will be in touch within 24 hours if we can add a tent or if one opens up.
+          </p>
+          <form id="waitlist-form" class="grid sm:grid-cols-2 gap-4 text-sm">
+            <input name="name" type="text" required placeholder="Your name *" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+            <input name="email" type="email" required placeholder="Email address *" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+            <input name="phone" type="tel" placeholder="Phone (optional)" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+            <input name="guests" type="number" min="1" max="6" value="2" placeholder="Number of people" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+            <textarea name="notes" rows="2" placeholder="Any notes (optional)" class="sm:col-span-2 rounded-xl border border-stone-300 px-3 py-2.5"></textarea>
+            <div class="sm:col-span-2 flex items-center gap-4">
+              <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3.5 hover:bg-[#7D6E23] transition">
+                Join waitlist
+              </button>
+              <span id="waitlist-status" class="text-sm" role="status"></span>
+            </div>
+          </form>
+        </div>
+      ) : (
+        <div id="village-booker" class="space-y-8">
+          <!-- Screen 2: Pick tent -->
+          <div class="bg-white rounded-3xl border border-stone-200 p-6 md:p-8 space-y-6">
+            <div>
+              <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest font-bold">2 · Pick your tent</span>
+              <h2 class="font-display text-2xl font-black mt-1">How many people are staying?</h2>
+              <p class="text-xs text-stone-500 mt-1">
+                Base price covers 2 people. Extra guests are £{village.extraPersonGbp} per person. 5M tents sleep 1–4; 6M tents are for groups of 4–6.
+              </p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4 text-sm">
+              <label class="block">
+                <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Number of people</span>
+                <select id="vb-guests" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 bg-white">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option value={n} selected={n === 2}>{n} {n === 1 ? 'person' : 'people'}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label class="block">
+                <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Stay length</span>
+                <select id="vb-package" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 bg-white">
+                  {village.nightPackages.map((pkg) => (
+                    <option value={pkg.id}>{pkg.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4" id="vb-tents">
+              <button type="button" data-size="5M" disabled={avail.remaining5m <= 0} class="vb-tent text-left rounded-2xl border-2 border-[#111111] p-5 transition disabled:opacity-40">
+                <div class="flex justify-between items-baseline">
+                  <span class="font-display font-black text-xl">5M Bell Tent</span>
+                  <span class="font-mono font-bold text-[#7D6E23]" data-price="5M"></span>
+                </div>
+                <p class="text-xs text-stone-600 mt-1">Sleeps 1–4 people · Furnished with beds &amp; linen</p>
+                <p class="text-[11px] text-stone-400 mt-2">
+                  {avail.remaining5m <= 0 ? 'Sold out' : avail.remaining5m <= 3 ? `Only ${avail.remaining5m} left` : `${avail.remaining5m} available`}
+                </p>
+              </button>
+
+              <button type="button" data-size="6M" disabled={avail.remaining6m <= 0} class="vb-tent text-left rounded-2xl border-2 border-stone-200 p-5 transition disabled:opacity-40">
+                <div class="flex justify-between items-baseline">
+                  <span class="font-display font-black text-xl">6M Bell Tent</span>
+                  <span class="font-mono font-bold text-[#7D6E23]" data-price="6M"></span>
+                </div>
+                <p class="text-xs text-stone-600 mt-1">For groups of 4–6 people · Extra space &amp; beds</p>
+                <p class="text-[11px] text-stone-400 mt-2">
+                  {avail.remaining6m <= 0 ? 'Sold out' : avail.remaining6m <= 3 ? `Only ${avail.remaining6m} left` : `${avail.remaining6m} available`}
+                </p>
+              </button>
+            </div>
+
+            {village.themeMode === 'guest_choice' && (
+              <div class="pt-2">
+                <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
+                  Tent styling (Signature included, or +£{village.themeUpgradeGbp} upgrade)
+                </span>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                  {(['signature', 'tartan', 'boho', 'coastal', 'woodland'] as const).map((t) => (
+                    <label class="flex items-center gap-2 rounded-xl border border-stone-200 p-2.5 cursor-pointer">
+                      <input type="radio" name="vb-theme" value={t} checked={t === 'signature'} />
+                      <span>{THEME_LABELS[t]}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <!-- Screen 3: Extras + Pay -->
+          <div class="bg-white rounded-3xl border border-stone-200 p-6 md:p-8 space-y-6">
+            <div>
+              <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest font-bold">3 · Extras &amp; pay</span>
+              <h2 class="font-display text-2xl font-black mt-1">Optional extras &amp; your details</h2>
+            </div>
+
+            {enabledExtras.length > 0 && (
+              <div class="grid sm:grid-cols-2 gap-4 text-sm">
+                {enabledExtras.map((extra) => (
+                  <label class="flex items-start gap-3 rounded-2xl border border-stone-200 p-4 cursor-pointer">
+                    <input type="checkbox" class="vb-extra mt-1 h-4 w-4" value={extra.id} data-price={extra.priceGbp} />
+                    <div>
+                      <p class="font-bold">{extra.title} <span class="font-mono text-[#7D6E23]">+£{extra.priceGbp}</span></p>
+                      <p class="text-xs text-stone-600 mt-0.5">{extra.description}</p>
+                      {extra.contents && <p class="text-[11px] text-stone-400 mt-1">{extra.contents}</p>}
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            <div class="grid sm:grid-cols-2 gap-4 text-sm">
+              <input id="vb-name" type="text" required placeholder="Full name *" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+              <input id="vb-email" type="email" required placeholder="Email address *" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+              <input id="vb-phone" type="tel" required placeholder="Phone number *" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+              <input id="vb-dietary" type="text" placeholder="Dietary needs / allergies (optional)" class="rounded-xl border border-stone-300 px-3 py-2.5" />
+              <textarea id="vb-notes" rows="2" placeholder="Any other notes (optional)" class="sm:col-span-2 rounded-xl border border-stone-300 px-3 py-2.5"></textarea>
+            </div>
+
+            <div class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/20 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-wider font-bold text-stone-500">Total to pay today</p>
+                <p id="vb-total" class="font-display text-3xl font-black text-[#111111]">£0</p>
+                <p class="text-xs text-stone-500 mt-1">
+                  Plus a refundable £{village.depositHoldGbp} card hold placed shortly before arrival (not charged today).
+                </p>
+              </div>
+              <button type="button" id="vb-pay-btn" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-8 py-4 hover:bg-[#7D6E23] transition">
+                Continue to payment →
+              </button>
+            </div>
+
+            <label class="flex items-start gap-3 text-xs text-stone-700">
+              <input id="vb-terms" type="checkbox" class="mt-0.5 h-4 w-4" />
+              <span>
+                I understand a refundable £{village.depositHoldGbp} card hold will be placed shortly before the event and agree to the <a href="/terms" target="_blank" class="underline">cancellation terms</a>.
+              </span>
+            </label>
+            <p id="vb-error" class="text-sm text-red-700 font-semibold hidden"></p>
+            <div id="vb-stripe-mount" class="hidden pt-4"></div>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</Layout>
+
+<script src="https://js.stripe.com/v3/"></script>
+<script define:vars={{ village, stripePubKey, showWaitlist }}>
+  if (showWaitlist) {
+    const wf = document.getElementById('waitlist-form');
+    const ws = document.getElementById('waitlist-status');
+    wf?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(wf);
+      ws.textContent = 'Saving…';
+      const res = await fetch('/api/village/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: village.slug,
+          name: String(fd.get('name') || ''),
+          email: String(fd.get('email') || ''),
+          phone: String(fd.get('phone') || ''),
+          guests: Number(fd.get('guests') || 2),
+          notes: String(fd.get('notes') || ''),
+        }),
+      });
+      if (res.ok) {
+        wf.reset();
+        ws.className = 'text-sm text-green-700 font-semibold';
+        ws.textContent = "You're on the waitlist. Trystan will be in touch if a tent opens up.";
+      } else {
+        const d = await res.json().catch(() => ({}));
+        ws.className = 'text-sm text-red-700';
+        ws.textContent = d?.error?.message || 'Could not save.';
+      }
+    });
+  } else {
+    let selectedSize = '5M';
+    const guestsEl = document.getElementById('vb-guests');
+    const pkgEl = document.getElementById('vb-package');
+    const totalEl = document.getElementById('vb-total');
+    const errEl = document.getElementById('vb-error');
+
+    function suitable(n) {
+      if (n <= 3) return ['5M'];
+      if (n === 4) return ['5M', '6M'];
+      return ['6M'];
+    }
+
+    function currentPkg() {
+      return village.nightPackages.find((p) => p.id === pkgEl.value) || village.nightPackages[0];
+    }
+
+    function render() {
+      const n = Number(guestsEl.value) || 2;
+      const ok = suitable(n);
+      if (!ok.includes(selectedSize)) selectedSize = ok[0];
+      const pkg = currentPkg();
+
+      document.querySelectorAll('.vb-tent').forEach((btn) => {
+        const sz = btn.dataset.size;
+        const allowed = ok.includes(sz);
+        btn.classList.toggle('hidden', !allowed);
+        btn.classList.toggle('border-[#111111]', sz === selectedSize);
+        btn.classList.toggle('border-stone-200', sz !== selectedSize);
+        const priceSpan = btn.querySelector(`[data-price="${sz}"]`);
+        if (priceSpan && pkg) priceSpan.textContent = `£${sz === '6M' ? pkg.price6m : pkg.price5m}`;
+      });
+
+      const base = selectedSize === '6M' ? pkg.price6m : pkg.price5m;
+      const extraGuests = Math.max(0, n - 2) * village.extraPersonGbp;
+      const themeRadio = document.querySelector('input[name="vb-theme"]:checked');
+      const theme = themeRadio ? themeRadio.value : village.singleTheme || 'signature';
+      const themeFee =
+        village.themeMode === 'guest_choice' && theme !== 'signature'
+          ? village.themeUpgradeGbp
+          : village.themeMode === 'single_theme_guest' && village.singleTheme !== 'signature'
+            ? village.themeUpgradeGbp
+            : 0;
+      let extrasTotal = 0;
+      document.querySelectorAll('.vb-extra:checked').forEach((el) => {
+        extrasTotal += Number(el.dataset.price || 0);
+      });
+      totalEl.textContent = `£${base + extraGuests + themeFee + extrasTotal}`;
+    }
+
+    guestsEl.addEventListener('change', render);
+    pkgEl.addEventListener('change', render);
+    document.querySelectorAll('.vb-tent').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        selectedSize = btn.dataset.size;
+        render();
+      }),
+    );
+    document.querySelectorAll('input[name="vb-theme"], .vb-extra').forEach((el) => el.addEventListener('change', render));
+    render();
+
+    document.getElementById('vb-pay-btn').addEventListener('click', async () => {
+      errEl.classList.add('hidden');
+      const name = document.getElementById('vb-name').value.trim();
+      const email = document.getElementById('vb-email').value.trim();
+      const phone = document.getElementById('vb-phone').value.trim();
+      const terms = document.getElementById('vb-terms').checked;
+      if (!name || !email || !phone) {
+        errEl.textContent = 'Please enter your name, email and phone number.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!terms) {
+        errEl.textContent = 'Please accept the deposit hold and cancellation terms.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const themeRadio = document.querySelector('input[name="vb-theme"]:checked');
+      const extraIds = [...document.querySelectorAll('.vb-extra:checked')].map((el) => el.value);
+
+      const btn = document.getElementById('vb-pay-btn');
+      btn.disabled = true;
+      btn.textContent = 'Loading payment…';
+      try {
+        const res = await fetch('/api/village/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: village.slug,
+            tentSize: selectedSize,
+            guests: Number(guestsEl.value),
+            nightPackageId: pkgEl.value,
+            theme: themeRadio ? themeRadio.value : 'signature',
+            extraIds,
+            customerName: name,
+            customerEmail: email,
+            customerPhone: phone,
+            dietaryNotes: document.getElementById('vb-dietary').value.trim(),
+            specialRequests: document.getElementById('vb-notes').value.trim(),
+            termsAccepted: true,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.clientSecret) {
+          throw new Error(data?.error?.message || data?.error || 'Could not start payment.');
+        }
+        const stripe = window.Stripe(stripePubKey);
+        const checkout = await stripe.initEmbeddedCheckout({ clientSecret: data.clientSecret });
+        const mount = document.getElementById('vb-stripe-mount');
+        mount.classList.remove('hidden');
+        checkout.mount('#vb-stripe-mount');
+        mount.scrollIntoView({ behavior: 'smooth' });
+      } catch (error) {
+        errEl.textContent = error.message;
+        errEl.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'Continue to payment →';
+      }
+    });
+  }
+</script>
