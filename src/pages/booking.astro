@@ -105,6 +105,24 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
               <span class="font-mono text-[10.5px] px-2.5 py-1 rounded bg-[#F5F3EC] text-[#57534E] hidden sm:inline">Live pricing</span>
             </div>
 
+            <!-- Party package picker (visible in Kids party mode only) -->
+            <div id="party-type-picker" class="hidden grid sm:grid-cols-2 gap-3">
+              <button type="button" data-party-type="daytime" class="party-type-btn text-left rounded-xl border border-[#E5E2D8] bg-white p-4 transition cursor-pointer hover:border-[#7D6E23]">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="font-display font-black text-base text-[#141613]">Daytime party (up to 4 hours)</span>
+                  <span class="font-mono text-sm font-bold text-[#7D6E23]">£{pricing.partyPackages.daytimePrice}</span>
+                </div>
+                <p class="text-xs text-[#57534E] mt-1 leading-relaxed">Styled 5M tent (rugs, cushions, fairy lights, bunting). Up to 10 kids.</p>
+              </button>
+              <button type="button" data-party-type="sleepover" class="party-type-btn text-left rounded-xl border-2 border-[#141613] bg-[#FDFBF7] p-4 transition cursor-pointer hover:border-[#7D6E23]">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="font-display font-black text-base text-[#141613]">Sleepover (1 night)</span>
+                  <span class="font-mono text-sm font-bold text-[#7D6E23]">£{pricing.partyPackages.sleepoverPrice}</span>
+                </div>
+                <p class="text-xs text-[#57534E] mt-1 leading-relaxed">Styled 5M tent + sleep mat &amp; pillow per child. Up to 6 kids (+£{pricing.partyPackages.extraChildPrice}/extra, +£{pricing.partyPackages.extraNightPrice}/extra night).</p>
+              </button>
+            </div>
+
             <div class="grid sm:grid-cols-3 gap-4">
               <label class="block">
                 <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5" id="guests-label">Number of guests</span>
@@ -112,10 +130,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
                 <span class="block text-[11px] text-[#78716C] mt-1" id="capacity-hint">5M: 1–4 people · 6M: 5–6 with our beds (up to 8 own bedding)</span>
               </label>
               <label class="block">
-                <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Check-in</span>
+                <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5" id="checkin-label">Check-in</span>
                 <input id="checkin-date" type="date" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 text-sm font-semibold text-[#141613] focus:outline-none focus:border-[#141613]" />
               </label>
-              <label class="block">
+              <label id="checkout-wrap" class="block">
                 <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Check-out</span>
                 <input id="checkout-date" type="date" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 text-sm font-semibold text-[#141613] focus:outline-none focus:border-[#141613]" />
               </label>
@@ -134,10 +152,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
                   <div>
                     <div class="flex justify-between items-baseline gap-2">
                       <span class="font-display font-black text-lg text-[#141613]">5M Bell Tent</span>
-                      <span class="font-mono text-xs font-bold text-[#7D6E23]">£{pricing.tents.fiveM.firstNight} / £{pricing.tents.fiveM.extraNight}</span>
+                      <span class="font-mono text-xs font-bold text-[#7D6E23]" id="tent-5m-price">£{pricing.tents.fiveM.firstNight} / £{pricing.tents.fiveM.extraNight}</span>
                     </div>
-                    <p class="text-xs text-[#57534E] mt-1 leading-relaxed">
-                      1–4 people (camping) or up to 8 kids (sleepover). Delivery, pitching &amp; pack-down included in tent price.
+                    <p class="text-xs text-[#57534E] mt-1 leading-relaxed" id="tent-5m-desc">
+                      1–4 people (camping). Delivery, pitching &amp; pack-down included in tent price.
                     </p>
                   </div>
                   <p class="font-mono text-[10.5px] text-[#7D6E23] font-semibold" id="tent-5m-pp">~£59.50/person · 1st night</p>
@@ -155,10 +173,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
                   <div>
                     <div class="flex justify-between items-baseline gap-2">
                       <span class="font-display font-black text-lg text-[#141613]">6M Bell Tent</span>
-                      <span class="font-mono text-xs font-bold text-[#7D6E23]">£{pricing.tents.sixM.firstNight} / £{pricing.tents.sixM.extraNight}</span>
+                      <span class="font-mono text-xs font-bold text-[#7D6E23]" id="tent-6m-price">£{pricing.tents.sixM.firstNight} / £{pricing.tents.sixM.extraNight}</span>
                     </div>
-                    <p class="text-xs text-[#57534E] mt-1 leading-relaxed">
-                      For groups of 5+: 5–6 with our beds, up to 8 own bedding (or up to 12 kids sleepover).
+                    <p class="text-xs text-[#57534E] mt-1 leading-relaxed" id="tent-6m-desc">
+                      For groups of 5+: 5–6 with our beds, up to 8 own bedding.
                     </p>
                   </div>
                   <p class="font-mono text-[10.5px] text-[#7D6E23] font-semibold" id="tent-6m-pp">For groups of 5+ guests</p>
@@ -169,57 +187,77 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
             <p id="min-nights-notice" class="text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-3.5 py-2.5 hidden font-medium"></p>
           </div>
 
-          <!-- Step 2: Bedding & Warmth -->
+          <!-- Step 2: Bedding & Warmth (Camping) / Sleeping Bag Hire (Kids Party) -->
           <div id="step-2" class="light-card rounded-xl p-6 space-y-4 scroll-mt-24">
             <div class="pb-3 border-b border-[#E5E2D8]">
               <p class="text-[11px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 02 · Sleep Comfort</p>
-              <h2 class="font-display text-xl font-black text-[#141613]">Bedding &amp; warmth</h2>
+              <h2 class="font-display text-xl font-black text-[#141613]" id="step-2-heading">Bedding &amp; warmth</h2>
             </div>
 
-            <div class="grid sm:grid-cols-3 gap-3">
-              <label class="bedding-opt cursor-pointer rounded-xl border-2 border-[#141613] bg-[#FDFBF7] p-4 block transition hover:border-[#7D6E23]">
-                <input type="radio" name="bedding" value="none" checked class="sr-only" />
-                <div class="flex items-center justify-between mb-1">
-                  <p class="font-display font-black text-[#141613]">Tent only</p>
-                  <i class="fa-solid fa-campground text-xs text-[#7D6E23]"></i>
-                </div>
-                <p class="text-xs font-mono text-[#7D6E23] font-bold">Included (£0)</p>
-                <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Bring your own sleeping bags and mats.</p>
-              </label>
+            <div id="camping-bedding-ui" class="space-y-4">
+              <div class="grid sm:grid-cols-3 gap-3">
+                <label class="bedding-opt cursor-pointer rounded-xl border-2 border-[#141613] bg-[#FDFBF7] p-4 block transition hover:border-[#7D6E23]">
+                  <input type="radio" name="bedding" value="none" checked class="sr-only" />
+                  <div class="flex items-center justify-between mb-1">
+                    <p class="font-display font-black text-[#141613]">Tent only</p>
+                    <i class="fa-solid fa-campground text-xs text-[#7D6E23]"></i>
+                  </div>
+                  <p class="text-xs font-mono text-[#7D6E23] font-bold">Included (£0)</p>
+                  <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Bring your own sleeping bags and mats.</p>
+                </label>
 
-              <label class="bedding-opt cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 block transition hover:border-[#7D6E23]">
-                <input type="radio" name="bedding" value="camp_bed" class="sr-only" />
-                <div class="flex items-center justify-between mb-1">
-                  <p class="font-display font-black text-[#141613]">Camp bed</p>
-                  <i class="fa-solid fa-mattress-pillow text-xs text-[#7D6E23]"></i>
-                </div>
-                <p class="text-xs font-mono text-[#7D6E23] font-bold">£{pricing.bedding.campBedPerGuest} / guest</p>
-                <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Air frame, mattress, sleeping bag &amp; pillow.</p>
-              </label>
+                <label class="bedding-opt cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 block transition hover:border-[#7D6E23]">
+                  <input type="radio" name="bedding" value="camp_bed" class="sr-only" />
+                  <div class="flex items-center justify-between mb-1">
+                    <p class="font-display font-black text-[#141613]">Camp bed</p>
+                    <i class="fa-solid fa-mattress-pillow text-xs text-[#7D6E23]"></i>
+                  </div>
+                  <p class="text-xs font-mono text-[#7D6E23] font-bold">£{pricing.bedding.campBedPerGuest} / guest</p>
+                  <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Air frame, mattress, sleeping bag &amp; pillow.</p>
+                </label>
 
-              <label id="madeup-label" class="bedding-opt cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 block transition hover:border-[#7D6E23]">
-                <input type="radio" name="bedding" value="made_up" id="bedding-madeup" class="sr-only" />
-                <div class="flex items-center justify-between mb-1">
-                  <p class="font-display font-black text-[#141613]">Made-up bed</p>
-                  <i class="fa-solid fa-bed text-xs text-[#D4A51E]"></i>
-                </div>
-                <p class="text-xs font-mono text-[#7D6E23] font-bold">£{pricing.bedding.madeUpBedPerGuest} / guest</p>
-                <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Jay-Be bed &amp; hired linen. Delivered bookings only.</p>
-              </label>
-            </div>
-
-            <div class="rounded-xl border border-[#E5E2D8] bg-[#F5F3EC]/80 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="font-bold text-sm text-[#141613]">
-                  Cold-night bed upgrade (+£{pricing.bedding.coldNightPerBed} per bed)
-                  <span id="cold-night-badge" class="hidden ml-2 rounded bg-[#F7BA1E] text-[#111111] px-2 py-0.5 font-mono text-[10px] uppercase font-bold">Suggested for your dates</span>
-                </p>
-                <p class="text-xs text-[#57534E] mt-0.5">13.5 tog duvet, fleece blanket &amp; insulated foam layer.</p>
+                <label id="madeup-label" class="bedding-opt cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 block transition hover:border-[#7D6E23]">
+                  <input type="radio" name="bedding" value="made_up" id="bedding-madeup" class="sr-only" />
+                  <div class="flex items-center justify-between mb-1">
+                    <p class="font-display font-black text-[#141613]">Made-up bed</p>
+                    <i class="fa-solid fa-bed text-xs text-[#D4A51E]"></i>
+                  </div>
+                  <p class="text-xs font-mono text-[#7D6E23] font-bold">£{pricing.bedding.madeUpBedPerGuest} / guest</p>
+                  <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Jay-Be bed &amp; hired linen. Delivered bookings only.</p>
+                </label>
               </div>
-              <label class="inline-flex items-center gap-2 font-mono text-xs font-bold text-[#141613]">
-                <span>Beds:</span>
-                <input id="cold-night-beds" type="number" min="0" max="8" value="0" class="w-16 rounded-lg border border-[#D6D3CB] px-2 py-1.5 text-center font-bold bg-white" />
-              </label>
+
+              <div class="rounded-xl border border-[#E5E2D8] bg-[#F5F3EC]/80 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="font-bold text-sm text-[#141613]">
+                    Cold-night bed upgrade (+£{pricing.bedding.coldNightPerBed} per bed)
+                    <span id="cold-night-badge" class="hidden ml-2 rounded bg-[#F7BA1E] text-[#111111] px-2 py-0.5 font-mono text-[10px] uppercase font-bold">Suggested for your dates</span>
+                  </p>
+                  <p class="text-xs text-[#57534E] mt-0.5">13.5 tog duvet, fleece blanket &amp; insulated foam layer.</p>
+                </div>
+                <label class="inline-flex items-center gap-2 font-mono text-xs font-bold text-[#141613]">
+                  <span>Beds:</span>
+                  <input id="cold-night-beds" type="number" min="0" max="8" value="0" class="w-16 rounded-lg border border-[#D6D3CB] px-2 py-1.5 text-center font-bold bg-white" />
+                </label>
+              </div>
+            </div>
+
+            <div id="party-bedding-ui" class="hidden space-y-3">
+              <p id="party-bedding-summary" class="text-sm text-[#57534E] leading-relaxed">
+                Every sleepover includes a <strong class="text-[#141613]">sleep mat and pillow per child</strong>. Kids bring their own sleeping bags, or add optional sleeping bag hire below.
+              </p>
+              <div id="sleeping-bags-row" class="rounded-xl border border-[#E5E2D8] bg-[#F5F3EC]/80 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="font-bold text-sm text-[#141613]">
+                    Optional sleeping bag hire (+£{pricing.partyPackages.sleepingBagPrice} per child)
+                  </p>
+                  <p class="text-xs text-[#57534E] mt-0.5" id="sleeping-bags-hint">Fresh liner included. Capped at our current stock ({pricing.partyPackages.sleepingBagStock} bags).</p>
+                </div>
+                <label class="inline-flex items-center gap-2 font-mono text-xs font-bold text-[#141613]">
+                  <span>Bags:</span>
+                  <input id="sleeping-bags-input" type="number" min="0" max={pricing.partyPackages.sleepingBagStock} value="0" class="w-16 rounded-lg border border-[#D6D3CB] px-2 py-1.5 text-center font-bold bg-white" />
+                </label>
+              </div>
             </div>
           </div>
 
@@ -276,7 +314,7 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
                 <input type="checkbox" data-addon="comfort_pack" class="mt-1 accent-[#141613] w-4 h-4 shrink-0" />
                 <div>
                   <p class="font-display font-bold text-sm text-[#141613]">Comfort pack · <span class="font-mono text-[#7D6E23]">£{pricing.campingAddons.comfortPack}/guest</span></p>
-                  <p class="text-xs text-[#57534E] mt-0.5">Yours to keep: padded eye mask, earplugs, body wipes &amp; head torch.</p>
+                  <p class="text-xs text-[#57534E] mt-0.5">Padded eye mask, earplugs, body wipes, head torch and Oir lip balm — all yours to keep.</p>
                 </div>
               </label>
 
@@ -307,10 +345,13 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
                   <p class="text-xs text-[#57534E]">Banner, fairy lights &amp; glow stick/torch per child.</p>
                 </div>
               </label>
-              <label class="addon-tile cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="midnight_feast" class="mt-1 accent-[#141613]" />
+              <label class={`addon-tile rounded-xl border border-[#E5E2D8] p-4 flex items-start gap-3 transition ${pricing.partyAddons.midnightFeastEnabled ? 'cursor-pointer bg-white hover:border-[#7D6E23]' : 'opacity-65 bg-[#F5F3EC]'}`}>
+                <input type="checkbox" data-addon="midnight_feast" class="mt-1 accent-[#141613]" disabled={!pricing.partyAddons.midnightFeastEnabled} />
                 <div>
-                  <p class="font-display font-bold text-sm text-[#141613]">Midnight feast box · <span class="font-mono text-[#7D6E23]">£{pricing.partyAddons.midnightFeastPerChild}/child</span></p>
+                  <p class="font-display font-bold text-sm text-[#141613]">
+                    Midnight feast box · <span class="font-mono text-[#7D6E23]">£{pricing.partyAddons.midnightFeastPerChild}/child</span>
+                    {!pricing.partyAddons.midnightFeastEnabled && <span class="ml-1.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] uppercase px-2 py-0.5">Coming soon</span>}
+                  </p>
                   <p class="text-xs text-[#57534E]">Shop-bought treats (tell us any allergies below).</p>
                 </div>
               </label>
@@ -324,7 +365,7 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
               <h2 class="font-display text-xl font-black text-[#141613]">Delivery or self-collect</h2>
             </div>
 
-            <div class="grid sm:grid-cols-2 gap-3.5">
+            <div id="fulfillment-radios" class="grid sm:grid-cols-2 gap-3.5">
               <label class="fulfillment-opt cursor-pointer rounded-xl border-2 border-[#141613] bg-[#FDFBF7] p-4 block transition hover:border-[#7D6E23]">
                 <input type="radio" name="fulfillment" value="deluxe" checked class="sr-only" />
                 <div class="flex items-center justify-between mb-1">
@@ -345,7 +386,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
             </div>
 
             <div id="travel-box" class="rounded-xl bg-[#F5F3EC] border border-[#7D6E23]/25 p-4 space-y-3">
-              <label class="block">
+              <p id="party-travel-note" class="hidden text-xs text-[#1B5E20] font-semibold leading-relaxed">
+                <i class="fa-solid fa-circle-check"></i> Travel is included within {pricing.partyPackages.freeTravelMiles} miles of our nearest base (Falkirk or Perthshire). Beyond {pricing.partyPackages.freeTravelMiles} miles, extra miles only. {pricing.partyPackages.maxTravelMiles}+ miles is quoted on request.
+              </p>
+              <label id="partner-select-wrap" class="block">
                 <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1">Where will your tent be pitched?</span>
                 <select id="campsite-select" class="w-full rounded-lg border border-[#D6D3CB] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#141613] focus:outline-none focus:border-[#141613]">
                   <option value="">Choose a pitch location…</option>
@@ -411,10 +455,11 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
 
           <div class="p-6 space-y-5">
             <dl class="space-y-2.5 text-sm">
-              <div class="flex justify-between gap-3"><dt class="text-[#57534E]">Tent hire</dt><dd class="font-mono font-bold text-[#141613]" id="sum-tent-price">£188</dd></div>
-              <div class="flex justify-between gap-3 hidden text-[#1B5E20]" id="sum-eb-row"><dt class="font-medium">Early bird (tent only)</dt><dd class="font-mono font-bold" id="sum-eb">−£0</dd></div>
-              <div class="flex justify-between gap-3"><dt class="text-[#57534E]" id="sum-bedding-label">Tent only</dt><dd class="font-mono font-bold text-[#141613]" id="sum-bedding-price">£0</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-[#57534E]" id="sum-tent-row-label">Tent hire</dt><dd class="font-mono font-bold text-[#141613]" id="sum-tent-price">£188</dd></div>
+              <div class="flex justify-between gap-3 hidden text-[#1B5E20]" id="sum-eb-row"><dt class="font-medium" id="sum-eb-label">Early bird (tent only)</dt><dd class="font-mono font-bold" id="sum-eb">−£0</dd></div>
+              <div class="flex justify-between gap-3" id="sum-bedding-row"><dt class="text-[#57534E]" id="sum-bedding-label">Tent only</dt><dd class="font-mono font-bold text-[#141613]" id="sum-bedding-price">£0</dd></div>
               <div class="flex justify-between gap-3 hidden" id="sum-cold-row"><dt class="text-[#57534E]" id="sum-cold-label">Cold-night beds</dt><dd class="font-mono font-bold text-[#141613]" id="sum-cold-price">£0</dd></div>
+              <div class="flex justify-between gap-3 hidden" id="sum-bags-row"><dt class="text-[#57534E]" id="sum-bags-label">Sleeping bags</dt><dd class="font-mono font-bold text-[#141613]" id="sum-bags-price">£0</dd></div>
               <div class="flex justify-between gap-3 hidden" id="sum-addons-row"><dt class="text-[#57534E]">Add-ons</dt><dd class="font-mono font-bold text-[#141613]" id="sum-addons-price">£0</dd></div>
               <div class="flex justify-between gap-3"><dt class="text-[#57534E]" id="sum-travel-label">Travel</dt><dd class="font-mono font-bold text-[#141613]" id="sum-travel-price">Enter postcode</dd></div>
             </dl>
@@ -503,19 +548,28 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
 <script define:vars={{ pricing, partnerSites }}>
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('mode') === 'party' ? 'party' : 'camping';
-  const urlFulfillment = params.get('fulfillment') === 'diy' ? 'diy' : 'deluxe';
+  const urlPartyType = params.get('partyType') === 'daytime' ? 'daytime' : 'sleepover';
+  const urlFulfillment = urlMode === 'party' ? 'deluxe' : (params.get('fulfillment') === 'diy' ? 'diy' : 'deluxe');
   const urlGuests = Number(params.get('guests'));
   const urlCampsite = params.get('campsite') || params.get('location') || '';
   const urlCheckin = params.get('checkin') || '';
   const urlCheckout = params.get('checkout') || '';
 
+  const defaultGuests = Number.isFinite(urlGuests) && urlGuests >= 1
+    ? Math.min(urlMode === 'party' ? 12 : 8, Math.floor(urlGuests))
+    : (urlMode === 'party' ? 6 : 2);
+
   const state = {
     mode: urlMode,
-    guests: Number.isFinite(urlGuests) && urlGuests >= 1 ? Math.min(urlMode === 'party' ? 12 : 8, Math.floor(urlGuests)) : 2,
-    tentSize: (Number.isFinite(urlGuests) && urlGuests >= 5) ? '6M' : '5M',
-    nights: 2,
+    partyType: urlPartyType,
+    guests: defaultGuests,
+    tentSize: urlMode === 'party'
+      ? (defaultGuests > (urlPartyType === 'daytime' ? 10 : 8) ? '6M' : '5M')
+      : (defaultGuests >= 5 ? '6M' : '5M'),
+    nights: urlMode === 'party' ? 1 : 2,
     bedding: 'none',
     coldNightBeds: 0,
+    sleepingBags: 0,
     fulfillment: urlFulfillment,
     campsiteChoice: '',
     addons: {},
@@ -530,7 +584,7 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
 
   const isIsoDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
   checkinEl.value = isIsoDate(urlCheckin) ? urlCheckin : addDays(today, 14);
-  checkoutEl.value = isIsoDate(urlCheckout) ? urlCheckout : addDays(new Date(checkinEl.value), 2);
+  checkoutEl.value = isIsoDate(urlCheckout) ? urlCheckout : addDays(new Date(checkinEl.value), urlMode === 'party' ? 1 : 2);
   guestsEl.value = String(state.guests);
 
   if (urlCampsite) {
@@ -569,34 +623,68 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
   }
 
   function updateModeUi() {
+    const isParty = state.mode === 'party';
+    const isDaytime = isParty && state.partyType === 'daytime';
+    if (isParty) state.fulfillment = 'deluxe';
+
     document.querySelectorAll('.mode-btn').forEach((btn) => {
       const active = btn.dataset.mode === state.mode;
       btn.className = `mode-btn rounded-md px-4 py-2 transition cursor-pointer ${active ? 'bg-[#141613] text-[#F7BA1E]' : 'text-[#57534E] hover:text-[#141613]'}`;
     });
-    document.getElementById('camping-addons').classList.toggle('hidden', state.mode === 'party');
-    document.getElementById('party-addons').classList.toggle('hidden', state.mode !== 'party');
-    document.getElementById('guests-label').textContent = state.mode === 'party' ? 'Number of children' : 'Number of guests';
-    document.getElementById('guests-input').max = state.mode === 'party' ? '12' : '8';
-    document.getElementById('capacity-hint').textContent =
-      state.mode === 'party'
-        ? 'Kids sleepover: 5M up to 8 kids · 6M up to 12 kids (5+)'
-        : '5M: 1–4 people · 6M: 5–6 with our beds (up to 8 own bedding)';
+    document.querySelectorAll('.party-type-btn').forEach((btn) => {
+      const active = btn.dataset.partyType === state.partyType;
+      btn.classList.toggle('border-2', active);
+      btn.classList.toggle('border-[#141613]', active);
+      btn.classList.toggle('bg-[#FDFBF7]', active);
+      btn.classList.toggle('border', !active);
+      btn.classList.toggle('border-[#E5E2D8]', !active);
+      btn.classList.toggle('bg-white', !active);
+    });
+
+    document.getElementById('party-type-picker').classList.toggle('hidden', !isParty);
+    document.getElementById('checkin-label').textContent = isDaytime ? 'Party date' : 'Check-in';
+    document.getElementById('checkout-wrap').classList.toggle('hidden', isDaytime);
+    document.getElementById('camping-bedding-ui').classList.toggle('hidden', isParty);
+    document.getElementById('party-bedding-ui').classList.toggle('hidden', !isParty);
+    document.getElementById('step-2-heading').textContent = isParty ? 'Party setup & sleeping bags' : 'Bedding & warmth';
+    document.getElementById('sleeping-bags-row').classList.toggle('hidden', isDaytime);
+    document.getElementById('party-bedding-summary').innerHTML = isDaytime
+      ? 'Styled 5M bell tent included: <strong class="text-[#141613]">rugs, cushions, fairy lights and bunting</strong> (up to 4 hours).'
+      : 'Every sleepover includes a <strong class="text-[#141613]">sleep mat and pillow per child</strong>. Kids bring their own sleeping bags, or add optional sleeping bag hire below.';
+
+    document.getElementById('camping-addons').classList.toggle('hidden', isParty);
+    document.getElementById('party-addons').classList.toggle('hidden', !isParty);
+    document.getElementById('fulfillment-radios').classList.toggle('hidden', isParty);
+    document.getElementById('party-travel-note').classList.toggle('hidden', !isParty);
+    document.getElementById('travel-box').classList.toggle('hidden', !isParty && state.fulfillment === 'diy');
+    document.getElementById('self-collect-box').classList.toggle('hidden', isParty || state.fulfillment !== 'diy');
+
+    document.getElementById('guests-label').textContent = isParty ? 'Number of children' : 'Number of guests';
+    document.getElementById('guests-input').max = isParty ? '12' : '8';
+    document.getElementById('capacity-hint').textContent = isParty
+      ? (isDaytime
+        ? 'Daytime party: 5M up to 10 kids · 6M (+£' + pricing.partyPackages.sixMUpgrade + ') for groups of 5+'
+        : 'Sleepover: 5M up to 6 kids included (+£' + pricing.partyPackages.extraChildPrice + '/extra, max 8) · 6M up to 12 kids (5+)')
+      : '5M: 1–4 people · 6M: 5–6 with our beds (up to 8 own bedding)';
   }
 
   function recalc() {
-    state.guests = Math.max(1, Number(document.getElementById('guests-input').value) || 1);
+    const isParty = state.mode === 'party';
+    const isDaytime = isParty && state.partyType === 'daytime';
+    const pp = pricing.partyPackages;
+
+    state.guests = Math.max(1, Math.min(isParty ? 12 : 8, Number(document.getElementById('guests-input').value) || 1));
     const ci = new Date(checkinEl.value);
     const co = new Date(checkoutEl.value);
-    const rawNights = Math.max(1, Math.ceil((co - ci) / 86400000));
-    const minNights =
-      state.fulfillment === 'diy'
+    const rawNights = isDaytime ? 1 : Math.max(1, Math.ceil((co - ci) / 86400000));
+    const minNights = isParty
+      ? 1
+      : state.fulfillment === 'diy'
         ? pricing.selfCollect.minNights
-        : state.mode === 'party'
-          ? 1
-          : state.travel?.minNights || pricing.travel.deliveredMinNights;
-    state.nights = Math.max(minNights, rawNights);
+        : state.travel?.minNights || pricing.travel.deliveredMinNights;
+    state.nights = isDaytime ? 1 : Math.max(minNights, rawNights);
     const minNotice = document.getElementById('min-nights-notice');
-    if (rawNights < minNights) {
+    if (!isDaytime && rawNights < minNights) {
       minNotice.textContent = `Minimum stay for this option is ${minNights} nights (dates adjusted in price).`;
       minNotice.classList.remove('hidden');
     } else {
@@ -604,8 +692,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
     }
 
     // Suitable tent sizes
-    const allow5 = state.mode === 'party' ? state.guests <= 8 : state.guests <= 4;
+    const fiveMPartyMax = isDaytime ? 10 : 8;
+    const allow5 = isParty ? state.guests <= fiveMPartyMax : state.guests <= 4;
     const allow6 = state.guests >= 5;
+    const prevTent = state.tentSize;
     if (state.tentSize === '5M' && !allow5) state.tentSize = '6M';
     if (state.tentSize === '6M' && !allow6) state.tentSize = '5M';
 
@@ -625,13 +715,36 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
       if (pill) pill.classList.toggle('hidden', !selected);
     });
 
-    // Live per-person hint on 5M & 6M cards
-    const fiveFirst = state.fulfillment === 'diy' ? Math.max(0, pricing.tents.fiveM.firstNight - pricing.selfCollect.discountFirstNight) : pricing.tents.fiveM.firstNight;
-    const sixFirst = state.fulfillment === 'diy' ? Math.max(0, pricing.tents.sixM.firstNight - pricing.selfCollect.discountFirstNight) : pricing.tents.sixM.firstNight;
+    // Update 5M & 6M card prices and copy for party vs camping
+    const price5El = document.getElementById('tent-5m-price');
+    const price6El = document.getElementById('tent-6m-price');
+    const desc5El = document.getElementById('tent-5m-desc');
+    const desc6El = document.getElementById('tent-6m-desc');
     const pp5 = document.getElementById('tent-5m-pp');
     const pp6 = document.getElementById('tent-6m-pp');
-    if (pp5) pp5.textContent = allow5 ? `~£${(fiveFirst / state.guests).toFixed(2)}/person · 1st night` : 'Max 4 guests for camping (use 6M)';
-    if (pp6) pp6.textContent = allow6 ? `~£${(sixFirst / state.guests).toFixed(2)}/person · 1st night` : 'Available for groups of 5+ guests';
+
+    if (isParty) {
+      const base5 = isDaytime
+        ? pp.daytimePrice
+        : pp.sleepoverPrice + Math.max(0, state.guests - 6) * pp.extraChildPrice + Math.max(0, state.nights - 1) * pp.extraNightPrice;
+      if (price5El) price5El.textContent = isDaytime ? `£${pp.daytimePrice} (4 hrs)` : `£${pp.sleepoverPrice} (1 night)`;
+      if (price6El) price6El.textContent = `+£${pp.sixMUpgrade} upgrade`;
+      if (desc5El) desc5El.textContent = isDaytime
+        ? 'Main party tent: styled with rugs, cushions, fairy lights & bunting. Up to 10 kids.'
+        : `Main sleepover tent: up to 6 kids included (+£${pp.extraChildPrice}/extra, max 8). Sleep mat & pillow per child.`;
+      if (desc6El) desc6El.textContent = `Bigger group upgrade (5+ kids): up to 12 kids for a sleepover.`;
+      if (pp5) pp5.textContent = allow5 ? `~£${(base5 / state.guests).toFixed(2)}/child · ${isDaytime ? 'daytime' : `${state.nights} night${state.nights === 1 ? '' : 's'}`}` : `Over ${fiveMPartyMax} kids — use 6M`;
+      if (pp6) pp6.textContent = allow6 ? `£${base5 + pp.sixMUpgrade} package total` : 'Available for groups of 5+ kids';
+    } else {
+      const fiveFirst = state.fulfillment === 'diy' ? Math.max(0, pricing.tents.fiveM.firstNight - pricing.selfCollect.discountFirstNight) : pricing.tents.fiveM.firstNight;
+      const sixFirst = state.fulfillment === 'diy' ? Math.max(0, pricing.tents.sixM.firstNight - pricing.selfCollect.discountFirstNight) : pricing.tents.sixM.firstNight;
+      if (price5El) price5El.textContent = `£${pricing.tents.fiveM.firstNight} / £${pricing.tents.fiveM.extraNight}`;
+      if (price6El) price6El.textContent = `£${pricing.tents.sixM.firstNight} / £${pricing.tents.sixM.extraNight}`;
+      if (desc5El) desc5El.textContent = '1–4 people (camping). Delivery, pitching & pack-down included in tent price.';
+      if (desc6El) desc6El.textContent = 'For groups of 5+: 5–6 with our beds, up to 8 own bedding.';
+      if (pp5) pp5.textContent = allow5 ? `~£${(fiveFirst / state.guests).toFixed(2)}/person · 1st night` : 'Max 4 guests for camping (use 6M)';
+      if (pp6) pp6.textContent = allow6 ? `~£${(sixFirst / state.guests).toFixed(2)}/person · 1st night` : 'Available for groups of 5+ guests';
+    }
 
     // Cold-night suggestion (Mar-Apr, Sep-Oct)
     const m = Number((checkinEl.value || '').slice(5, 7));
@@ -652,29 +765,54 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
       madeUpLabel.classList.remove('opacity-45');
     }
 
-    const rates = state.tentSize === '6M' ? pricing.tents.sixM : pricing.tents.fiveM;
-    const first = state.fulfillment === 'diy' ? Math.max(0, rates.firstNight - pricing.selfCollect.discountFirstNight) : rates.firstNight;
-    const baseTent = first + rates.extraNight * (state.nights - 1);
+    let baseTent = 0;
+    let bedPrice = 0;
+    let bedLabel = 'Tent only';
+    let coldPrice = 0;
+    let bagsPrice = 0;
+
+    if (isParty) {
+      const sixMUpgrade = state.tentSize === '6M' ? pp.sixMUpgrade : 0;
+      if (isDaytime) {
+        baseTent = pp.daytimePrice + sixMUpgrade;
+        state.sleepingBags = 0;
+      } else {
+        baseTent = pp.sleepoverPrice + Math.max(0, state.guests - 6) * pp.extraChildPrice + Math.max(0, state.nights - 1) * pp.extraNightPrice + sixMUpgrade;
+        const bagsEl = document.getElementById('sleeping-bags-input');
+        const maxBags = Math.min(state.guests, pp.sleepingBagStock);
+        if (bagsEl) {
+          bagsEl.max = String(maxBags);
+          const rawBags = Math.max(0, Math.min(maxBags, Math.floor(Number(bagsEl.value) || 0)));
+          if (String(rawBags) !== bagsEl.value && bagsEl.value !== '') bagsEl.value = String(rawBags);
+          state.sleepingBags = rawBags;
+        }
+        bagsPrice = state.sleepingBags * pp.sleepingBagPrice;
+      }
+    } else {
+      const rates = state.tentSize === '6M' ? pricing.tents.sixM : pricing.tents.fiveM;
+      const first = state.fulfillment === 'diy' ? Math.max(0, rates.firstNight - pricing.selfCollect.discountFirstNight) : rates.firstNight;
+      baseTent = first + rates.extraNight * (state.nights - 1);
+      if (state.bedding === 'camp_bed') { bedPrice = pricing.bedding.campBedPerGuest * state.guests; bedLabel = 'Camp bed'; }
+      if (state.bedding === 'made_up') { bedPrice = pricing.bedding.madeUpBedPerGuest * state.guests; bedLabel = 'Made-up bed'; }
+      state.coldNightBeds = Math.max(0, Number(document.getElementById('cold-night-beds').value) || 0);
+      coldPrice = state.coldNightBeds * pricing.bedding.coldNightPerBed;
+      state.sleepingBags = 0;
+    }
+
     const ebRate = (checkinEl.value || '').startsWith('2027') ? 0.15 : 0;
     const ebSaving = Math.round(baseTent * ebRate * 100) / 100;
     const tentAfterEb = Math.round((baseTent - ebSaving) * 100) / 100;
 
-    let bedPrice = 0;
-    let bedLabel = 'Tent only';
-    if (state.bedding === 'camp_bed') { bedPrice = pricing.bedding.campBedPerGuest * state.guests; bedLabel = 'Camp bed'; }
-    if (state.bedding === 'made_up') { bedPrice = pricing.bedding.madeUpBedPerGuest * state.guests; bedLabel = 'Made-up bed'; }
-
-    state.coldNightBeds = Math.max(0, Number(document.getElementById('cold-night-beds').value) || 0);
-    const coldPrice = state.coldNightBeds * pricing.bedding.coldNightPerBed;
-
     const foodBasketPrice =
       pricing.campingAddons.foodBasketBaseForTwo +
       Math.max(0, state.guests - 2) * pricing.campingAddons.foodBasketExtraGuest;
-    const catalog = state.mode === 'party'
+    const catalog = isParty
       ? {
           party_movie: pricing.campingAddons.movieNight,
           party_pack: pricing.partyAddons.partyPackPerChild * state.guests,
-          midnight_feast: pricing.partyAddons.midnightFeastPerChild * state.guests,
+          ...(pricing.partyAddons.midnightFeastEnabled
+            ? { midnight_feast: pricing.partyAddons.midnightFeastPerChild * state.guests }
+            : {}),
         }
       : {
           woodburner: pricing.campingAddons.woodburner,
@@ -686,31 +824,43 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
     let addonsTotal = 0;
     for (const [k, v] of Object.entries(state.addons)) if (v && catalog[k]) addonsTotal += catalog[k];
 
-    const travelFee = state.fulfillment === 'diy' ? 0 : (state.travel?.fee || 0);
-    const total = Math.round((tentAfterEb + bedPrice + coldPrice + addonsTotal + travelFee) * 100) / 100;
+    const travelFee = !isParty && state.fulfillment === 'diy' ? 0 : (state.travel?.fee || 0);
+    const total = Math.round((tentAfterEb + bedPrice + coldPrice + bagsPrice + addonsTotal + travelFee) * 100) / 100;
     const formattedTotal = `£${total.toFixed(2).replace(/\.00$/, '')}`;
-    const metaText = `${state.nights} ${state.nights === 1 ? 'night' : 'nights'} · ${state.guests} ${state.mode === 'party' ? 'children' : 'guests'}`;
+    const metaText = isDaytime
+      ? `Daytime (up to 4 hrs) · ${state.guests} ${state.guests === 1 ? 'child' : 'children'}`
+      : `${state.nights} ${state.nights === 1 ? 'night' : 'nights'} · ${state.guests} ${isParty ? (state.guests === 1 ? 'child' : 'children') : 'guests'}`;
 
-    document.getElementById('sum-tent').textContent = `${state.tentSize} Bell Tent`;
+    document.getElementById('sum-tent').textContent = isParty
+      ? (isDaytime ? `Daytime Party · ${state.tentSize}` : `Kids Sleepover · ${state.tentSize}`)
+      : `${state.tentSize} Bell Tent`;
+    document.getElementById('sum-tent-row-label').textContent = isParty ? 'Party package' : 'Tent hire';
+    document.getElementById('sum-eb-label').textContent = isParty ? 'Early bird (package only)' : 'Early bird (tent only)';
     document.getElementById('sum-meta').textContent = metaText;
     document.getElementById('sum-tent-price').textContent = `£${baseTent.toFixed(0)}`;
     document.getElementById('sum-eb-row').classList.toggle('hidden', ebSaving <= 0);
     document.getElementById('sum-eb-pill')?.classList.toggle('hidden', ebSaving <= 0);
     document.getElementById('sum-eb').textContent = `−£${ebSaving.toFixed(2)}`;
+    document.getElementById('sum-bedding-row').classList.toggle('hidden', isParty);
     document.getElementById('sum-bedding-label').textContent = bedLabel;
     document.getElementById('sum-bedding-price').textContent = `£${bedPrice}`;
     document.getElementById('sum-cold-row').classList.toggle('hidden', coldPrice <= 0);
     document.getElementById('sum-cold-label').textContent = `Cold-night beds (×${state.coldNightBeds})`;
     document.getElementById('sum-cold-price').textContent = `£${coldPrice}`;
+    document.getElementById('sum-bags-row').classList.toggle('hidden', bagsPrice <= 0);
+    document.getElementById('sum-bags-label').textContent = `Sleeping bags (×${state.sleepingBags})`;
+    document.getElementById('sum-bags-price').textContent = `£${bagsPrice}`;
     document.getElementById('sum-addons-row').classList.toggle('hidden', addonsTotal <= 0);
     document.getElementById('sum-addons-price').textContent = `£${addonsTotal}`;
-    document.getElementById('sum-travel-label').textContent = state.fulfillment === 'diy' ? 'Self-collect' : 'Travel (at cost)';
+    document.getElementById('sum-travel-label').textContent = !isParty && state.fulfillment === 'diy'
+      ? 'Self-collect'
+      : isParty ? 'Party travel' : 'Travel (at cost)';
     document.getElementById('sum-travel-price').textContent =
-      state.fulfillment === 'diy'
+      !isParty && state.fulfillment === 'diy'
         ? '£0'
         : state.travel
-          ? (state.travel.islandOrRemote ? 'On request' : `£${state.travel.fee}`)
-          : state.campsiteChoice === OTHER_CAMPSITE
+          ? (state.travel.islandOrRemote ? 'On request' : (state.travel.fee === 0 && isParty ? 'Included' : `£${state.travel.fee}`))
+          : (isParty || state.campsiteChoice === OTHER_CAMPSITE)
             ? 'Enter postcode'
             : state.campsiteChoice
               ? 'Calculating…'
@@ -721,6 +871,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
     const mobMeta = document.getElementById('mob-sum-meta');
     if (mobTotal) mobTotal.textContent = formattedTotal;
     if (mobMeta) mobMeta.textContent = `${state.tentSize} · ${metaText}`;
+
+    if (prevTent !== state.tentSize && typeof refreshTravel === 'function') {
+      refreshTravel();
+    }
   }
 
   // ---- Pitch location: Cosy Holidays partner sites (instant) or own postcode ----
@@ -742,24 +896,29 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
   };
 
   function renderPitchChoice() {
+    const isParty = state.mode === 'party';
     const choice = state.campsiteChoice;
-    postcodeRow.classList.toggle('hidden', choice !== OTHER_CAMPSITE);
-    partnerNote.classList.toggle('hidden', !partnerByChoice(choice));
+    document.getElementById('partner-select-wrap')?.classList.toggle('hidden', isParty);
+    postcodeRow.classList.toggle('hidden', !isParty && choice !== OTHER_CAMPSITE);
+    partnerNote.classList.toggle('hidden', isParty || !partnerByChoice(choice));
   }
 
   async function refreshTravel() {
     const requestId = ++travelRequestId;
-    if (state.fulfillment === 'diy') return;
+    const isParty = state.mode === 'party';
+    if (!isParty && state.fulfillment === 'diy') return;
 
-    const partner = partnerByChoice(state.campsiteChoice);
+    const partner = isParty ? null : partnerByChoice(state.campsiteChoice);
     let url = null;
     if (partner) {
       url = `/api/travel-quote?campsite=${encodeURIComponent(partner.key)}&tentSize=${state.tentSize}&mode=${state.mode}`;
-    } else if (state.campsiteChoice === OTHER_CAMPSITE) {
+    } else if (isParty || state.campsiteChoice === OTHER_CAMPSITE) {
       const pc = postcodeInput.value.trim();
       if (!pc) {
         state.travel = null;
-        travelResult.textContent = 'Enter your pitch postcode and click Calculate travel.';
+        travelResult.textContent = isParty
+          ? 'Enter your garden postcode and click Calculate travel.'
+          : 'Enter your pitch postcode and click Calculate travel.';
         recalc();
         return;
       }
@@ -832,13 +991,25 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
   document.querySelectorAll('.mode-btn').forEach((btn) => btn.addEventListener('click', () => {
     state.mode = btn.dataset.mode;
     state.addons = {};
+    state.travel = null;
     document.querySelectorAll('input[data-addon]').forEach((i) => {
       i.checked = false;
       i.closest('.addon-tile')?.classList.remove('border-[#141613]', 'ring-1', 'ring-[#141613]', 'bg-[#FDFBF7]');
     });
+    if (state.mode === 'party') {
+      state.fulfillment = 'deluxe';
+      if (state.guests < 2) { state.guests = 6; guestsEl.value = '6'; }
+    }
     updateModeUi();
+    renderPitchChoice();
     recalc();
     refreshTravel();
+  }));
+
+  document.querySelectorAll('.party-type-btn').forEach((btn) => btn.addEventListener('click', () => {
+    state.partyType = btn.dataset.partyType === 'daytime' ? 'daytime' : 'sleepover';
+    updateModeUi();
+    recalc();
   }));
 
   document.querySelectorAll('.tent-card').forEach((card) => card.addEventListener('click', () => {
@@ -883,8 +1054,8 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
     recalc();
   }));
 
-  ['guests-input', 'checkin-date', 'checkout-date', 'cold-night-beds'].forEach((id) =>
-    document.getElementById(id).addEventListener('input', recalc),
+  ['guests-input', 'checkin-date', 'checkout-date', 'cold-night-beds', 'sleeping-bags-input'].forEach((id) =>
+    document.getElementById(id)?.addEventListener('input', recalc),
   );
 
   document.getElementById('calc-travel-btn').addEventListener('click', () => refreshTravel());
@@ -898,8 +1069,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
       document.getElementById('step-4')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    if (state.fulfillment === 'deluxe' && state.travel?.islandOrRemote) {
-      err.textContent = 'Island/remote locations are quoted on request — please email us with your postcode and dates.';
+    if ((state.mode === 'party' || state.fulfillment === 'deluxe') && state.travel?.islandOrRemote) {
+      err.textContent = state.mode === 'party'
+        ? 'Kids parties 100+ miles from our nearest base (or island locations) are quoted on request — please email or WhatsApp us with your postcode and dates.'
+        : 'Island/remote locations are quoted on request — please email us with your postcode and dates.';
       err.classList.remove('hidden');
       return;
     }
@@ -932,8 +1105,10 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: state.mode,
+          partyType: state.partyType,
+          sleepingBags: state.sleepingBags,
           checkinDate: checkinEl.value,
-          checkoutDate: checkoutEl.value,
+          checkoutDate: state.mode === 'party' && state.partyType === 'daytime' ? checkinEl.value : checkoutEl.value,
           guests: state.guests,
           tentSize: state.tentSize,
           bedding: state.bedding,
@@ -985,6 +1160,7 @@ const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.titl
 
   styleFulfillmentCards();
   updateModeUi();
+  renderPitchChoice();
   recalc();
   refreshTravel();
 </script>

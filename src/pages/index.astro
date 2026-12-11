@@ -5,8 +5,10 @@ import TripSearchBar from '../components/TripSearchBar.astro';
 import DestinationCard from '../components/DestinationCard.astro';
 import TrustBar from '../components/TrustBar.astro';
 import { CAMPSITE_ROUTES } from '../lib/campsites';
+import { getPricingSettings } from '../lib/pricing-settings';
 import { RAT_RACE_TENT_META } from '../lib/rat-race';
 
+const pricing = await getPricingSettings();
 const featuredSites = [
   CAMPSITE_ROUTES.redsquirrel,
   CAMPSITE_ROUTES.cobleland,
@@ -147,7 +149,7 @@ const featuredSites = [
                 Cinema Lounge Under Canvas
               </h3>
               <p class="text-[#E5E2D8] text-sm font-light leading-relaxed">
-                Customise your stay with wood burners, kitchens, lounges, cinema, outdoor awnings, and beach kit.
+                Customise your stay with a wood burner, Starlink Wi-Fi, comfort pack, food basket (coming soon), and movie night under canvas.
               </p>
             </div>
           </a>
@@ -188,13 +190,13 @@ const featuredSites = [
               </a>
 
               <a
-                href="/booking?fulfillment=diy"
+                href="/parties"
                 class="rounded-xl p-5 bg-[#F7BA1E] hover:bg-[#E3A714] text-[#111111] flex flex-col justify-between min-h-[168px] shadow-lg transition group"
               >
-                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#141613]">DIY Collect</span>
+                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#141613]">Kids Parties</span>
                 <div>
-                  <div class="font-display font-black text-3xl sm:text-4xl leading-none">−£40</div>
-                  <p class="text-[11.5px] font-semibold mt-1.5 leading-snug">Off 1st night from Falkirk or Perthshire &rarr;</p>
+                  <div class="font-display font-black text-3xl sm:text-4xl leading-none">£{pricing.partyPackages.daytimePrice}</div>
+                  <p class="text-[11.5px] font-semibold mt-1.5 leading-snug">Daytime 4h &amp; garden sleepovers &rarr;</p>
                 </div>
               </a>
             </div>
@@ -214,7 +216,7 @@ const featuredSites = [
             <div class="absolute inset-0 bg-gradient-to-t from-[#141613] via-[#141613]/45 to-transparent"></div>
             <div class="relative z-10 space-y-1.5">
               <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F7BA1E]">
-                Wood Burner · +£35
+                Wood Burner · +£{pricing.campingAddons.woodburner}
               </span>
               <h3 class="font-display font-extrabold text-xl text-white group-hover:text-[#F7BA1E] transition-colors">
                 Real Fire Inside Canvas
@@ -358,9 +360,9 @@ const featuredSites = [
             <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">01 · Fulfillment</span>
             <i class="fa-solid fa-truck-ramp-box text-[#7D6E23]"></i>
           </div>
-          <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Flexible Fulfillment</h3>
+          <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Delivered &amp; Pitched</h3>
           <p class="text-[#57534E] text-sm leading-relaxed">
-            Choose <strong>Self-Collect (£40 off 1st night)</strong> from our Falkirk or Perthshire bases, or <strong>Delivered &amp; Pitched</strong> across Scotland (delivery, pitching &amp; pack-down included; travel at cost from our nearest base).
+            <strong>Delivered &amp; Pitched</strong> across Scotland — delivery, pitching and pack-down are included in your tent price, with travel charged at cost from our nearest base (Falkirk or Perthshire).
           </p>
         </a>
 
@@ -371,7 +373,7 @@ const featuredSites = [
           </div>
           <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Modular Bedding</h3>
           <p class="text-[#57534E] text-sm leading-relaxed">
-            Select DIY sleeping (Free), Essentials air frame and mattress, or Cosy Comfort with additional sleeping bags and fresh pillows.
+            Choose Tent only (£0), Camp bed (£{pricing.bedding.campBedPerGuest}/guest), or Made-up bed (£35–{pricing.bedding.madeUpBedPerGuest}/guest, delivered only), plus an optional cold-night upgrade (+£{pricing.bedding.coldNightPerBed}/bed).
           </p>
         </a>
 
@@ -382,7 +384,7 @@ const featuredSites = [
           </div>
           <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Bespoke Camp Add-ons</h3>
           <p class="text-[#57534E] text-sm leading-relaxed">
-            Customise your stay with wood burners, kitchens, lounges, cinema, outdoor awnings, beach kit...
+            Add a wood burner (£{pricing.campingAddons.woodburner}), Starlink Wi-Fi, comfort pack (£{pricing.campingAddons.comfortPack}/guest), food basket (coming soon), or movie night (£{pricing.campingAddons.movieNight}/tent).
           </p>
         </a>
 

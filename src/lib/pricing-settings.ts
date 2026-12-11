@@ -40,6 +40,28 @@ export interface PricingSettings {
     movieNightPerChild: number;
     partyPackPerChild: number;
     midnightFeastPerChild: number;
+    /** Off until Trystan confirms food registration. */
+    midnightFeastEnabled: boolean;
+  };
+  partyPackages: {
+    /** Daytime party (up to 4 hours, 5M, up to 10 kids). */
+    daytimePrice: number;
+    /** Sleepover (1 night, 5M, up to 6 kids, sleep mat + pillow per child). */
+    sleepoverPrice: number;
+    /** Extra child on a sleepover (up to 8 max in 5M). */
+    extraChildPrice: number;
+    /** Extra night on a sleepover. */
+    extraNightPrice: number;
+    /** 6M upgrade on request for groups of 5+ (up to 12 kids for a sleepover). */
+    sixMUpgrade: number;
+    /** Optional sleeping bag hire per child (fresh liner included). */
+    sleepingBagPrice: number;
+    /** Maximum sleeping bags available to hire on a party booking. */
+    sleepingBagStock: number;
+    /** One-way miles included in party package price. */
+    freeTravelMiles: number;
+    /** One-way miles at or above which party travel is quote-on-request only. */
+    maxTravelMiles: number;
   };
   travel: {
     ratePerMileOneCrew: number;
@@ -86,6 +108,18 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
     movieNightPerChild: 8,
     partyPackPerChild: 6,
     midnightFeastPerChild: 8,
+    midnightFeastEnabled: false,
+  },
+  partyPackages: {
+    daytimePrice: 219,
+    sleepoverPrice: 295,
+    extraChildPrice: 24,
+    extraNightPrice: 89,
+    sixMUpgrade: 60,
+    sleepingBagPrice: 12,
+    sleepingBagStock: 12,
+    freeTravelMiles: 25,
+    maxTravelMiles: 100,
   },
   travel: {
     ratePerMileOneCrew: 0.85,
@@ -117,6 +151,7 @@ function mergeSettings(raw: Partial<PricingSettings> | null): PricingSettings {
     selfCollect: { ...DEFAULT_PRICING_SETTINGS.selfCollect, ...raw.selfCollect },
     campingAddons: { ...DEFAULT_PRICING_SETTINGS.campingAddons, ...raw.campingAddons },
     partyAddons: { ...DEFAULT_PRICING_SETTINGS.partyAddons, ...raw.partyAddons },
+    partyPackages: { ...DEFAULT_PRICING_SETTINGS.partyPackages, ...raw.partyPackages },
     travel: {
       ...DEFAULT_PRICING_SETTINGS.travel,
       ...raw.travel,
@@ -140,7 +175,7 @@ export async function getPricingSettings(): Promise<PricingSettings> {
   }
 }
 
-export async function savePricingSettings(next: PricingSettings, updatedBy: string): Promise<PricingSettings> {
+export async function savePricingSettings(next: Partial<PricingSettings>, updatedBy: string): Promise<PricingSettings> {
   const saved: PricingSettings = {
     ...mergeSettings(next),
     updatedAt: new Date().toISOString(),

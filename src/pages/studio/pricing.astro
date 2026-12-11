@@ -98,11 +98,43 @@ const s = await getPricingSettings();
       </section>
 
       <section class="studio-panel rounded-3xl p-6 space-y-4">
-        <h2 class="font-display font-black text-lg">Kids party add-ons (per child)</h2>
+        <h2 class="font-display font-black text-lg">Kids party packages &amp; add-ons</h2>
         <div class="grid sm:grid-cols-3 gap-4">
           <label class="block">
-            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Movie night / child (£)</span>
-            <input name="party_movie" type="number" step="1" value={s.partyAddons.movieNightPerChild} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Daytime party 4h (£)</span>
+            <input name="pp_daytime" type="number" step="1" value={s.partyPackages.daytimePrice} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Sleepover 1 night (£)</span>
+            <input name="pp_sleepover" type="number" step="1" value={s.partyPackages.sleepoverPrice} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Extra child (£)</span>
+            <input name="pp_extra_child" type="number" step="1" value={s.partyPackages.extraChildPrice} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Extra night (£)</span>
+            <input name="pp_extra_night" type="number" step="1" value={s.partyPackages.extraNightPrice} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">6M upgrade (£)</span>
+            <input name="pp_6m" type="number" step="1" value={s.partyPackages.sixMUpgrade} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Sleeping bag hire (£/child)</span>
+            <input name="pp_bag_price" type="number" step="1" value={s.partyPackages.sleepingBagPrice} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Sleeping bag stock cap</span>
+            <input name="pp_bag_stock" type="number" step="1" min="0" value={s.partyPackages.sleepingBagStock} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Free travel radius (mi)</span>
+            <input name="pp_free_miles" type="number" step="1" min="0" value={s.partyPackages.freeTravelMiles} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="block">
+            <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Max party travel (mi)</span>
+            <input name="pp_max_miles" type="number" step="5" min="10" value={s.partyPackages.maxTravelMiles} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
           </label>
           <label class="block">
             <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Party pack / child (£)</span>
@@ -111,6 +143,10 @@ const s = await getPricingSettings();
           <label class="block">
             <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Midnight feast / child (£)</span>
             <input name="party_feast" type="number" step="1" value={s.partyAddons.midnightFeastPerChild} class="w-full rounded-xl border border-stone-200 px-3 py-2" required />
+          </label>
+          <label class="inline-flex items-center gap-2 self-end rounded-xl border border-stone-200 px-3 py-2.5 bg-white">
+            <input name="party_feast_enabled" type="checkbox" checked={s.partyAddons.midnightFeastEnabled} />
+            <span class="text-xs font-bold text-stone-700">Enable Midnight feast orders</span>
           </label>
         </div>
       </section>
@@ -202,9 +238,21 @@ const s = await getPricingSettings();
         movieNight: n('addon_movie'),
       },
       partyAddons: {
-        movieNightPerChild: n('party_movie'),
+        movieNightPerChild: 8,
         partyPackPerChild: n('party_pack'),
         midnightFeastPerChild: n('party_feast'),
+        midnightFeastEnabled: Boolean(form.querySelector('input[name="party_feast_enabled"]')?.checked),
+      },
+      partyPackages: {
+        daytimePrice: n('pp_daytime'),
+        sleepoverPrice: n('pp_sleepover'),
+        extraChildPrice: n('pp_extra_child'),
+        extraNightPrice: n('pp_extra_night'),
+        sixMUpgrade: n('pp_6m'),
+        sleepingBagPrice: n('pp_bag_price'),
+        sleepingBagStock: n('pp_bag_stock'),
+        freeTravelMiles: n('pp_free_miles'),
+        maxTravelMiles: n('pp_max_miles'),
       },
       travel: {
         ratePerMileOneCrew: n('tr_1crew'),

@@ -39,10 +39,22 @@ const pricingSchema = z.strictObject({
     movieNight: num(0),
   }),
   partyAddons: z.strictObject({
-    movieNightPerChild: num(0),
+    movieNightPerChild: num(0).optional().default(8),
     partyPackPerChild: num(0),
     midnightFeastPerChild: num(0),
+    midnightFeastEnabled: z.boolean().optional().default(false),
   }),
+  partyPackages: z.strictObject({
+    daytimePrice: num(0).default(219),
+    sleepoverPrice: num(0).default(295),
+    extraChildPrice: num(0).default(24),
+    extraNightPrice: num(0).default(89),
+    sixMUpgrade: num(0).default(60),
+    sleepingBagPrice: num(0).default(12),
+    sleepingBagStock: z.coerce.number().int().min(0).max(200).default(12),
+    freeTravelMiles: num(0, 200).default(25),
+    maxTravelMiles: num(10, 500).default(100),
+  }).optional(),
   travel: z.strictObject({
     ratePerMileOneCrew: num(0.1, 20),
     ratePerMileTwoCrew: num(0.1, 20),

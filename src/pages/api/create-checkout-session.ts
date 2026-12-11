@@ -5,6 +5,7 @@ import {
   type BeddingChoice,
   type BookingMode,
   type FulfillmentChoice,
+  type PartyType,
   type TentSize,
 } from '../../lib/booking-pricing';
 import { getAllBookings } from '../../lib/booking-store';
@@ -29,6 +30,8 @@ export const POST: APIRoute = async ({ request, url }) => {
       guests,
       tentSize,
       mode = 'camping',
+      partyType = 'sleepover',
+      sleepingBags = 0,
       bedding = 'none',
       coldNightBeds = 0,
       fulfillment = 'deluxe',
@@ -68,7 +71,14 @@ export const POST: APIRoute = async ({ request, url }) => {
 
     const settings = await getPricingSettings();
     const bookingMode: BookingMode = mode === 'party' ? 'party' : 'camping';
-    const fulfillmentChoice: FulfillmentChoice = fulfillment === 'diy' ? 'diy' : 'deluxe';
+    const resolvedPartyType: PartyType = partyType === 'daytime' ? 'daytime' : 'sleepover';
+    const fulfillmentChoice: FulfillmentChoice = bookingMode === 'party' ? 'deluxe' : (fulfillment === 'diy' ? 'diy' : 'deluxe');
+    if (bookingMode === 'party' && /on request/i.test(String(travelBreakdown || ''))) {
+      return new Response(
+        JSON.stringify({ error: 'Kids parties 100+ miles from our nearest base are quoted on request. Please enquire and we will send a tailored quote.' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
     const minNights =
       fulfillmentChoice === 'diy'
         ? settings.selfCollect.minNights
@@ -89,6 +99,8 @@ export const POST: APIRoute = async ({ request, url }) => {
     const price = calculateBookingPrice(
       {
         mode: bookingMode,
+        partyType: resolvedPartyType,
+        sleepingBags: Number(sleepingBags) || 0,
         guests: Number(guests),
         tentSize: chosenSize,
         nights,
@@ -107,6 +119,12 @@ export const POST: APIRoute = async ({ request, url }) => {
       selectedAddonsList.push({
         title: `Cold-night bed upgrade (×${price.coldNightBeds})`,
         price: price.coldNightPrice,
+      });
+    }
+    if (price.sleepingBags > 0 && price.sleepingBagsPrice > 0) {
+      selectedAddonsList.push({
+        title: `Sleeping bag hire (×${price.sleepingBags}, fresh liners)`,
+        price: price.sleepingBagsPrice,
       });
     }
 
