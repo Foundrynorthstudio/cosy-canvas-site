@@ -6,19 +6,25 @@ import {
   bookingLoadIcons,
   buildBookingPeekMap,
   buildBookingSearchIndex,
+  buildJobPeekMap,
   buildOpsCalendar,
+  buildWeekCalendar,
   buildYearCapacity,
-  parseMonthParam,
+  buildYearMatrixCalendar,
+  parseCalendarQuery,
 } from '../../../lib/booking-ops-calendar';
 import { getAllBookings } from '../../../lib/booking-store';
-import { fleetNeededFromCapacity } from '../../../lib/ops-metrics';
+import { fleetNeededFromCapacity, todayIso } from '../../../lib/ops-metrics';
 import { getOpsStore } from '../../../lib/ops-store';
 
 const [bookings, opsStore] = await Promise.all([getAllBookings(), getOpsStore()]);
 const capacityFleet = fleetNeededFromCapacity(opsStore, bookings);
 const dueCount = bookings.filter((b) => b.remainingBalance > 0).length;
-const { year, month } = parseMonthParam(Astro.url.searchParams.get('month'));
-const calendar = buildOpsCalendar(bookings, year, month);
+const today = todayIso();
+const { view, year, month, weekIso } = parseCalendarQuery(Astro.url.searchParams);
+const calendar = buildOpsCalendar(bookings, year, month, opsStore);
+const yearMatrix = buildYearMatrixCalendar(bookings, opsStore, year, today);
+const weekCalendar = buildWeekCalendar(bookings, opsStore, weekIso, today);
 const syncMetric = <T extends { key: string; peak: number; bookings: number }>(metric: T) => {
   const cap = capacityFleet.get(metric.key as any);
   return cap ? { ...metric, peak: cap.peak, sources: cap.sources } : { ...metric, sources: metric.bookings };
@@ -28,8 +34,43 @@ const addonMetrics = calendar.addonMetrics.map(syncMetric);
 const yearCapacity = buildYearCapacity(bookings, year);
 const upcoming = [...bookings].sort((a, b) => a.checkinDate.localeCompare(b.checkinDate));
 const peekMap = buildBookingPeekMap(bookings);
+const jobPeekMap = buildJobPeekMap(opsStore, bookings);
 const searchIndex = buildBookingSearchIndex(bookings);
 const STAY_YELLOW = '#F7BA1E';
+const hasAnyEvents = bookings.length > 0 || Object.keys(jobPeekMap).length > 0;
+const currentMonthParam = `${year}-${String(month).padStart(2, '0')}`;
+const todayYear = Number(today.slice(0, 4));
+const todayMonthParam = today.slice(0, 7);
+const prevHref =
+  view === 'year'
+    ? `/studio/bookings?view=year&year=${yearMatrix.prevYear}`
+    : view === 'month'
+      ? `/studio/bookings?view=month&month=${calendar.prev}`
+      : `/studio/bookings?view=week&week=${weekCalendar.prevWeekIso}`;
+const nextHref =
+  view === 'year'
+    ? `/studio/bookings?view=year&year=${yearMatrix.nextYear}`
+    : view === 'month'
+      ? `/studio/bookings?view=month&month=${calendar.next}`
+      : `/studio/bookings?view=week&week=${weekCalendar.nextWeekIso}`;
+const todayHref =
+  view === 'year'
+    ? `/studio/bookings?view=year&year=${todayYear}`
+    : view === 'month'
+      ? `/studio/bookings?view=month&month=${todayMonthParam}`
+      : `/studio/bookings?view=week&week=${today}`;
+const periodHeading =
+  view === 'year'
+    ? `${yearMatrix.year} Yearly Calendar`
+    : view === 'month'
+      ? calendar.label
+      : `Week of ${weekCalendar.label}`;
+const periodSummary =
+  view === 'year'
+    ? `${yearMatrix.totalStays} stay${yearMatrix.totalStays === 1 ? '' : 's'} · ${yearMatrix.totalJobs} job${yearMatrix.totalJobs === 1 ? '' : 's'} · ${yearMatrix.peakTents} peak tents`
+    : view === 'month'
+      ? `${calendar.stayCount} stay${calendar.stayCount === 1 ? '' : 's'} · ${calendar.jobCount || 0} job${(calendar.jobCount || 0) === 1 ? '' : 's'}`
+      : `${weekCalendar.stayCount} stay${weekCalendar.stayCount === 1 ? '' : 's'} · ${weekCalendar.jobCount} job${weekCalendar.jobCount === 1 ? '' : 's'} · ${weekCalendar.peakTents} peak tents`;
 ---
 
 <StudioLayout title="Bookings · Cosy Studio">
@@ -103,10 +144,10 @@ const STAY_YELLOW = '#F7BA1E';
     </div>
 
     {
-      bookings.length === 0 ? (
+      !hasAnyEvents ? (
         <div class="studio-panel rounded-3xl border-dashed p-12 text-center text-stone-500">
-          <p class="font-display text-xl font-black text-[#111111] mb-2">No bookings yet</p>
-          <p class="text-sm">Paid checkouts appear here automatically, with confirmation, welcome pack, and DIY guide emails.</p>
+          <p class="font-display text-xl font-black text-[#111111] mb-2">No bookings or jobs yet</p>
+          <p class="text-sm">Paid checkouts and Ops Jobs appear here automatically across Year, Month, and Week views.</p>
         </div>
       ) : (
         <>
@@ -193,7 +234,7 @@ const STAY_YELLOW = '#F7BA1E';
                       const active = m.month === month;
                       return (
                         <a
-                          href={`/studio/bookings?month=${yearCapacity.year}-${String(m.month).padStart(2, '0')}`}
+                          href={`/studio/bookings?view=month&month=${yearCapacity.year}-${String(m.month).padStart(2, '0')}`}
                           class="group flex-1 flex flex-col items-center justify-end h-full gap-1"
                           title={`${m.label}: ${m.guestNights} guest-nights · ${m.stays} stays`}
                         >
@@ -217,80 +258,471 @@ const STAY_YELLOW = '#F7BA1E';
                 </div>
               </section>
 
-              <section class="studio-calendar rounded-3xl overflow-hidden shadow-sm">
-                <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#7D6E23]/20 bg-[#EFE8DA]/90">
-                  <a
-                    href={`/studio/bookings?month=${calendar.prev}`}
-                    class="w-9 h-9 rounded-full border border-[#7D6E23]/25 text-stone-600 hover:text-[#111111] hover:border-[#F7BA1E] flex items-center justify-center bg-[#FAF7EE]"
-                    aria-label="Previous month"
-                  >
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                  </a>
-                  <div class="text-center">
-                    <h2 class="font-display text-xl font-black text-[#111111]">{calendar.label}</h2>
-                    <p class="text-[11px] text-stone-600">{calendar.stayCount} stay{calendar.stayCount === 1 ? '' : 's'} this month</p>
+              <!-- =========================================================
+                   DEEP PEAT CALENDAR COMMAND BAR (Year | Month | Week)
+                   ========================================================= -->
+              <section
+                class="rounded-3xl bg-[#141613] text-[#FDFBF7] p-5 shadow-lg border border-white/10 space-y-4"
+                data-calendar-command
+              >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#F7BA1E]">
+                      Cosy Studio · Bookings &amp; Village Schedule
+                    </p>
+                    <h2 class="font-display text-xl sm:text-2xl font-black text-white mt-0.5">
+                      {periodHeading}
+                    </h2>
+                    <p class="font-mono text-[11px] text-stone-400 mt-0.5">{periodSummary}</p>
                   </div>
-                  <a
-                    href={`/studio/bookings?month=${calendar.next}`}
-                    class="w-9 h-9 rounded-full border border-[#7D6E23]/25 text-stone-600 hover:text-[#111111] hover:border-[#F7BA1E] flex items-center justify-center bg-[#FAF7EE]"
-                    aria-label="Next month"
-                  >
-                    <i class="fa-solid fa-chevron-right text-xs"></i>
-                  </a>
+
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Prev / Today / Next Stepper -->
+                    <div class="inline-flex items-center rounded-full bg-[#1E221C] border border-white/10 p-1">
+                      <a
+                        href={prevHref}
+                        class="w-8 h-8 rounded-full hover:bg-white/10 text-stone-300 hover:text-white flex items-center justify-center transition"
+                        aria-label={`Previous ${view}`}
+                      >
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                      </a>
+                      <a
+                        href={todayHref}
+                        class="px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#F7BA1E] hover:text-white transition"
+                      >
+                        Today
+                      </a>
+                      <a
+                        href={nextHref}
+                        class="w-8 h-8 rounded-full hover:bg-white/10 text-stone-300 hover:text-white flex items-center justify-center transition"
+                        aria-label={`Next ${view}`}
+                      >
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                      </a>
+                    </div>
+
+                    <!-- Segmented Year | Month | Week Switcher -->
+                    <div
+                      class="inline-flex items-center rounded-full bg-[#1E221C] border border-white/10 p-1"
+                      role="tablist"
+                      aria-label="Calendar scale"
+                    >
+                      <a
+                        role="tab"
+                        aria-selected={view === 'year' ? 'true' : 'false'}
+                        href={`/studio/bookings?view=year&year=${year}`}
+                        class:list={[
+                          'rounded-full px-3.5 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider transition',
+                          view === 'year' ? 'bg-[#F7BA1E] text-[#141613] shadow-sm' : 'text-stone-300 hover:text-white',
+                        ]}
+                      >
+                        Year
+                      </a>
+                      <a
+                        role="tab"
+                        aria-selected={view === 'month' ? 'true' : 'false'}
+                        href={`/studio/bookings?view=month&month=${currentMonthParam}`}
+                        class:list={[
+                          'rounded-full px-3.5 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider transition',
+                          view === 'month' ? 'bg-[#F7BA1E] text-[#141613] shadow-sm' : 'text-stone-300 hover:text-white',
+                        ]}
+                      >
+                        Month
+                      </a>
+                      <a
+                        role="tab"
+                        aria-selected={view === 'week' ? 'true' : 'false'}
+                        href={`/studio/bookings?view=week&week=${weekIso}`}
+                        class:list={[
+                          'rounded-full px-3.5 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider transition',
+                          view === 'week' ? 'bg-[#F7BA1E] text-[#141613] shadow-sm' : 'text-stone-300 hover:text-white',
+                        ]}
+                      >
+                        Week
+                      </a>
+                    </div>
+                  </div>
                 </div>
 
-                <div class="grid grid-cols-7 border-b border-[#7D6E23]/15 text-[10px] uppercase tracking-widest text-stone-600 bg-[#E7E1D4]">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-                    <div class="px-2 py-2 text-center">{d}</div>
-                  ))}
-                </div>
+                <!-- Source Filter Pills + Year Quick-Jumps + Legend -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/8">
+                  <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter calendar sources">
+                    <button
+                      type="button"
+                      data-cal-source="all"
+                      class="rounded-full px-3 py-1 text-xs font-semibold bg-[#F7BA1E] text-[#141613] transition"
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      data-cal-source="stay"
+                      class="rounded-full px-3 py-1 text-xs font-semibold bg-[#1E221C] text-stone-300 hover:text-white border border-white/10 transition"
+                    >
+                      Guest Stays
+                    </button>
+                    <button
+                      type="button"
+                      data-cal-source="job"
+                      class="rounded-full px-3 py-1 text-xs font-semibold bg-[#1E221C] text-stone-300 hover:text-white border border-white/10 transition"
+                    >
+                      Ops Jobs
+                    </button>
 
-                <div class="grid grid-cols-7 auto-rows-fr bg-[#E7E1D4]">
-                  {calendar.days.map((day) => (
+                    {view === 'year' && yearMatrix.availableYears.length > 1 && (
+                      <div class="ml-2 pl-2 border-l border-white/15 inline-flex items-center gap-1">
+                        {yearMatrix.availableYears.map((y) => (
+                          <a
+                            href={`/studio/bookings?view=year&year=${y}`}
+                            class:list={[
+                              'rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition',
+                              y === year
+                                ? 'bg-white/20 text-[#F7BA1E] border border-[#F7BA1E]/50'
+                                : 'bg-[#1E221C] text-stone-400 hover:text-white border border-white/10',
+                            ]}
+                          >
+                            {y}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-3 font-mono text-[10px] text-stone-300">
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-sm bg-[#F7BA1E]"></span>
+                      Guest Stay
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-sm bg-[#4F571A]"></span>
+                      Confirmed Job
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-sm bg-[#7D6E23]"></span>
+                      Pipeline Job
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {/* =========================================================
+                  VIEW 1: YEARLY HORIZONTAL MATRIX (DEFAULT)
+                  ========================================================= */}
+              {view === 'year' && (
+                <section
+                  class="studio-calendar rounded-3xl overflow-hidden shadow-sm border border-[#7D6E23]/20 bg-white"
+                  aria-label={`${yearMatrix.year} Yearly Booking Matrix`}
+                >
+                  <div class="overflow-x-auto">
+                    <div class="min-w-[920px]">
+                      <!-- Day Header 1..31 -->
+                      <div class="flex items-stretch border-b border-[#7D6E23]/20 bg-[#F5F3EC]">
+                        <div class="sticky left-0 z-20 w-[124px] shrink-0 px-3.5 py-2.5 bg-[#F5F3EC] border-r border-[#7D6E23]/20 flex items-center">
+                          <span class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-stone-500">
+                            Month ›
+                          </span>
+                        </div>
+                        <div class="flex-1 grid grid-cols-[repeat(31,minmax(0,1fr))]">
+                          {Array.from({ length: 31 }, (_, i) => (
+                            <div class="py-2.5 text-center font-mono text-[10px] font-bold text-stone-500 border-r border-[#7D6E23]/10 last:border-r-0">
+                              {i + 1}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <!-- 12 Month Rows -->
+                      {yearMatrix.months.map((m, idx) => {
+                        const rowHeight = Math.max(54, m.laneCount * 28 + 18);
+                        return (
+                          <div
+                            class:list={[
+                              'flex items-stretch border-b border-[#7D6E23]/15 last:border-b-0',
+                              idx % 2 === 0 ? 'bg-white' : 'bg-[#FDFBF7]',
+                            ]}
+                          >
+                            <!-- Sticky Month Label (Click -> Month View) -->
+                            <a
+                              href={`/studio/bookings?view=month&month=${m.monthParam}`}
+                              class="sticky left-0 z-20 w-[124px] shrink-0 px-3.5 py-2.5 bg-[#F5F3EC] hover:bg-[#F7BA1E]/20 border-r border-[#7D6E23]/20 flex flex-col justify-center transition group"
+                              title={`Open ${m.label} ${yearMatrix.year} month view`}
+                            >
+                              <div class="flex items-center justify-between gap-1">
+                                <span class="font-display text-xs font-black uppercase tracking-wider text-[#141613] group-hover:text-[#7D6E23]">
+                                  {m.short}
+                                </span>
+                                <i class="fa-solid fa-chevron-right text-[9px] text-stone-400 group-hover:text-[#7D6E23] transition"></i>
+                              </div>
+                              <span
+                                class:list={[
+                                  'font-mono text-[9.5px] mt-0.5 tabular-nums truncate',
+                                  m.stayCount + m.jobCount > 0 ? 'text-[#7D6E23] font-bold' : 'text-stone-400',
+                                ]}
+                              >
+                                {m.stayCount + m.jobCount === 0
+                                  ? 'Clear'
+                                  : [
+                                      m.stayCount > 0 ? `${m.stayCount}s` : '',
+                                      m.jobCount > 0 ? `${m.jobCount}j` : '',
+                                      m.peakTents > 0 ? `${m.peakTents}t` : '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                              </span>
+                            </a>
+
+                            <!-- 31-Day Track + Stacked Continuous Bars -->
+                            <div class="relative flex-1" style={`min-height:${rowHeight}px`}>
+                              <!-- Background Day Cells (Click any valid day -> Week View) -->
+                              <div class="absolute inset-0 grid grid-cols-[repeat(31,minmax(0,1fr))]">
+                                {m.days.map((d) =>
+                                  d.valid ? (
+                                    <a
+                                      href={`/studio/bookings?view=week&week=${d.weekIso}`}
+                                      title={`${d.iso} — click for Week view`}
+                                      class:list={[
+                                        'border-r border-[#7D6E23]/10 last:border-r-0 transition-colors hover:bg-[#F7BA1E]/18',
+                                        d.isToday
+                                          ? 'bg-[#F7BA1E]/25 ring-1 ring-inset ring-[#F7BA1E]'
+                                          : d.isWeekend
+                                            ? 'bg-[#EFE8DA]/55'
+                                            : '',
+                                      ]}
+                                    />
+                                  ) : (
+                                    <div class="border-r border-[#7D6E23]/10 last:border-r-0 bg-stone-200/45" />
+                                  ),
+                                )}
+                              </div>
+
+                              <!-- Continuous Event Bars -->
+                              {m.bars.map((bar) => {
+                                const leftPct = ((bar.startDay - 1) / 31) * 100;
+                                const widthPct = (bar.span / 31) * 100;
+                                const topPx = 9 + bar.lane * 28;
+                                const isStay = bar.kind === 'stay';
+                                return (
+                                  <button
+                                    type="button"
+                                    data-cal-kind={bar.kind}
+                                    data-ref={isStay ? bar.refOrId : undefined}
+                                    data-job-id={!isStay ? bar.refOrId : undefined}
+                                    title={bar.tooltip}
+                                    class:list={[
+                                      isStay ? 'rr-stay-peek text-[#141613]' : 'rr-job-peek text-white',
+                                      'absolute z-10 h-[23px] px-2 text-left text-[10.5px] font-display font-extrabold leading-none flex items-center truncate shadow-sm hover:brightness-110 hover:z-20 transition cursor-pointer',
+                                      bar.continuesLeft ? 'rounded-l-none' : 'rounded-l-md',
+                                      bar.continuesRight ? 'rounded-r-none' : 'rounded-r-md',
+                                    ]}
+                                    style={`left:calc(${leftPct.toFixed(4)}% + 1px); width:calc(${widthPct.toFixed(4)}% - 2px); top:${topPx}px; background:${bar.color};`}
+                                  >
+                                    <span class="truncate">{bar.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div class="px-4 py-2.5 bg-[#FAF7EE] border-t border-[#7D6E23]/15 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500">
+                    <span>Click any month label for Month view · click any day column for Week dispatch · click any bar to inspect.</span>
+                    <span class="font-mono text-[10px] text-[#7D6E23] font-bold uppercase">
+                      Weekend columns shaded
+                    </span>
+                  </div>
+                </section>
+              )}
+
+              {/* =========================================================
+                  VIEW 2: MONTH GRID VIEW (Upgraded with Ops Jobs + Week Drill-down)
+                  ========================================================= */}
+              {view === 'month' && (
+                <section class="studio-calendar rounded-3xl overflow-hidden shadow-sm border border-[#7D6E23]/20">
+                  <div class="grid grid-cols-7 border-b border-[#7D6E23]/15 text-[10px] uppercase tracking-widest text-stone-600 bg-[#EFE8DA]">
+                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                      <div class="px-2 py-2.5 text-center font-bold">{d}</div>
+                    ))}
+                  </div>
+
+                  <div class="grid grid-cols-7 auto-rows-fr bg-[#E7E1D4]">
+                    {calendar.days.map((day, idx) => (
+                      <div
+                        class:list={[
+                          'min-h-[10.5rem] sm:min-h-[12.5rem] border-r border-b border-[#7D6E23]/12 p-2 sm:p-2.5',
+                          !day.inMonth && 'opacity-40',
+                          day.isToday
+                            ? 'bg-[#F7BA1E]/15 ring-1 ring-inset ring-[#F7BA1E]'
+                            : day.isWeekend
+                              ? 'bg-[#DED6C4]/75'
+                              : 'bg-[#FDFBF7]',
+                        ]}
+                      >
+                        <div class="flex items-center justify-between gap-1 mb-2">
+                          <div class="flex items-center gap-1.5">
+                            <span
+                              class:list={[
+                                'text-xs font-bold',
+                                day.isToday
+                                  ? 'rounded-full bg-[#141613] text-[#F7BA1E] px-1.5 py-0.5'
+                                  : 'text-stone-600',
+                              ]}
+                            >
+                              {day.day}
+                            </span>
+                            {idx % 7 === 0 && day.weekIso && (
+                              <a
+                                href={`/studio/bookings?view=week&week=${day.weekIso}`}
+                                class="font-mono text-[9px] font-bold uppercase text-[#7D6E23] hover:underline"
+                                title="Open Week dispatch view"
+                              >
+                                Wk ›
+                              </a>
+                            )}
+                          </div>
+                          {day.stays.length + (day.jobs?.length || 0) > 0 && (
+                            <span class="text-[10px] font-mono text-[#7D6E23] font-bold">
+                              {day.stays.length + (day.jobs?.length || 0)}
+                            </span>
+                          )}
+                        </div>
+
+                        <div class="space-y-1.5">
+                          {(day.jobs || []).map((job) => (
+                            <button
+                              type="button"
+                              data-cal-kind="job"
+                              data-job-id={job.id}
+                              class="rr-job-peek w-full text-left rounded-xl px-2.5 py-2 text-white leading-tight hover:brightness-110 transition shadow-sm"
+                              style={`background:${job.color}`}
+                              title={job.tooltip}
+                            >
+                              <span class="block text-[9px] font-mono uppercase tracking-wider text-[#F7BA1E] font-bold">
+                                {job.typeLabel} · {job.stageLabel}
+                              </span>
+                              <span class="block text-xs font-black truncate mt-0.5">{job.shortLabel}</span>
+                            </button>
+                          ))}
+
+                          {day.stays.slice(0, 2).map((stay) => (
+                            <button
+                              type="button"
+                              data-cal-kind="stay"
+                              class="rr-stay-peek w-full text-left rounded-xl px-2.5 py-2 text-[#111111] leading-tight hover:brightness-105 transition shadow-sm"
+                              style={`background:${STAY_YELLOW}`}
+                              title={stay.title}
+                              data-ref={stay.ref}
+                            >
+                              <span class="block text-xs font-black truncate">{stay.name}</span>
+                              <span class="block text-[10px] font-bold opacity-80 truncate mt-0.5">
+                                {stay.tent} · {stay.guests}g · {stay.delivery ? 'Delivery' : 'DIY'}
+                              </span>
+                            </button>
+                          ))}
+                          {day.stays.length > 2 && (
+                            <a
+                              href={`/studio/bookings?view=week&week=${day.weekIso || weekIso}`}
+                              class="block text-[10px] text-[#7D6E23] pl-1 font-bold hover:underline"
+                            >
+                              +{day.stays.length - 2} more stays →
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* =========================================================
+                  VIEW 3: 7-DAY WEEK DISPATCH VIEW
+                  ========================================================= */}
+              {view === 'week' && (
+                <section
+                  class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-3"
+                  aria-label={`Week of ${weekCalendar.label}`}
+                >
+                  {weekCalendar.days.map((wd) => (
                     <div
                       class:list={[
-                        'min-h-[11rem] sm:min-h-[14rem] border-r border-b border-[#7D6E23]/12 p-2 sm:p-2.5',
-                        !day.inMonth && 'opacity-40',
-                        day.stays.length > 0 ? 'bg-[#DED6C4]' : 'bg-[#E7E1D4]',
+                        'rounded-3xl border p-3.5 flex flex-col min-h-[340px] shadow-sm',
+                        wd.isToday
+                          ? 'bg-[#F7BA1E]/12 border-[#F7BA1E] ring-1 ring-[#F7BA1E]'
+                          : wd.isWeekend
+                            ? 'bg-[#F5F3EC] border-[#7D6E23]/20'
+                            : 'bg-white border-stone-200',
                       ]}
                     >
-                      <div class="flex items-center justify-between gap-1 mb-2">
-                        <span class="text-xs font-bold text-stone-600">{day.day}</span>
-                        {day.stays.length > 0 && (
-                          <span class="text-[10px] font-mono text-[#7D6E23] font-bold">{day.stays.length}</span>
-                        )}
+                      <div class="pb-2.5 mb-2.5 border-b border-stone-200/80">
+                        <div class="flex items-center justify-between">
+                          <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">
+                            {wd.dowShort}
+                          </span>
+                          {wd.isToday && (
+                            <span class="rounded-full bg-[#141613] text-[#F7BA1E] px-2 py-0.5 font-mono text-[9px] font-bold uppercase">
+                              Today
+                            </span>
+                          )}
+                        </div>
+                        <p class="font-display text-base font-black text-[#141613] mt-0.5">{wd.dateLabel}</p>
+                        <p class="font-mono text-[10px] text-stone-500 mt-0.5 tabular-nums">
+                          {wd.totalTents} {wd.totalTents === 1 ? 'tent' : 'tents'}
+                          {wd.kitCount > 0 && <> · {wd.kitCount} kit</>}
+                        </p>
                       </div>
-                      <div class="space-y-2">
-                        {day.stays.slice(0, 2).map((stay) => (
+
+                      <div class="space-y-2 flex-1">
+                        {wd.jobs.map(({ chip, role }) => (
                           <button
                             type="button"
-                            class="rr-stay-peek w-full text-left rounded-xl px-2.5 py-2.5 text-[#111111] leading-tight hover:brightness-105 transition shadow-sm"
-                            style={`background:${STAY_YELLOW}`}
-                            title={stay.title}
-                            data-ref={stay.ref}
+                            data-cal-kind="job"
+                            data-job-id={chip.id}
+                            title={chip.tooltip}
+                            class="rr-job-peek w-full text-left rounded-2xl p-2.5 text-white shadow-sm hover:brightness-110 transition"
+                            style={`background:${chip.color}`}
                           >
-                            <span class="block text-xs sm:text-sm font-black truncate">{stay.name}</span>
-                            <span class="block text-[10px] sm:text-[11px] font-bold opacity-80 truncate mt-0.5">
-                              {stay.tent} · {stay.guests}g · {stay.delivery ? 'Delivery' : 'DIY'}
+                            <span class="block font-mono text-[9px] font-bold uppercase tracking-wider text-[#F7BA1E]">
+                              {role} · {chip.stageLabel}
                             </span>
-                            <span class="mt-1.5 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold opacity-90">
-                              <span class="inline-flex gap-1">
-                                {stay.icons.map((icon) => (
-                                  <i class={`fa-solid ${icon}`}></i>
-                                ))}
-                              </span>
-                              <span class="truncate">{stay.kitUnits} kit</span>
+                            <span class="block font-display text-xs font-extrabold leading-snug mt-0.5">
+                              {chip.shortLabel}
+                            </span>
+                            {chip.venue && (
+                              <span class="block text-[10px] text-stone-200 truncate mt-0.5">{chip.venue}</span>
+                            )}
+                          </button>
+                        ))}
+
+                        {wd.stays.map(({ chip, role }) => (
+                          <button
+                            type="button"
+                            data-cal-kind="stay"
+                            data-ref={chip.ref}
+                            title={chip.title}
+                            class="rr-stay-peek w-full text-left rounded-2xl p-2.5 text-[#141613] shadow-sm hover:brightness-105 transition"
+                            style={`background:${STAY_YELLOW}`}
+                          >
+                            <span class="block font-mono text-[9px] font-bold uppercase tracking-wider opacity-75">
+                              {role} · {chip.delivery ? 'Delivery' : 'DIY'}
+                            </span>
+                            <span class="block font-display text-xs font-black leading-snug mt-0.5 truncate">
+                              {chip.name}
+                            </span>
+                            <span class="block text-[10px] font-semibold opacity-85 mt-0.5 truncate">
+                              {chip.tent} · {chip.guests}g · {chip.kitUnits} kit
                             </span>
                           </button>
                         ))}
-                        {day.stays.length > 2 && (
-                          <p class="text-[10px] text-stone-600 pl-1 font-semibold">+{day.stays.length - 2} more</p>
+
+                        {wd.jobs.length === 0 && wd.stays.length === 0 && (
+                          <p class="text-[11px] text-stone-400 italic py-4 text-center">Clear</p>
                         )}
                       </div>
                     </div>
                   ))}
-                </div>
-              </section>
+                </section>
+              )}
 
               <section id="stays-desk">
                 <div class="flex flex-col gap-4 mb-4">
@@ -476,11 +908,13 @@ const STAY_YELLOW = '#F7BA1E';
   </div>
 
   <script id="stay-peek-data" type="application/json" is:inline set:html={JSON.stringify(peekMap)}></script>
+  <script id="job-peek-data" type="application/json" is:inline set:html={JSON.stringify(jobPeekMap)}></script>
   <script id="ops-search-data" type="application/json" is:inline set:html={JSON.stringify(searchIndex)}></script>
 </StudioLayout>
 
 <script>
   const peekData = JSON.parse(document.getElementById('stay-peek-data')?.textContent || '{}');
+  const jobPeekData = JSON.parse(document.getElementById('job-peek-data')?.textContent || '{}');
   const searchDocs = JSON.parse(document.getElementById('ops-search-data')?.textContent || '[]');
   const overlay = document.getElementById('stay-peek');
 
@@ -532,7 +966,49 @@ const STAY_YELLOW = '#F7BA1E';
       balance.classList.add('hidden');
     }
 
+    document.getElementById('peek-open').textContent = 'Open full booking';
     document.getElementById('peek-open').setAttribute('href', `/studio/bookings/${encodeURIComponent(data.ref)}`);
+
+    overlay.classList.remove('hidden');
+    overlay.classList.add('flex');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function openJobPeek(jobId) {
+    const data = jobPeekData[jobId];
+    if (!data || !overlay) return;
+
+    document.getElementById('peek-ref').textContent = `${data.typeLabel} · ${data.id}`;
+    document.getElementById('peek-name').textContent = data.title;
+    document.getElementById('peek-contact').textContent = data.client;
+    document.getElementById('peek-dates').textContent = `${data.startIso} → ${data.endIso}`;
+    document.getElementById('peek-guests').textContent = `${data.guests || 0} guests · ${data.tents} tent${data.tents === 1 ? '' : 's'}`;
+    document.getElementById('peek-tent').textContent = `${data.tents} tent${data.tents === 1 ? '' : 's'} allocated`;
+    document.getElementById('peek-bedding').textContent = `Quote £${Math.round(data.quoteTotal || 0).toLocaleString('en-GB')} · Paid £${Math.round(data.paidToDate || 0).toLocaleString('en-GB')}`;
+    document.getElementById('peek-location').textContent = data.venue || 'Venue TBC';
+    document.getElementById('peek-kit-total').textContent = `Ops Job`;
+    document.getElementById('peek-fulfillment').textContent = data.confirmed ? 'Confirmed Village' : 'Pipeline Job';
+    document.getElementById('peek-accent').style.background = data.confirmed ? '#4F571A' : '#7D6E23';
+
+    const status = document.getElementById('peek-status');
+    status.textContent = data.stageLabel;
+    status.className = 'text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full ';
+    status.className += data.confirmed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
+
+    const kit = document.getElementById('peek-kit');
+    kit.innerHTML = `<span class="inline-flex items-center gap-1.5 rounded-full bg-stone-50 border border-stone-200 px-2.5 py-1 text-[11px] text-stone-700"><i class="fa-solid fa-campground text-[#4F571A]"></i>${data.tents} tents</span><span class="inline-flex items-center gap-1.5 rounded-full bg-stone-50 border border-stone-200 px-2.5 py-1 text-[11px] text-stone-700"><i class="fa-solid fa-calendar-day text-[#7D6E23]"></i>Arrival ${data.arrivalIso}</span>`;
+
+    const balance = document.getElementById('peek-balance');
+    if (data.stillToCollect > 0.01) {
+      balance.textContent = `£${Math.round(data.stillToCollect).toLocaleString('en-GB')} still to collect`;
+      balance.classList.remove('hidden');
+    } else {
+      balance.classList.add('hidden');
+    }
+
+    document.getElementById('peek-open').textContent = 'Open full job workspace';
+    document.getElementById('peek-open').setAttribute('href', data.url);
 
     overlay.classList.remove('hidden');
     overlay.classList.add('flex');
@@ -542,6 +1018,28 @@ const STAY_YELLOW = '#F7BA1E';
 
   document.querySelectorAll('.rr-stay-peek').forEach((el) => {
     el.addEventListener('click', () => openPeek(el.getAttribute('data-ref')));
+  });
+  document.querySelectorAll('.rr-job-peek').forEach((el) => {
+    el.addEventListener('click', () => openJobPeek(el.getAttribute('data-job-id')));
+  });
+
+  // Source filter pills (All / Guest Stays / Ops Jobs)
+  const sourceBtns = Array.from(document.querySelectorAll('[data-cal-source]'));
+  sourceBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-cal-source') || 'all';
+      sourceBtns.forEach((other) => {
+        const active = other === btn;
+        other.classList.toggle('bg-[#F7BA1E]', active);
+        other.classList.toggle('text-[#141613]', active);
+        other.classList.toggle('bg-[#1E221C]', !active);
+        other.classList.toggle('text-stone-300', !active);
+      });
+      document.querySelectorAll('[data-cal-kind]').forEach((item) => {
+        const kind = item.getAttribute('data-cal-kind');
+        item.classList.toggle('hidden', mode !== 'all' && kind !== mode);
+      });
+    });
   });
   document.getElementById('peek-close')?.addEventListener('click', closePeek);
   document.getElementById('peek-dismiss')?.addEventListener('click', closePeek);

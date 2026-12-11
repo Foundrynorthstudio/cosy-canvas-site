@@ -1,6 +1,8 @@
 import type { BookingRecord } from './booking';
 import { deriveBookingStatus, isDiyFulfillment, statusLabel } from './booking';
 import { buildKitManifest } from './booking-kit';
+import { formatGbp, jobFinancials, todayIso as opsTodayIso } from './ops-metrics';
+import { JOB_STAGES, JOB_TYPES, labelFor, type OpsJob, type OpsStore } from './ops-types';
 
 export type FleetKey =
   | 'tents4'
@@ -44,11 +46,35 @@ export interface CalendarStayChip {
   title: string;
 }
 
+export interface CalendarJobChip {
+  id: string;
+  title: string;
+  shortLabel: string;
+  client: string;
+  stage: string;
+  stageLabel: string;
+  type: string;
+  typeLabel: string;
+  confirmed: boolean;
+  tents: number;
+  guests: number;
+  startIso: string;
+  endIso: string;
+  venue: string;
+  quoteFormatted: string;
+  color: string;
+  tooltip: string;
+}
+
 export interface CalendarDay {
   iso: string;
   day: number;
   inMonth: boolean;
+  isWeekend?: boolean;
+  isToday?: boolean;
+  weekIso?: string;
   stays: CalendarStayChip[];
+  jobs?: CalendarJobChip[];
   demand: Partial<Record<FleetKey, number>>;
 }
 
@@ -63,6 +89,7 @@ export interface OpsCalendar {
   tentMetrics: FleetMetric[];
   addonMetrics: FleetMetric[];
   stayCount: number;
+  jobCount?: number;
 }
 
 const FLEET_META: Record<FleetKey, { label: string; icon: string; core?: boolean }> = {
@@ -253,11 +280,17 @@ function monthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
-export function buildOpsCalendar(bookings: BookingRecord[], year: number, month: number): OpsCalendar {
+export function buildOpsCalendar(
+  bookings: BookingRecord[],
+  year: number,
+  month: number,
+  opsStore?: OpsStore,
+): OpsCalendar {
   const first = new Date(year, month - 1, 1);
   const last = new Date(year, month, 0);
   const startPad = (first.getDay() + 6) % 7; // Monday-first
   const label = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const today = opsTodayIso();
 
   const prevDate = new Date(year, month - 2, 1);
   const nextDate = new Date(year, month, 1);
@@ -267,6 +300,11 @@ export function buildOpsCalendar(bookings: BookingRecord[], year: number, month:
     const outEnd = parseIso(booking.checkoutDate);
     return inStart <= last && outEnd > first;
   });
+
+  const jobChips = opsStore ? buildJobChips(opsStore, bookings) : [];
+  const monthStartIso = toIso(first);
+  const monthEndIso = toIso(last);
+  const activeJobs = jobChips.filter((j) => j.startIso <= monthEndIso && j.endIso >= monthStartIso);
 
   const colorByRef = new Map<string, string>();
   active.forEach((booking, index) => {
@@ -320,16 +358,22 @@ export function buildOpsCalendar(bookings: BookingRecord[], year: number, month:
     date.setDate(gridStart.getDate() + i);
     const iso = toIso(date);
     const inMonth = date.getMonth() === month - 1;
+    const dow = date.getDay();
     const stays = active
       .filter((booking) => booking.checkinDate <= iso && iso < booking.checkoutDate)
       .map((booking) =>
         bookingStayChip(booking, colorByRef.get(booking.bookingRef) || STAY_COLORS[0]),
       );
+    const jobs = activeJobs.filter((j) => j.startIso <= iso && iso <= j.endIso);
     days.push({
       iso,
       day: date.getDate(),
       inMonth,
+      isWeekend: dow === 0 || dow === 6,
+      isToday: iso === today,
+      weekIso: mondayOfIso(iso),
       stays,
+      jobs,
       demand: demandByDay.get(iso) || {},
     });
     if (date > last && date.getDay() === 0 && days.length >= 35) break;
@@ -346,6 +390,7 @@ export function buildOpsCalendar(bookings: BookingRecord[], year: number, month:
     tentMetrics,
     addonMetrics,
     stayCount: active.length,
+    jobCount: activeJobs.length,
   };
 }
 
@@ -605,6 +650,592 @@ export function buildYearCapacity(bookings: BookingRecord[], year: number): Year
     peakMonth,
     peakGuestNights: Math.max(...guestNights),
     totalGuestNights: guestNights.reduce((sum, n) => sum + n, 0),
+  };
+}
+
+// =========================================================
+// Unified Year Matrix, Month Ops Jobs & Week Dispatch Engine
+// =========================================================
+
+export type CalendarViewMode = 'year' | 'month' | 'week';
+
+export interface ParsedCalendarQuery {
+  view: CalendarViewMode;
+  year: number;
+  month: number; // 1-12
+  weekIso: string; // Monday YYYY-MM-DD
+}
+
+const JOB_CONFIRMED_COLOR = '#4F571A';
+const JOB_PIPELINE_COLOR = '#7D6E23';
+
+function addDaysIso(iso: string, days: number): string {
+  const date = parseIso(iso);
+  date.setDate(date.getDate() + days);
+  return toIso(date);
+}
+
+/** Return the Monday (YYYY-MM-DD) of the week containing `iso`. */
+export function mondayOfIso(iso: string): string {
+  const date = parseIso(iso);
+  const diff = (date.getDay() + 6) % 7;
+  date.setDate(date.getDate() - diff);
+  return toIso(date);
+}
+
+export function parseCalendarQuery(
+  params: URLSearchParams,
+  fallback = new Date(),
+): ParsedCalendarQuery {
+  const rawView = params.get('view');
+  const rawYear = params.get('year');
+  const rawMonth = params.get('month');
+  const rawWeek = params.get('week');
+
+  let view: CalendarViewMode = 'year';
+  if (rawView === 'year' || rawView === 'month' || rawView === 'week') {
+    view = rawView;
+  } else if (rawWeek && /^\d{4}-\d{2}-\d{2}$/.test(rawWeek)) {
+    view = 'week';
+  } else if (rawMonth && /^\d{4}-\d{2}$/.test(rawMonth)) {
+    view = 'month';
+  }
+
+  let year = fallback.getFullYear();
+  let month = fallback.getMonth() + 1;
+  let weekIso = mondayOfIso(toIso(fallback));
+
+  if (rawYear && /^\d{4}$/.test(rawYear)) {
+    year = Number(rawYear);
+  }
+  if (rawMonth && /^\d{4}-\d{2}$/.test(rawMonth)) {
+    const parsed = parseMonthParam(rawMonth, fallback);
+    year = parsed.year;
+    month = parsed.month;
+    if (!rawWeek) weekIso = mondayOfIso(`${year}-${String(month).padStart(2, '0')}-01`);
+  }
+  if (rawWeek && /^\d{4}-\d{2}-\d{2}$/.test(rawWeek)) {
+    weekIso = mondayOfIso(rawWeek);
+    const d = parseIso(weekIso);
+    if (!rawYear && !rawMonth) {
+      year = d.getFullYear();
+      month = d.getMonth() + 1;
+    }
+  }
+
+  return { view, year, month, weekIso };
+}
+
+function resolveJobRange(job: OpsJob): { startIso: string; endIso: string } | null {
+  const anchor = job.setupDate || job.arrivalDate;
+  if (!anchor || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return null;
+  const arrival = job.arrivalDate && /^\d{4}-\d{2}-\d{2}$/.test(job.arrivalDate) ? job.arrivalDate : anchor;
+  const endCandidate =
+    job.departureDate && /^\d{4}-\d{2}-\d{2}$/.test(job.departureDate) && job.departureDate >= anchor
+      ? job.departureDate
+      : addDaysIso(arrival, 1);
+  return { startIso: anchor, endIso: endCandidate };
+}
+
+function cleanJobShortLabel(title: string, tents: number): string {
+  const stripped = title.replace(/^\d{4}-\d{2}\s+/, '').trim();
+  const base = stripped.length > 22 ? `${stripped.slice(0, 21)}…` : stripped;
+  return tents > 0 ? `${base} · ${tents}t` : base;
+}
+
+export function buildJobChips(opsStore: OpsStore, bookings: BookingRecord[]): CalendarJobChip[] {
+  const clientById = new Map(opsStore.clients.map((c) => [c.id, c.name]));
+  const chips: CalendarJobChip[] = [];
+
+  for (const job of opsStore.jobs) {
+    if (job.stage === 'lost') continue;
+    const range = resolveJobRange(job);
+    if (!range) continue;
+    const fin = jobFinancials(opsStore, job, bookings);
+    const confirmed = job.stage === 'confirmed' || job.stage === 'closed';
+    const client = clientById.get(job.clientId) || 'Unassigned client';
+    const stageLabel = labelFor(JOB_STAGES, job.stage);
+    const typeLabel = labelFor(JOB_TYPES, job.type);
+    const quoteFormatted = formatGbp(fin.quoteTotal);
+
+    chips.push({
+      id: job.id,
+      title: job.title,
+      shortLabel: cleanJobShortLabel(job.title, fin.tents),
+      client,
+      stage: job.stage,
+      stageLabel,
+      type: job.type,
+      typeLabel,
+      confirmed,
+      tents: fin.tents,
+      guests: job.guests || 0,
+      startIso: range.startIso,
+      endIso: range.endIso,
+      venue: job.venue || '',
+      quoteFormatted,
+      color: confirmed ? JOB_CONFIRMED_COLOR : JOB_PIPELINE_COLOR,
+      tooltip: [
+        job.title,
+        `${typeLabel} (${stageLabel})`,
+        `${range.startIso} → ${range.endIso}`,
+        fin.tents > 0 ? `${fin.tents} tents` : '',
+        job.venue || '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
+  }
+
+  return chips.sort((a, b) => a.startIso.localeCompare(b.startIso));
+}
+
+export interface JobPeekSummary {
+  id: string;
+  title: string;
+  client: string;
+  stage: string;
+  stageLabel: string;
+  typeLabel: string;
+  confirmed: boolean;
+  startIso: string;
+  arrivalIso: string;
+  endIso: string;
+  venue: string;
+  tents: number;
+  guests: number;
+  quoteTotal: number;
+  paidToDate: number;
+  stillToCollect: number;
+  url: string;
+}
+
+export function buildJobPeekMap(
+  opsStore: OpsStore,
+  bookings: BookingRecord[],
+): Record<string, JobPeekSummary> {
+  const clientById = new Map(opsStore.clients.map((c) => [c.id, c.name]));
+  const map: Record<string, JobPeekSummary> = {};
+
+  for (const job of opsStore.jobs) {
+    if (job.stage === 'lost') continue;
+    const range = resolveJobRange(job);
+    if (!range) continue;
+    const fin = jobFinancials(opsStore, job, bookings);
+    map[job.id] = {
+      id: job.id,
+      title: job.title,
+      client: clientById.get(job.clientId) || 'Unassigned client',
+      stage: job.stage,
+      stageLabel: labelFor(JOB_STAGES, job.stage),
+      typeLabel: labelFor(JOB_TYPES, job.type),
+      confirmed: job.stage === 'confirmed' || job.stage === 'closed',
+      startIso: range.startIso,
+      arrivalIso: job.arrivalDate || range.startIso,
+      endIso: range.endIso,
+      venue: job.venue || '',
+      tents: fin.tents,
+      guests: job.guests || 0,
+      quoteTotal: fin.quoteTotal,
+      paidToDate: fin.paidToDate,
+      stillToCollect: fin.stillToCollect,
+      url: `/studio/ops/jobs/${encodeURIComponent(job.id)}`,
+    };
+  }
+  return map;
+}
+
+export interface YearMatrixDay {
+  day: number; // 1-31
+  valid: boolean;
+  iso: string;
+  isWeekend: boolean;
+  isToday: boolean;
+  weekIso: string;
+}
+
+export interface YearMatrixBar {
+  id: string;
+  kind: 'stay' | 'job';
+  label: string;
+  tooltip: string;
+  startDay: number; // 1-31
+  endDay: number; // 1-31 (inclusive)
+  span: number;
+  lane: number; // 0-indexed
+  continuesLeft: boolean;
+  continuesRight: boolean;
+  color: string;
+  confirmed?: boolean;
+  tents: number;
+  refOrId: string;
+}
+
+export interface YearMatrixMonth {
+  month: number; // 1-12
+  label: string;
+  short: string;
+  monthParam: string; // YYYY-MM
+  daysInMonth: number;
+  days: YearMatrixDay[];
+  bars: YearMatrixBar[];
+  laneCount: number;
+  stayCount: number;
+  jobCount: number;
+  peakTents: number;
+}
+
+export interface YearMatrixCalendar {
+  year: number;
+  prevYear: number;
+  nextYear: number;
+  months: YearMatrixMonth[];
+  totalStays: number;
+  totalJobs: number;
+  peakTents: number;
+  availableYears: number[];
+}
+
+interface RawBar {
+  id: string;
+  kind: 'stay' | 'job';
+  label: string;
+  tooltip: string;
+  startIso: string;
+  endIso: string; // inclusive last day shown on bar
+  color: string;
+  confirmed?: boolean;
+  tents: number;
+  refOrId: string;
+}
+
+function totalTentsForBooking(booking: BookingRecord): number {
+  const t = tentSizeCounts(booking.tentType);
+  return Math.max(1, t.tents4 + t.tents5 + t.tents6);
+}
+
+export function buildYearMatrixCalendar(
+  bookings: BookingRecord[],
+  opsStore: OpsStore,
+  year: number,
+  today = opsTodayIso(),
+): YearMatrixCalendar {
+  const labels = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const shorts = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  const jobChips = buildJobChips(opsStore, bookings);
+
+  // Collect all years present in data so the UI can surface quick-jump year pills
+  const yearSet = new Set<number>([year, parseIso(today).getFullYear()]);
+  bookings.forEach((b) => {
+    if (b.checkinDate) yearSet.add(parseIso(b.checkinDate).getFullYear());
+    if (b.checkoutDate) yearSet.add(parseIso(b.checkoutDate).getFullYear());
+  });
+  jobChips.forEach((j) => {
+    yearSet.add(parseIso(j.startIso).getFullYear());
+    yearSet.add(parseIso(j.endIso).getFullYear());
+  });
+  const availableYears = [...yearSet].filter((y) => Number.isFinite(y) && y >= 2024 && y <= 2035).sort((a, b) => a - b);
+
+  const rawBars: RawBar[] = [];
+
+  for (const booking of bookings) {
+    if (!booking.checkinDate || !booking.checkoutDate) continue;
+    const lastNightIso = addDaysIso(booking.checkoutDate, -1);
+    const endIso = lastNightIso >= booking.checkinDate ? lastNightIso : booking.checkinDate;
+    const firstName = booking.customerName.split(' ')[0] || booking.customerName;
+    const tent = shortTent(booking.tentType);
+    const tents = totalTentsForBooking(booking);
+    rawBars.push({
+      id: `stay:${booking.bookingRef}`,
+      kind: 'stay',
+      label: `${firstName} · ${tent}`,
+      tooltip: `${booking.customerName} · ${tent} · ${booking.guests}g · ${booking.checkinDate} → ${booking.checkoutDate}`,
+      startIso: booking.checkinDate,
+      endIso,
+      color: STAY_COLOR,
+      tents,
+      refOrId: booking.bookingRef,
+    });
+  }
+
+  for (const job of jobChips) {
+    rawBars.push({
+      id: `job:${job.id}`,
+      kind: 'job',
+      label: job.shortLabel,
+      tooltip: job.tooltip,
+      startIso: job.startIso,
+      endIso: job.endIso,
+      color: job.color,
+      confirmed: job.confirmed,
+      tents: job.tents,
+      refOrId: job.id,
+    });
+  }
+
+  const seenStaysInYear = new Set<string>();
+  const seenJobsInYear = new Set<string>();
+  let yearPeakTents = 0;
+
+  const months: YearMatrixMonth[] = [];
+
+  for (let m = 1; m <= 12; m++) {
+    const daysInMonth = new Date(year, m, 0).getDate();
+    const monthStartIso = `${year}-${String(m).padStart(2, '0')}-01`;
+    const monthEndIso = `${year}-${String(m).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+
+    const days: YearMatrixDay[] = Array.from({ length: 31 }, (_, idx) => {
+      const day = idx + 1;
+      if (day > daysInMonth) {
+        return { day, valid: false, iso: '', isWeekend: false, isToday: false, weekIso: '' };
+      }
+      const iso = `${year}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dow = new Date(year, m - 1, day).getDay();
+      return {
+        day,
+        valid: true,
+        iso,
+        isWeekend: dow === 0 || dow === 6,
+        isToday: iso === today,
+        weekIso: mondayOfIso(iso),
+      };
+    });
+
+    // Clip all bars overlapping this month
+    const overlapping = rawBars
+      .filter((bar) => bar.startIso <= monthEndIso && bar.endIso >= monthStartIso)
+      .map((bar) => {
+        const clippedStart = bar.startIso < monthStartIso ? monthStartIso : bar.startIso;
+        const clippedEnd = bar.endIso > monthEndIso ? monthEndIso : bar.endIso;
+        const startDay = Number(clippedStart.slice(8, 10));
+        const endDay = Number(clippedEnd.slice(8, 10));
+        return {
+          ...bar,
+          startDay,
+          endDay,
+          span: Math.max(1, endDay - startDay + 1),
+          continuesLeft: bar.startIso < monthStartIso,
+          continuesRight: bar.endIso > monthEndIso,
+        };
+      })
+      .sort((a, b) => a.startDay - b.startDay || b.span - a.span || a.label.localeCompare(b.label));
+
+    // Greedy interval lane packing so overlapping bars stack cleanly
+    const laneEndDay: number[] = [];
+    const bars: YearMatrixBar[] = [];
+    const tentsPerDay = new Array<number>(daysInMonth + 1).fill(0);
+    const monthStays = new Set<string>();
+    const monthJobs = new Set<string>();
+
+    for (const item of overlapping) {
+      let lane = laneEndDay.findIndex((end) => end < item.startDay);
+      if (lane === -1) {
+        lane = laneEndDay.length;
+        laneEndDay.push(item.endDay);
+      } else {
+        laneEndDay[lane] = item.endDay;
+      }
+
+      if (item.kind === 'stay') {
+        monthStays.add(item.refOrId);
+        seenStaysInYear.add(item.refOrId);
+      } else {
+        monthJobs.add(item.refOrId);
+        seenJobsInYear.add(item.refOrId);
+      }
+
+      for (let d = item.startDay; d <= item.endDay; d++) {
+        tentsPerDay[d] += item.tents;
+      }
+
+      bars.push({
+        id: `${item.id}:${m}`,
+        kind: item.kind,
+        label: item.label,
+        tooltip: item.tooltip,
+        startDay: item.startDay,
+        endDay: item.endDay,
+        span: item.span,
+        lane,
+        continuesLeft: item.continuesLeft,
+        continuesRight: item.continuesRight,
+        color: item.color,
+        confirmed: item.confirmed,
+        tents: item.tents,
+        refOrId: item.refOrId,
+      });
+    }
+
+    const peakTents = Math.max(0, ...tentsPerDay);
+    yearPeakTents = Math.max(yearPeakTents, peakTents);
+
+    months.push({
+      month: m,
+      label: labels[m - 1],
+      short: shorts[m - 1],
+      monthParam: monthKey(year, m),
+      daysInMonth,
+      days,
+      bars,
+      laneCount: Math.max(1, laneEndDay.length),
+      stayCount: monthStays.size,
+      jobCount: monthJobs.size,
+      peakTents,
+    });
+  }
+
+  return {
+    year,
+    prevYear: year - 1,
+    nextYear: year + 1,
+    months,
+    totalStays: seenStaysInYear.size,
+    totalJobs: seenJobsInYear.size,
+    peakTents: yearPeakTents,
+    availableYears,
+  };
+}
+
+export interface WeekStayItem {
+  chip: CalendarStayChip;
+  role: 'Check-in' | 'On site' | 'Check-out';
+}
+
+export interface WeekJobItem {
+  chip: CalendarJobChip;
+  role: 'Setup' | 'Arrival' | 'On site' | 'Strike';
+}
+
+export interface WeekCalendarDay {
+  iso: string;
+  dowShort: string;
+  dateLabel: string;
+  isWeekend: boolean;
+  isToday: boolean;
+  stays: WeekStayItem[];
+  jobs: WeekJobItem[];
+  totalTents: number;
+  kitCount: number;
+}
+
+export interface WeekCalendar {
+  startIso: string;
+  endIso: string;
+  label: string;
+  prevWeekIso: string;
+  nextWeekIso: string;
+  monthParam: string;
+  year: number;
+  days: WeekCalendarDay[];
+  stayCount: number;
+  jobCount: number;
+  peakTents: number;
+}
+
+export function buildWeekCalendar(
+  bookings: BookingRecord[],
+  opsStore: OpsStore,
+  anchorIso: string,
+  today = opsTodayIso(),
+): WeekCalendar {
+  const startIso = mondayOfIso(anchorIso);
+  const endIso = addDaysIso(startIso, 6);
+  const prevWeekIso = addDaysIso(startIso, -7);
+  const nextWeekIso = addDaysIso(startIso, 7);
+
+  const startDate = parseIso(startIso);
+  const endDate = parseIso(endIso);
+  const startFmt = startDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const endFmt = endDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const label = `${startFmt} – ${endFmt}`;
+
+  const jobChips = buildJobChips(opsStore, bookings);
+  const jobById = new Map(opsStore.jobs.map((j) => [j.id, j]));
+  const dowLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  const seenStays = new Set<string>();
+  const seenJobs = new Set<string>();
+  let peakTents = 0;
+
+  const days: WeekCalendarDay[] = Array.from({ length: 7 }, (_, i) => {
+    const iso = addDaysIso(startIso, i);
+    const d = parseIso(iso);
+    const dateLabel = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const isWeekend = i >= 5;
+
+    const stays: WeekStayItem[] = [];
+    let stayTents = 0;
+    let kitCount = 0;
+
+    for (const booking of bookings) {
+      if (booking.checkinDate <= iso && iso <= booking.checkoutDate) {
+        const role: WeekStayItem['role'] =
+          iso === booking.checkinDate
+            ? 'Check-in'
+            : iso === booking.checkoutDate
+              ? 'Check-out'
+              : 'On site';
+        const chip = bookingStayChip(booking, STAY_COLOR);
+        stays.push({ chip, role });
+        seenStays.add(booking.bookingRef);
+        if (role !== 'Check-out') {
+          stayTents += totalTentsForBooking(booking);
+          kitCount += chip.kitUnits;
+        }
+      }
+    }
+
+    const jobs: WeekJobItem[] = [];
+    let jobTents = 0;
+    for (const chip of jobChips) {
+      if (chip.startIso <= iso && iso <= chip.endIso) {
+        const raw = jobById.get(chip.id);
+        let role: WeekJobItem['role'] = 'On site';
+        if (raw?.setupDate && iso === raw.setupDate && iso !== raw.arrivalDate) {
+          role = 'Setup';
+        } else if (iso === (raw?.arrivalDate || chip.startIso)) {
+          role = 'Arrival';
+        } else if (iso === chip.endIso && chip.endIso !== chip.startIso) {
+          role = 'Strike';
+        }
+        jobs.push({ chip, role });
+        seenJobs.add(chip.id);
+        jobTents += chip.tents;
+      }
+    }
+
+    const totalTents = stayTents + jobTents;
+    peakTents = Math.max(peakTents, totalTents);
+
+    return {
+      iso,
+      dowShort: dowLabels[i],
+      dateLabel,
+      isWeekend,
+      isToday: iso === today,
+      stays,
+      jobs,
+      totalTents,
+      kitCount,
+    };
+  });
+
+  return {
+    startIso,
+    endIso,
+    label,
+    prevWeekIso,
+    nextWeekIso,
+    monthParam: monthKey(startDate.getFullYear(), startDate.getMonth() + 1),
+    year: startDate.getFullYear(),
+    days,
+    stayCount: seenStays.size,
+    jobCount: seenJobs.size,
+    peakTents,
   };
 }
 
