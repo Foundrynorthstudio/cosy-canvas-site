@@ -1,5 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { getWebsiteSettings, whatsappUrl } from '../lib/website-settings';
+
+const whatsappHref = whatsappUrl(await getWebsiteSettings(), 'Hi! I have a question from your FAQs.');
 
 const faqs = [
   {
@@ -98,6 +101,12 @@ const faqSchema = {
           Our team is happy to help with bespoke pitch coordination, campsite recommendations, or event planning across Scotland.
         </p>
         <div class="pt-2 flex flex-wrap justify-center gap-3">
+          {whatsappHref && (
+            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-md bg-[#25D366] hover:bg-[#1ebe5a] text-[#111111] font-display font-bold text-xs uppercase tracking-wider px-6 py-3 transition">
+              <i class="fa-brands fa-whatsapp text-sm"></i>
+              <span>Chat on WhatsApp</span>
+            </a>
+          )}
           <a href="mailto:hello@cosycanvasco.com" class="btn-expedition text-xs px-6 py-3">
             <i class="fa-solid fa-envelope text-[11px]"></i>
             <span>Email Our Team</span>

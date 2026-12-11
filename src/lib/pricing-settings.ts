@@ -25,7 +25,7 @@ export interface PricingSettings {
   campingAddons: {
     woodburner: number;
     starlinkPerNight: number;
-    /** Priced per guest (£17/guest). */
+    /** Priced per guest (£24/guest). */
     comfortPack: number;
     /** Legacy/display base for 2 guests (£34). */
     foodBasket: number;
@@ -75,7 +75,7 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   campingAddons: {
     woodburner: 40,
     starlinkPerNight: 10,
-    comfortPack: 17,
+    comfortPack: 24,
     foodBasket: 34,
     foodBasketBaseForTwo: 34,
     foodBasketExtraGuest: 12,

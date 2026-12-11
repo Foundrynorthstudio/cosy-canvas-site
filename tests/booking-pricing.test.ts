@@ -90,7 +90,7 @@ describe('booking pricing (FR-0004)', () => {
     expect(res.totalRentalPrice).toBe(119 + 129 + 40);
   });
 
-  it('prices comfort pack per guest (£17) and keeps food basket disabled until enabled in Studio', () => {
+  it('prices comfort pack per guest (£24) and keeps food basket disabled until enabled in Studio', () => {
     const disabled = calculateBookingPrice({
       guests: 4,
       nights: 2,
@@ -98,7 +98,7 @@ describe('booking pricing (FR-0004)', () => {
       fulfillment: 'deluxe',
       addons: { comfort_pack: true, food_basket: true, movie_night: true },
     });
-    expect(disabled.addonsTotal).toBe(17 * 4 + 45);
+    expect(disabled.addonsTotal).toBe(24 * 4 + 45);
     expect(disabled.selectedAddons.map((a) => a.key)).toEqual(['comfort_pack', 'movie_night']);
 
     const enabledSettings = structuredClone(DEFAULT_PRICING_SETTINGS);

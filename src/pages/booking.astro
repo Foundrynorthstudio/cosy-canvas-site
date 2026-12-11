@@ -1,11 +1,15 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { getPricingSettings } from "../lib/pricing-settings";
+import { cosyHolidaysSites } from "../lib/campsites";
+import { getWebsiteSettings, whatsappUrl } from "../lib/website-settings";
 import { getStripePublishableKeyAsync } from "../lib/stripe-client";
 
 const publishableKey = await getStripePublishableKeyAsync();
+const whatsappHref = whatsappUrl(await getWebsiteSettings(), "Hi! I have a question about booking a Cosy Canvas stay.");
 const pricing = await getPricingSettings();
 const activeBases = pricing.travel.bases.filter((b) => b.active);
+const partnerSites = cosyHolidaysSites().map((s) => ({ key: s.key, title: s.title, region: s.region }));
 ---
 
 <Layout
@@ -341,14 +345,27 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
             </div>
 
             <div id="travel-box" class="rounded-xl bg-[#F5F3EC] border border-[#7D6E23]/25 p-4 space-y-3">
-              <div class="flex flex-wrap gap-2.5 items-end">
-                <label class="flex-1 min-w-[200px]">
-                  <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1">Pitch postcode</span>
-                  <input id="postcode-input" type="text" placeholder="e.g. FK8 3UQ or PH49 4HX" class="w-full rounded-lg border border-[#D6D3CB] bg-white px-3.5 py-2.5 text-sm uppercase font-mono font-semibold focus:outline-none focus:border-[#141613]" />
-                </label>
-                <button type="button" id="calc-travel-btn" class="btn-peat text-xs px-5 py-3 cursor-pointer">
-                  Calculate travel
-                </button>
+              <label class="block">
+                <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1">Where will your tent be pitched?</span>
+                <select id="campsite-select" class="w-full rounded-lg border border-[#D6D3CB] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#141613] focus:outline-none focus:border-[#141613]">
+                  <option value="">Choose a pitch location…</option>
+                  {partnerSites.map((s) => <option value={s.key}>{s.title} · {s.region}</option>)}
+                  <option value="__other">Another campsite or my own pitch</option>
+                </select>
+              </label>
+              <p id="partner-note" class="hidden text-xs text-[#1B5E20] font-semibold leading-relaxed">
+                <i class="fa-solid fa-circle-check"></i> Cosy Holidays partner site. Travel is calculated instantly, no postcode needed.
+              </p>
+              <div id="postcode-row" class="hidden">
+                <div class="flex flex-wrap gap-2.5 items-end">
+                  <label class="flex-1 min-w-[200px]">
+                    <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1">Pitch postcode</span>
+                    <input id="postcode-input" type="text" placeholder="e.g. FK8 3UQ or PH49 4HX" class="w-full rounded-lg border border-[#D6D3CB] bg-white px-3.5 py-2.5 text-sm uppercase font-mono font-semibold focus:outline-none focus:border-[#141613]" />
+                  </label>
+                  <button type="button" id="calc-travel-btn" class="btn-peat text-xs px-5 py-3 cursor-pointer">
+                    Calculate travel
+                  </button>
+                </div>
               </div>
               <p id="travel-result" class="text-xs text-[#141613] font-semibold"></p>
               <details class="text-xs text-[#57534E]">
@@ -425,6 +442,12 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
               <span>Reserve dates &amp; pay</span>
               <i class="fa-solid fa-arrow-right text-[10px]"></i>
             </button>
+            {whatsappHref && (
+              <a href={whatsappHref} target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 text-xs font-semibold text-[#1B5E20] hover:underline pt-1">
+                <i class="fa-brands fa-whatsapp"></i>
+                <span>Questions? Chat with us on WhatsApp</span>
+              </a>
+            )}
             <p id="config-error" class="text-xs text-red-700 font-semibold hidden"></p>
           </div>
         </aside>
@@ -477,7 +500,7 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
 
 <script src="https://js.stripe.com/v3/" async></script>
 
-<script define:vars={{ pricing }}>
+<script define:vars={{ pricing, partnerSites }}>
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('mode') === 'party' ? 'party' : 'camping';
   const urlFulfillment = params.get('fulfillment') === 'diy' ? 'diy' : 'deluxe';
@@ -494,6 +517,7 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     bedding: 'none',
     coldNightBeds: 0,
     fulfillment: urlFulfillment,
+    campsiteChoice: '',
     addons: {},
     travel: null,
   };
@@ -686,13 +710,123 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
         ? '£0'
         : state.travel
           ? (state.travel.islandOrRemote ? 'On request' : `£${state.travel.fee}`)
-          : 'Enter postcode';
+          : state.campsiteChoice === OTHER_CAMPSITE
+            ? 'Enter postcode'
+            : state.campsiteChoice
+              ? 'Calculating…'
+              : 'Choose location';
     document.getElementById('sum-total').textContent = formattedTotal;
 
     const mobTotal = document.getElementById('mob-sum-total');
     const mobMeta = document.getElementById('mob-sum-meta');
     if (mobTotal) mobTotal.textContent = formattedTotal;
     if (mobMeta) mobMeta.textContent = `${state.tentSize} · ${metaText}`;
+  }
+
+  // ---- Pitch location: Cosy Holidays partner sites (instant) or own postcode ----
+  const OTHER_CAMPSITE = '__other';
+  const campsiteSelect = document.getElementById('campsite-select');
+  const postcodeRow = document.getElementById('postcode-row');
+  const postcodeInput = document.getElementById('postcode-input');
+  const partnerNote = document.getElementById('partner-note');
+  const travelResult = document.getElementById('travel-result');
+  const custCampsite = document.getElementById('cust-campsite');
+  let travelRequestId = 0;
+  let lastPartnerTitle = '';
+
+  const partnerByChoice = (value) => partnerSites.find((s) => s.key === value) || null;
+  const partnerFromParam = (value) => {
+    const needle = (value || '').trim().toLowerCase();
+    if (!needle) return null;
+    return partnerSites.find((s) => s.key.toLowerCase() === needle || s.title.toLowerCase() === needle) || null;
+  };
+
+  function renderPitchChoice() {
+    const choice = state.campsiteChoice;
+    postcodeRow.classList.toggle('hidden', choice !== OTHER_CAMPSITE);
+    partnerNote.classList.toggle('hidden', !partnerByChoice(choice));
+  }
+
+  async function refreshTravel() {
+    const requestId = ++travelRequestId;
+    if (state.fulfillment === 'diy') return;
+
+    const partner = partnerByChoice(state.campsiteChoice);
+    let url = null;
+    if (partner) {
+      url = `/api/travel-quote?campsite=${encodeURIComponent(partner.key)}&tentSize=${state.tentSize}&mode=${state.mode}`;
+    } else if (state.campsiteChoice === OTHER_CAMPSITE) {
+      const pc = postcodeInput.value.trim();
+      if (!pc) {
+        state.travel = null;
+        travelResult.textContent = 'Enter your pitch postcode and click Calculate travel.';
+        recalc();
+        return;
+      }
+      url = `/api/travel-quote?postcode=${encodeURIComponent(pc)}&tentSize=${state.tentSize}&mode=${state.mode}`;
+    } else {
+      state.travel = null;
+      travelResult.textContent = 'Choose where your tent will be pitched to see travel.';
+      recalc();
+      return;
+    }
+
+    travelResult.textContent = 'Calculating…';
+    try {
+      const res = await fetch(url);
+      const json = await res.json().catch(() => ({}));
+      if (requestId !== travelRequestId) return;
+      if (!res.ok) {
+        state.travel = null;
+        travelResult.textContent = json.error || 'Could not calculate travel for that location.';
+        recalc();
+        return;
+      }
+      state.travel = json.data;
+      travelResult.textContent = json.data.displayLine;
+      recalc();
+    } catch (error) {
+      if (requestId !== travelRequestId) return;
+      state.travel = null;
+      travelResult.textContent = 'Could not calculate travel right now. Please try again.';
+      recalc();
+    }
+  }
+
+  function setPitchChoice(value) {
+    state.campsiteChoice = value;
+    const partner = partnerByChoice(value);
+    if (partner) {
+      custCampsite.value = partner.title;
+      lastPartnerTitle = partner.title;
+    } else if (value === OTHER_CAMPSITE) {
+      // Clear a partner name we filled in automatically; keep anything the guest typed.
+      if (custCampsite.value === lastPartnerTitle) custCampsite.value = '';
+      lastPartnerTitle = '';
+    }
+    if (campsiteSelect.value !== value) campsiteSelect.value = value;
+    renderPitchChoice();
+    refreshTravel();
+  }
+
+  campsiteSelect.addEventListener('change', () => setPitchChoice(campsiteSelect.value));
+  postcodeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      refreshTravel();
+    }
+  });
+
+  // Initial pitch choice: partner site from ?campsite= / ?location=, otherwise own pitch if a campsite was given.
+  {
+    const partner = partnerFromParam(urlCampsite);
+    state.campsiteChoice = partner ? partner.key : (urlCampsite ? OTHER_CAMPSITE : '');
+    if (partner) {
+      custCampsite.value = partner.title;
+      lastPartnerTitle = partner.title;
+    }
+    campsiteSelect.value = state.campsiteChoice;
+    renderPitchChoice();
   }
 
   document.querySelectorAll('.mode-btn').forEach((btn) => btn.addEventListener('click', () => {
@@ -704,12 +838,14 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     });
     updateModeUi();
     recalc();
+    refreshTravel();
   }));
 
   document.querySelectorAll('.tent-card').forEach((card) => card.addEventListener('click', () => {
     if (card.disabled) return;
     state.tentSize = card.dataset.tent;
     recalc();
+    refreshTravel();
   }));
 
   document.querySelectorAll('input[name="bedding"]').forEach((r) => r.addEventListener('change', () => {
@@ -732,6 +868,7 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     document.getElementById('self-collect-box').classList.toggle('hidden', state.fulfillment !== 'diy');
     styleFulfillmentCards();
     recalc();
+    refreshTravel();
   }));
 
   document.querySelectorAll('input[data-addon]').forEach((box) => box.addEventListener('change', () => {
@@ -750,28 +887,13 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     document.getElementById(id).addEventListener('input', recalc),
   );
 
-  document.getElementById('calc-travel-btn').addEventListener('click', async () => {
-    const pc = document.getElementById('postcode-input').value.trim();
-    const out = document.getElementById('travel-result');
-    out.textContent = 'Calculating…';
-    const res = await fetch(`/api/travel-quote?postcode=${encodeURIComponent(pc)}&tentSize=${state.tentSize}&mode=${state.mode}`);
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      state.travel = null;
-      out.textContent = json.error || 'Could not look up that postcode.';
-      recalc();
-      return;
-    }
-    state.travel = json.data;
-    out.textContent = json.data.displayLine;
-    recalc();
-  });
+  document.getElementById('calc-travel-btn').addEventListener('click', () => refreshTravel());
 
   const modal = document.getElementById('checkout-modal');
   const openCheckout = () => {
     const err = document.getElementById('config-error');
     if (state.fulfillment === 'deluxe' && !state.travel) {
-      err.textContent = 'Enter your pitch postcode and click Calculate travel first (or choose Self-collect).';
+      err.textContent = 'Choose your pitch location in Step 04 (or choose Self-collect). Travel is calculated before you can pay.';
       err.classList.remove('hidden');
       document.getElementById('step-4')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -864,4 +986,5 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
   styleFulfillmentCards();
   updateModeUi();
   recalc();
+  refreshTravel();
 </script>

@@ -21,6 +21,8 @@ export interface CampsiteRoute {
   website: string;
   badge?: string;
   journalSlug?: string;
+  /** Nearest UK postcode to the pitch. Used for travel display and island/remote checks. */
+  postcode?: string;
   gridRef: string;
   miles: number;
   minutes: number;
@@ -107,6 +109,7 @@ export const CAMPSITE_ROUTES: Record<string, CampsiteRoute> = {
     badge: 'Cosy Holidays',
     website: 'https://www.coblelandcampsite.co.uk/',
     gridRef: 'NS 539 800',
+    postcode: 'FK8 3RR',
     miles: 28,
     minutes: 40,
     lat: 56.15837,
@@ -127,6 +130,7 @@ export const CAMPSITE_ROUTES: Record<string, CampsiteRoute> = {
     badge: 'Cosy Holidays',
     website: 'https://fiddenfarm.co.uk/',
     gridRef: 'NM 301 214',
+    postcode: 'PA66 6BL',
     miles: 155,
     minutes: 200,
     ferry: true,
@@ -209,6 +213,7 @@ export const CAMPSITE_ROUTES: Record<string, CampsiteRoute> = {
     website: 'https://redsquirrelcampsite.co.uk/',
     journalSlug: 'red-squirrel-campsite-glencoe',
     gridRef: 'NN 105 577',
+    postcode: 'PH49 4HS',
     miles: 108,
     minutes: 125,
     lat: 56.6825,
@@ -229,6 +234,7 @@ export const CAMPSITE_ROUTES: Record<string, CampsiteRoute> = {
     badge: 'Cosy Holidays',
     website: 'https://www.outdooraccess-scotland.scot/',
     gridRef: 'NC 40* ***',
+    postcode: 'IV27 4PY',
     miles: 250,
     minutes: 310,
     lat: 58.5684,

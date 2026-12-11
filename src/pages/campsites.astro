@@ -4,10 +4,11 @@ import CampsiteBookButton from '../components/CampsiteBookButton.astro';
 import CampsiteJournalButton from '../components/CampsiteJournalButton.astro';
 import { CAMPSITE_ROUTES, cosyConciergeMailto, isCosyHolidaysSite, isDiyPitchSite } from '../lib/campsites';
 import { DEPOT } from '../lib/depot';
-import { getWebsiteSettings } from '../lib/website-settings';
+import { getWebsiteSettings, whatsappUrl } from '../lib/website-settings';
 
 const websiteSettings = await getWebsiteSettings();
 const pitchedLocations = websiteSettings.pitchedLocations;
+const whatsappHref = whatsappUrl(websiteSettings, 'Hi! I am looking at your Scottish campsites. Can you help me choose one?');
 
 const cobleland = CAMPSITE_ROUTES.cobleland;
 const fidden = CAMPSITE_ROUTES.fidden;
@@ -53,6 +54,12 @@ const atlasSites = [
             <i class="fa-solid fa-comments text-[11px]"></i>
             <span>Cosy Concierge</span>
           </a>
+          {whatsappHref && (
+            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-5 py-3 rounded-md border border-[#25D366]/60 text-[#25D366] hover:bg-[#25D366] hover:text-[#111111] font-display font-bold text-xs uppercase tracking-wider transition">
+              <i class="fa-brands fa-whatsapp text-[11px]"></i>
+              <span>WhatsApp Us</span>
+            </a>
+          )}
           <a href="/booking?fulfillment=diy" class="inline-flex items-center gap-2 px-5 py-3 rounded-md border border-white/25 text-white hover:border-[#F7BA1E] hover:text-[#F7BA1E] font-display font-bold text-xs uppercase tracking-wider transition">
             <i class="fa-solid fa-warehouse text-[11px]"></i>
             <span>Book DIY Gear</span>
