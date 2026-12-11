@@ -20,53 +20,68 @@ const settings = await getWebsiteSettings();
 const whatsapp = whatsappUrl(settings, whatsappMessage);
 ---
 
-<section id="ask-us" class="py-14 bg-white border-t border-stone-200">
-  <div class="max-w-3xl mx-auto px-4 sm:px-6">
-    <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest block mb-1 font-bold">Quick enquiry</span>
-    <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111]">{heading}</h2>
-    <p class="text-sm text-stone-600 mt-2 mb-6">{intro}</p>
-
-    <form id="ask-us-form" class="grid sm:grid-cols-2 gap-4 text-sm" novalidate>
-      <label class="block">
-        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Your name</span>
-        <input name="name" type="text" autocomplete="name" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
-      </label>
-      <label class="block">
-        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Email</span>
-        <input name="email" type="email" autocomplete="email" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
-      </label>
-      <label class="block">
-        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Phone (optional)</span>
-        <input name="phone" type="tel" autocomplete="tel" class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
-      </label>
-      <label class="block">
-        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">What are you thinking of?</span>
-        <select name="type" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 bg-white">
-          <option value="camping" selected={defaultType === 'camping'}>Camping</option>
-          <option value="kids_party" selected={defaultType === 'kids_party'}>Kids party</option>
-          <option value="event" selected={defaultType === 'event'}>Event or wedding</option>
-          <option value="other" selected={defaultType === 'other'}>Something else</option>
-        </select>
-      </label>
-      <label class="block sm:col-span-2">
-        <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Dates, location and guest numbers</span>
-        <textarea name="message" rows="3" required placeholder="e.g. 3 adults, 2 kids, around 12–14 June near Stirling" class="w-full rounded-xl border border-stone-300 px-3 py-2.5"></textarea>
-      </label>
-      <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
-
-      <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center gap-3">
-        <button type="submit" class="rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-6 py-3.5 hover:bg-[#7D6E23] transition disabled:opacity-60">
-          Send enquiry
-        </button>
+<section id="ask-us" class="py-16 bg-transparent border-t border-[#E5E2D8]">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="light-card rounded-xl p-6 sm:p-8 md:p-10">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 pb-6 border-b border-[#E5E2D8]">
+        <div>
+          <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest block mb-1.5 font-bold">
+            COSY CONCIERGE · QUICK ENQUIRY
+          </span>
+          <h2 class="font-display text-2xl md:text-3xl font-black text-[#141613]">{heading}</h2>
+          <p class="text-sm text-[#57534E] mt-2 max-w-xl">{intro}</p>
+        </div>
         {whatsapp && (
-          <a href={whatsapp} target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-full border border-[#25D366] text-[#128C7E] font-bold text-xs uppercase tracking-widest px-6 py-3.5 hover:bg-[#25D366]/10 transition">
-            <i class="fa-brands fa-whatsapp"></i>
-            Chat on WhatsApp
+          <a
+            href={whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center justify-center gap-2 rounded-md border border-[#1B5E20]/30 bg-[#1B5E20]/5 text-[#1B5E20] font-display font-bold text-xs uppercase tracking-wider px-4 py-2.5 hover:bg-[#1B5E20] hover:text-white transition shrink-0"
+          >
+            <i class="fa-brands fa-whatsapp text-sm"></i>
+            <span>Chat on WhatsApp</span>
           </a>
         )}
       </div>
-      <p id="ask-us-status" class="sm:col-span-2 text-sm min-h-[1.25rem]" role="status" aria-live="polite"></p>
-    </form>
+
+      <form id="ask-us-form" class="grid sm:grid-cols-2 gap-4 text-sm" novalidate>
+        <label class="block">
+          <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Your name</span>
+          <input name="name" type="text" autocomplete="name" required class="w-full rounded-md border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613] transition" />
+        </label>
+        <label class="block">
+          <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Email</span>
+          <input name="email" type="email" autocomplete="email" required class="w-full rounded-md border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613] transition" />
+        </label>
+        <label class="block">
+          <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Phone (optional)</span>
+          <input name="phone" type="tel" autocomplete="tel" class="w-full rounded-md border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613] transition" />
+        </label>
+        <label class="block">
+          <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">What are you thinking of?</span>
+          <select name="type" class="w-full rounded-md border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613] transition">
+            <option value="camping" selected={defaultType === 'camping'}>Camping</option>
+            <option value="kids_party" selected={defaultType === 'kids_party'}>Kids party</option>
+            <option value="event" selected={defaultType === 'event'}>Event or wedding</option>
+            <option value="other" selected={defaultType === 'other'}>Something else</option>
+          </select>
+        </label>
+        <label class="block sm:col-span-2">
+          <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Dates, location and guest numbers</span>
+          <textarea name="message" rows="3" required placeholder="e.g. 3 adults, 2 kids, around 12–14 June near Stirling" class="w-full rounded-md border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613] transition"></textarea>
+        </label>
+        <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
+
+        <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+          <button type="submit" class="btn-expedition text-xs px-6 py-3.5 disabled:opacity-60 cursor-pointer">
+            <span>Send enquiry</span>
+            <i class="fa-solid fa-paper-plane text-[10px]"></i>
+          </button>
+          <span class="text-xs text-[#78716C]">Usually replies personally within one working day.</span>
+        </div>
+        <p id="ask-us-status" class="sm:col-span-2 text-sm min-h-[1.25rem]" role="status" aria-live="polite"></p>
+      </form>
+    </div>
   </div>
 </section>
 
@@ -99,7 +114,7 @@ const whatsapp = whatsappUrl(settings, whatsappMessage);
         const body = await res.json().catch(() => ({}));
         if (res.ok) {
           form.reset();
-          statusEl.className = 'sm:col-span-2 text-sm min-h-[1.25rem] text-green-700 font-semibold';
+          statusEl.className = 'sm:col-span-2 text-sm min-h-[1.25rem] text-[#1B5E20] font-semibold';
           statusEl.textContent = 'Thanks! Trystan will reply personally, usually within a working day.';
         } else {
           statusEl.className = 'sm:col-span-2 text-sm min-h-[1.25rem] text-red-700';

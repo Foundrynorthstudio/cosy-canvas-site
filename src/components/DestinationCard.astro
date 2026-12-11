@@ -1,0 +1,91 @@
+---
+import type { CampsiteRoute } from '../lib/campsites';
+import { campsiteBookHref, campsiteBookLabel, isDiyPitchSite } from '../lib/campsites';
+
+interface Props {
+  site: CampsiteRoute;
+  startingPrice?: string;
+  compact?: boolean;
+}
+
+const { site, startingPrice, compact = false } = Astro.props;
+const isDiy = isDiyPitchSite(site);
+const bookHref = campsiteBookHref(site);
+const bookLabel = campsiteBookLabel(site);
+const priceText = startingPrice ?? (isDiy ? 'From £79' : site.key === 'durness' ? 'From £169' : 'From £119');
+const priceUnit = isDiy ? '1st night DIY (-£40)' : '1st night · 5M bell';
+const driveBadge = site.ferry
+  ? `Ferry + ${Math.floor(site.minutes / 60)}h ${site.minutes % 60}m`
+  : site.minutes >= 60
+    ? `${Math.floor(site.minutes / 60)}h ${String(site.minutes % 60).padStart(2, '0')}m from Falkirk`
+    : `${site.minutes}m from Falkirk`;
+---
+
+<article
+  class={`group relative rounded-xl overflow-hidden border border-white/10 shadow-xl bg-[#141613] flex flex-col justify-between transition-all duration-500 hover:-translate-y-1 hover:border-[#F7BA1E]/70 ${compact ? 'min-h-[340px]' : 'min-h-[410px]'}`}
+  data-destination-card
+  data-site-key={site.key}
+>
+  <!-- Full-Bleed Scottish Landscape Photography (#06) -->
+  <img
+    src={site.img}
+    alt={`${site.title} — ${site.region}`}
+    loading="lazy"
+    class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+    onerror="this.src='https://placehold.co/800x600/141613/F7BA1E?text=Scottish+Campsite'"
+  />
+
+  <!-- Moody Expedition Gradient Overlay -->
+  <div class="absolute inset-0 bg-gradient-to-t from-[#141613] via-[#141613]/60 to-[#141613]/25 transition-opacity duration-300"></div>
+
+  <!-- Top Telemetry Row -->
+  <div class="relative z-10 p-4 sm:p-5 flex items-start justify-between gap-2">
+    <span class="os-grid-badge-dark text-[10px] font-semibold uppercase px-2.5 py-1 rounded">
+      {site.gridRef} · {site.elevation.replace(' ELEVATION', '')}
+    </span>
+    <span class={`font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded ${isDiy ? 'bg-[#141613]/90 text-[#F7BA1E] border border-[#F7BA1E]/50' : 'bg-[#F7BA1E] text-[#111111]'}`}>
+      {isDiy ? 'DIY · Self-Collect' : 'Cosy Holidays · We Pitch'}
+    </span>
+  </div>
+
+  <!-- Bottom Editorial Overlay -->
+  <div class="relative z-10 p-4 sm:p-5 mt-auto space-y-2.5">
+    <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-[#F7BA1E]">
+      <span class="truncate">{site.region}</span>
+      <span class="text-[#E5E2D8]/85 shrink-0">{driveBadge}</span>
+    </div>
+
+    <h3 class="font-display font-black text-xl sm:text-2xl text-white leading-tight group-hover:text-[#F7BA1E] transition-colors">
+      {site.title}
+    </h3>
+
+    <p class="text-[#D6D3CB] text-xs sm:text-[13px] leading-relaxed line-clamp-2 font-light">
+      {site.desc}
+    </p>
+
+    <div class="pt-3 mt-1 border-t border-white/15 flex items-center justify-between gap-3">
+      <div>
+        <div class="font-display font-extrabold text-lg text-[#F7BA1E] leading-none">{priceText}</div>
+        <div class="font-mono text-[10px] text-[#A8A29E] mt-1">{priceUnit}</div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        {site.journalSlug && (
+          <a
+            href={`/journal/${site.journalSlug}`}
+            class="px-3 py-2 rounded-md border border-white/25 bg-white/10 hover:bg-white/20 text-white font-mono text-[10px] font-semibold uppercase tracking-wider transition"
+          >
+            Journal
+          </a>
+        )}
+        <a
+          href={bookHref}
+          class="btn-expedition px-3.5 py-2 text-[11px]"
+        >
+          <span>{bookLabel}</span>
+          <i class="fa-solid fa-arrow-right text-[9px]"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</article>

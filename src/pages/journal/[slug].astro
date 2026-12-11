@@ -138,18 +138,18 @@ const articleSchema = post
       </div>
     </header>
 
-    <div class="bg-[#FDFBF7]">
+    <div class="bg-transparent">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 grid lg:grid-cols-12 gap-10">
         <aside class="lg:col-span-3 order-2 lg:order-1">
-          <div class="lg:sticky lg:top-28 space-y-8">
+          <div class="lg:sticky lg:top-28 space-y-6">
             {
               headings.length > 0 && (
-                <nav class="rounded-2xl bg-white border border-stone-200 p-5 shadow-sm" aria-label="On this page">
-                  <p class="text-[11px] uppercase tracking-widest font-bold text-[#7D6E23] mb-3">On this page</p>
+                <nav class="light-card rounded-xl p-5" aria-label="On this page">
+                  <p class="font-mono text-[10.5px] uppercase tracking-widest font-bold text-[#7D6E23] mb-3">On this page</p>
                   <ol class="space-y-2">
                     {headings.map((heading) => (
                       <li>
-                        <a href={`#${heading.id}`} class="text-sm text-stone-600 hover:text-[#7D6E23] leading-snug">
+                        <a href={`#${heading.id}`} class="text-sm text-[#57534E] hover:text-[#141613] font-medium leading-snug">
                           {heading.text}
                         </a>
                       </li>
@@ -158,29 +158,29 @@ const articleSchema = post
                 </nav>
               )
             }
-            <div class="rounded-2xl bg-[#111111] text-white p-5">
-              <p class="text-[11px] uppercase tracking-widest font-bold text-[#F7BA1E] mb-3">Share this story</p>
+            <div class="contour-peat-bg rounded-xl border border-[#2A2E26] text-white p-5">
+              <p class="font-mono text-[10.5px] uppercase tracking-widest font-bold text-[#F7BA1E] mb-3">Share this story</p>
               <div class="flex gap-2">
-                <a class="w-10 h-10 rounded-full bg-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center" href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`} target="_blank" rel="noopener noreferrer" aria-label="Share on Facebook">
+                <a class="w-10 h-10 rounded-md bg-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center transition" href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`} target="_blank" rel="noopener noreferrer" aria-label="Share on Facebook">
                   <i class="fa-brands fa-facebook-f text-sm"></i>
                 </a>
-                <a class="w-10 h-10 rounded-full bg-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center" href={`https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareText}`} target="_blank" rel="noopener noreferrer" aria-label="Share on X">
+                <a class="w-10 h-10 rounded-md bg-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center transition" href={`https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareText}`} target="_blank" rel="noopener noreferrer" aria-label="Share on X">
                   <i class="fa-brands fa-x-twitter text-sm"></i>
                 </a>
-                <a class="w-10 h-10 rounded-full bg-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center" href={`mailto:?subject=${shareText}&body=${shareUrl}`} aria-label="Share by email">
+                <a class="w-10 h-10 rounded-md bg-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center transition" href={`mailto:?subject=${shareText}&body=${shareUrl}`} aria-label="Share by email">
                   <i class="fa-solid fa-envelope text-sm"></i>
                 </a>
               </div>
             </div>
-            <a href="/booking" class="block rounded-2xl bg-[#7D6E23] text-white p-5 hover:bg-[#5f541b] transition">
-              <p class="font-display font-extrabold text-sm uppercase tracking-wider">Stay under canvas</p>
-              <p class="text-xs text-white/80 mt-2 leading-relaxed">Delivered, pitched and collected across Scotland. From £50 a night.</p>
+            <a href="/booking" class="block rounded-xl bg-[#F7BA1E] text-[#111111] p-5 hover:bg-[#D4A51E] transition shadow-md">
+              <p class="font-display font-extrabold text-sm uppercase tracking-wider">Stay under canvas &rarr;</p>
+              <p class="text-xs text-[#141613]/80 mt-1.5 leading-relaxed">Delivered, pitched and collected across Scotland. Configure your stay online.</p>
             </a>
           </div>
         </aside>
 
         <div class="lg:col-span-9 order-1 lg:order-2">
-          <div class="journal-prose bg-white rounded-[2rem] border border-stone-200 shadow-sm p-6 sm:p-10 md:p-14" set:html={html} />
+          <div class="journal-prose light-card rounded-xl p-6 sm:p-10 md:p-14" set:html={html} />
         </div>
       </div>
     </div>
@@ -188,18 +188,18 @@ const articleSchema = post
 
   {
     related.length > 0 && (
-      <section class="py-16 border-t border-stone-200 relative z-20">
+      <section class="py-16 border-t border-[#E5E2D8] bg-transparent relative z-20">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 class="font-display text-3xl font-black mb-8">More from the journal</h2>
+          <h2 class="font-display text-3xl font-black text-[#141613] mb-8">More from the journal</h2>
           <div class="grid md:grid-cols-3 gap-6">
             {related.map((item) => (
-              <a href={`/journal/${item.slug}`} class="group rounded-2xl overflow-hidden bg-white border border-stone-200 shadow-sm hover:shadow-lg transition">
-                <div class="h-44 overflow-hidden">
+              <a href={`/journal/${item.slug}`} class="group light-card-interactive rounded-xl overflow-hidden">
+                <div class="h-44 overflow-hidden bg-[#141613]">
                   <img src={item.image} alt={item.imageAlt} class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
                 </div>
                 <div class="p-5">
-                  <p class="text-[10px] uppercase tracking-widest text-[#7D6E23] font-bold mb-2">{item.categoryName}</p>
-                  <h3 class="font-display font-black text-lg leading-snug">{item.title}</h3>
+                  <p class="font-mono text-[10px] uppercase tracking-widest text-[#7D6E23] font-bold mb-2">{item.categoryName}</p>
+                  <h3 class="font-display font-black text-lg text-[#141613] leading-snug">{item.title}</h3>
                 </div>
               </a>
             ))}

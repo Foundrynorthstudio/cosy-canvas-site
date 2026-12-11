@@ -2,6 +2,7 @@
 import Layout from "../layouts/Layout.astro";
 import { getPricingSettings } from "../lib/pricing-settings";
 import AskUs from "../components/AskUs.astro";
+import TrustBar from "../components/TrustBar.astro";
 
 const p = await getPricingSettings();
 ---
@@ -10,119 +11,239 @@ const p = await getPricingSettings();
   title="Bell Tent Camping Hire Scotland | 5M & 6M Tents | The Cosy Canvas Co."
   description="Hire heavy-duty 5M and 6M bell tents across Scotland. Delivery, pitching and pack-down included with travel at cost from our Falkirk or Perthshire bases, or self-collect for £40 off."
 >
-  <div class="bg-[#111111] text-white py-14 md:py-20 border-b border-stone-800">
+  <!-- Dark Peat Contour Hero with Scottish Landscape Photography -->
+  <section class="contour-peat-bg text-white py-14 md:py-20 border-b border-[#2A2E26]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">SCOTLAND BELL TENT HIRE</span>
-      <h1 class="font-display text-3xl md:text-5xl font-black text-white">Camping &amp; Glamping Hire</h1>
-      <p class="text-stone-300 text-sm md:text-base mt-3 max-w-2xl leading-relaxed">
-        Heavy-duty 5M and 6M cotton canvas bell tents delivered, pitched and packed down across Scotland from our Falkirk and Perthshire bases — or self-collect for £{p.selfCollect.discountFirstNight} off your first night.
-      </p>
-      <div class="mt-6">
-        <a href="/booking" class="inline-block rounded-full bg-[#F7BA1E] text-[#111111] font-bold text-xs uppercase tracking-widest px-6 py-3.5 hover:bg-white transition">
-          Configure &amp; book online →
-        </a>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div class="lg:col-span-7 space-y-5">
+          <span class="font-mono text-[#F7BA1E] text-xs uppercase tracking-widest block font-bold">
+            SCOTLAND BELL TENT HIRE · 5M &amp; 6M 320GSM COTTON CANVAS
+          </span>
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.02] tracking-tight">
+            Camping &amp; Glamping Hire
+          </h1>
+          <p class="text-[#C6C1B5] text-base md:text-lg font-light max-w-2xl leading-relaxed">
+            Heavy-duty 5M and 6M cotton canvas bell tents delivered, pitched and packed down across Scotland from our Falkirk and Perthshire bases — or self-collect for £{p.selfCollect.discountFirstNight} off your first night.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <a href="/booking" class="btn-expedition text-xs px-6 py-3.5">
+              <i class="fa-solid fa-sliders text-[11px]"></i>
+              <span>Configure &amp; book online &rarr;</span>
+            </a>
+            <a href="/booking?fulfillment=diy" class="inline-flex items-center gap-2 px-5 py-3.5 rounded-md border border-white/25 text-white hover:border-[#F7BA1E] hover:text-[#F7BA1E] font-display font-bold text-xs uppercase tracking-wider transition">
+              <span>DIY Self-Collect (£{p.selfCollect.discountFirstNight} off)</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="relative rounded-xl overflow-hidden border border-white/15 shadow-2xl aspect-[16/10]">
+            <img
+              src="/cosy_canvas_hero_coastal_pitch.jpg"
+              alt="Luxury bell tent pitched on a Scottish coastal cove"
+              class="w-full h-full object-cover"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/80 via-transparent to-transparent"></div>
+            <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+              <span class="os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">BS 7837 · 320GSM CANVAS</span>
+              <span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">FROM £{p.tents.fiveM.firstNight} 1ST NIGHT</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <section class="py-14 bg-[#FAF7EE]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-      <!-- Tent sizes -->
-      <div>
-        <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111] mb-2">Tent sizes &amp; pricing</h2>
-        <p class="text-sm text-stone-600 mb-6">Delivery, pitching and pack-down are included in your tent price. Travel is charged at cost from our nearest base (Falkirk or Perthshire). Delivered min stay: {p.travel.deliveredMinNights} nights (3 nights or 2+ tents for 100+ miles). Self-collect: {p.selfCollect.minNights} night minimum, £{p.selfCollect.discountFirstNight} off first night.</p>
+  <!-- Main Content on Custom Topographic Contour Canvas -->
+  <section class="py-14 sm:py-20 bg-transparent">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+      <TrustBar variant="light" />
+
+      <!-- Tent Sizes & Pricing (Landscape-Photo Backed Architectural Cards) -->
+      <div class="space-y-6">
+        <div class="max-w-3xl">
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#7D6E23] block mb-1.5">01 · CANVAS SIZES</span>
+          <h2 class="font-display text-3xl md:text-4xl font-black text-[#141613] tracking-tight">Tent sizes &amp; pricing</h2>
+          <p class="text-sm sm:text-base text-[#57534E] mt-2 leading-relaxed">
+            Delivery, pitching and pack-down are included in your tent price. Travel is charged at cost from our nearest base (Falkirk or Perthshire). Delivered min stay: {p.travel.deliveredMinNights} nights (3 nights or 2+ tents for 100+ miles). Self-collect: {p.selfCollect.minNights} night minimum, £{p.selfCollect.discountFirstNight} off first night.
+          </p>
+        </div>
+
         <div class="grid md:grid-cols-2 gap-6">
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm">
-            <div class="flex justify-between items-baseline mb-2">
-              <h3 class="font-display font-black text-2xl">5M Bell Tent</h3>
-              <span class="font-mono text-sm font-bold text-[#7D6E23]">£{p.tents.fiveM.firstNight} 1st night · £{p.tents.fiveM.extraNight}/extra</span>
+          <!-- 5M Bell Tent -->
+          <article class="light-card light-card-interactive rounded-xl overflow-hidden flex flex-col">
+            <div class="relative h-56 bg-[#141613]">
+              <img src="/cosy_canvas_hero_coastal_pitch.jpg" alt="5M Bell Tent pitched on the Scottish coast" loading="lazy" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/85 via-transparent to-transparent"></div>
+              <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">5M Ø · 19.6M² FLOOR</span>
+              <span class="absolute bottom-3 left-4 font-mono text-xs font-bold px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">
+                £{p.tents.fiveM.firstNight} 1st night · £{p.tents.fiveM.extraNight}/extra
+              </span>
             </div>
-            <p class="text-sm text-stone-600">Ideal for <strong>1–4 people</strong> (with our beds or your own bedding). Stove port ready for a wood burner.</p>
-          </div>
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm">
-            <div class="flex justify-between items-baseline mb-2">
-              <h3 class="font-display font-black text-2xl">6M Bell Tent</h3>
-              <span class="font-mono text-sm font-bold text-[#7D6E23]">£{p.tents.sixM.firstNight} 1st night · £{p.tents.sixM.extraNight}/extra</span>
+            <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
+              <div>
+                <h3 class="font-display font-black text-2xl text-[#141613]">5M Bell Tent</h3>
+                <p class="text-sm text-[#57534E] mt-2 leading-relaxed">
+                  Ideal for <strong>1–4 people</strong> (with our beds or your own bedding). Stove port ready for a wood burner.
+                </p>
+              </div>
+              <div class="pt-4 border-t border-[#E5E2D8] flex items-center justify-between gap-3">
+                <span class="font-mono text-xs text-[#7D6E23] font-semibold">DIY Self-Collect: £{p.tents.fiveM.firstNight - p.selfCollect.discountFirstNight} 1st night</span>
+                <a href="/booking?guests=2" class="btn-peat text-[11px] px-4 py-2.5">Select 5M &rarr;</a>
+              </div>
             </div>
-            <p class="text-sm text-stone-600">For groups of <strong>5+</strong>: sleeps <strong>5–6 with our beds</strong>, or up to <strong>8 with your own bedding</strong>. Stove port ready.</p>
-          </div>
+          </article>
+
+          <!-- 6M Bell Tent -->
+          <article class="light-card light-card-interactive rounded-xl overflow-hidden flex flex-col">
+            <div class="relative h-56 bg-[#141613]">
+              <img src="/cosy_canvas_hero_highland_valley_glow.jpg" alt="6M Bell Tent glowing in a Scottish Highland valley" loading="lazy" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/85 via-transparent to-transparent"></div>
+              <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">6M Ø · 28.3M² FLOOR</span>
+              <span class="absolute bottom-3 left-4 font-mono text-xs font-bold px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">
+                £{p.tents.sixM.firstNight} 1st night · £{p.tents.sixM.extraNight}/extra
+              </span>
+            </div>
+            <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
+              <div>
+                <h3 class="font-display font-black text-2xl text-[#141613]">6M Bell Tent</h3>
+                <p class="text-sm text-[#57534E] mt-2 leading-relaxed">
+                  For groups of <strong>5+</strong>: sleeps <strong>5–6 with our beds</strong>, or up to <strong>8 with your own bedding</strong>. Stove port ready.
+                </p>
+              </div>
+              <div class="pt-4 border-t border-[#E5E2D8] flex items-center justify-between gap-3">
+                <span class="font-mono text-xs text-[#7D6E23] font-semibold">DIY Self-Collect: £{p.tents.sixM.firstNight - p.selfCollect.discountFirstNight} 1st night</span>
+                <a href="/booking?guests=6" class="btn-peat text-[11px] px-4 py-2.5">Select 6M &rarr;</a>
+              </div>
+            </div>
+          </article>
         </div>
       </div>
 
-      <!-- Bedding tiers -->
-      <div>
-        <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111] mb-4">Bedding tiers</h2>
+      <!-- Bedding Tiers -->
+      <div class="space-y-5">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#7D6E23] block mb-1.5">02 · SLEEPING SETUP</span>
+          <h2 class="font-display text-3xl md:text-4xl font-black text-[#141613] tracking-tight">Bedding tiers</h2>
+        </div>
+
         <div class="grid md:grid-cols-3 gap-6">
-          <div class="bg-white rounded-3xl border border-stone-200 p-6">
+          <div class="light-card rounded-xl p-6 space-y-2">
             <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">£0 · Bring your own bedding</p>
-            <h3 class="font-display font-black text-xl mt-1">Tent only</h3>
-            <p class="text-sm text-stone-600 mt-2">Bring your own sleeping bags, mats and pillows.</p>
+            <h3 class="font-display font-black text-xl text-[#141613]">Tent only</h3>
+            <p class="text-sm text-[#57534E] leading-relaxed">Bring your own sleeping bags, mats and pillows.</p>
           </div>
-          <div class="bg-white rounded-3xl border border-stone-200 p-6">
+          <div class="light-card rounded-xl p-6 space-y-2 border-t-4 border-t-[#7D6E23]">
             <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">£{p.bedding.campBedPerGuest} per guest</p>
-            <h3 class="font-display font-black text-xl mt-1">Camp bed</h3>
-            <p class="text-sm text-stone-600 mt-2">Air frame, mattress, sleeping bag and pillow.</p>
+            <h3 class="font-display font-black text-xl text-[#141613]">Camp bed</h3>
+            <p class="text-sm text-[#57534E] leading-relaxed">Air frame, mattress, sleeping bag and pillow.</p>
           </div>
-          <div class="bg-white rounded-3xl border border-stone-200 p-6">
+          <div class="light-card rounded-xl p-6 space-y-2 border-t-4 border-t-[#F7BA1E]">
             <p class="font-mono text-xs font-bold text-[#7D6E23] uppercase">£35–{p.bedding.madeUpBedPerGuest} per guest · Delivered only</p>
-            <h3 class="font-display font-black text-xl mt-1">Made-up bed</h3>
-            <p class="text-sm text-stone-600 mt-2">Jay-Be bed and hired linen, delivered bookings only.</p>
+            <h3 class="font-display font-black text-xl text-[#141613]">Made-up bed</h3>
+            <p class="text-sm text-[#57534E] leading-relaxed">Jay-Be bed and hired linen, delivered bookings only.</p>
           </div>
         </div>
-        <p class="text-sm text-stone-600 mt-4">
-          <strong>Cold-night upgrade (+£{p.bedding.coldNightPerBed} per bed):</strong> 13.5 tog duvet, fleece blanket and insulated foam layer — recommended for March–April and September–October.
-        </p>
+
+        <div class="rounded-xl bg-[#141613] text-[#E5E2D8] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#2A2E26]">
+          <div class="flex items-start gap-3">
+            <i class="fa-solid fa-temperature-arrow-down text-[#F7BA1E] mt-1"></i>
+            <p class="text-sm leading-relaxed">
+              <strong class="text-white">Cold-night upgrade (+£{p.bedding.coldNightPerBed} per bed):</strong> 13.5 tog duvet, fleece blanket and insulated foam layer — recommended for March–April and September–October.
+            </p>
+          </div>
+          <span class="font-mono text-[10.5px] font-bold uppercase tracking-widest px-3 py-1.5 rounded bg-[#F7BA1E]/15 text-[#F7BA1E] shrink-0">Spring &amp; Autumn Ready</span>
+        </div>
       </div>
 
-      <!-- 5 Priced Add-ons -->
-      <div>
-        <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111] mb-2">Camping add-ons</h2>
-        <p class="text-sm text-stone-600 mb-6">Oir minis, rugs, lanterns and fairy lights are standard kit in every tent (tell us any allergies at checkout).</p>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-          <div class="bg-white rounded-2xl border border-stone-200 p-5">
-            <div class="flex justify-between items-baseline gap-2">
-              <p class="font-bold">Wood burner</p>
-              <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.woodburner}</p>
+      <!-- 5 Priced Add-ons (Featuring Real Wood Burner & Cinema Night Photography) -->
+      <div class="space-y-6">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#7D6E23] block mb-1.5">03 · BESPOKE EXTRAS</span>
+          <h2 class="font-display text-3xl md:text-4xl font-black text-[#141613] tracking-tight">Camping add-ons</h2>
+          <p class="text-sm sm:text-base text-[#57534E] mt-2">
+            Oir minis, rugs, lanterns and fairy lights are standard kit in every tent (tell us any allergies at checkout).
+          </p>
+        </div>
+
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
+          <!-- Wood Burner Photo Card -->
+          <div class="light-card rounded-xl overflow-hidden flex flex-col">
+            <div class="relative h-40 bg-[#141613]">
+              <img src="/glencoe-red-squirrel/stove-close.jpg" alt="Wood burner stove glowing" loading="lazy" class="w-full h-full object-cover" />
+              <span class="absolute top-3 right-3 font-mono text-xs font-bold px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">£{p.campingAddons.woodburner}</span>
             </div>
-            <p class="text-xs text-stone-600 mt-2">Stove, flue, hearth mat &amp; starter basket.</p>
+            <div class="p-5">
+              <p class="font-display font-extrabold text-base text-[#141613]">Wood burner</p>
+              <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Stove, flue, hearth mat &amp; starter basket.</p>
+            </div>
           </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-5">
+
+          <!-- Movie Night Photo Card -->
+          <div class="light-card rounded-xl overflow-hidden flex flex-col lg:col-span-2">
+            <div class="grid sm:grid-cols-2 h-full">
+              <div class="relative min-h-[160px] bg-[#141613]">
+                <img src="/cosy_canvas_hero_cinema_lounge_night.jpg" alt="Movie night cinema setup under canvas" loading="lazy" class="w-full h-full object-cover" />
+                <span class="absolute top-3 left-3 font-mono text-xs font-bold px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">£{p.campingAddons.movieNight}/tent per stay</span>
+              </div>
+              <div class="p-5 flex flex-col justify-center">
+                <p class="font-display font-extrabold text-base text-[#141613]">Movie night</p>
+                <p class="text-xs text-[#57534E] mt-2 leading-relaxed">
+                  Covers everyone in that tent. Includes centre-pole projector mount, freestanding screen, Bluetooth speaker, portable power station, set-up and pack-down. Stream from your own phone.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="light-card rounded-xl p-5">
             <div class="flex justify-between items-baseline gap-2">
-              <p class="font-bold">Starlink Wi-Fi</p>
+              <p class="font-display font-extrabold text-base text-[#141613]">Starlink Wi-Fi</p>
               <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.starlinkPerNight}/night</p>
             </div>
-            <p class="text-xs text-stone-600 mt-2">Fast satellite Wi-Fi anywhere in Scotland.</p>
+            <p class="text-xs text-[#57534E] mt-2 leading-relaxed">Fast satellite Wi-Fi anywhere in Scotland.</p>
           </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-5">
+
+          <div class="light-card rounded-xl p-5">
             <div class="flex justify-between items-baseline gap-2">
-              <p class="font-bold">Comfort pack</p>
+              <p class="font-display font-extrabold text-base text-[#141613]">Comfort pack</p>
               <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.comfortPack}/guest</p>
             </div>
-            <p class="text-xs text-stone-600 mt-2">All yours to keep: padded eye mask, earplugs, body wipes and head torch. (Oir minis, rugs, lanterns &amp; fairy lights are already standard in every tent.)</p>
+            <p class="text-xs text-[#57534E] mt-2 leading-relaxed">
+              All yours to keep: padded eye mask, earplugs, body wipes and head torch. (Oir minis, rugs, lanterns &amp; fairy lights are already standard in every tent.)
+            </p>
           </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-5">
-            <div class="flex justify-between items-baseline gap-2">
-              <p class="font-bold">Food basket {!p.campingAddons.foodBasketEnabled && <span class="ml-1 rounded-full bg-amber-100 text-amber-800 text-[10px] uppercase px-2 py-0.5">Coming soon</span>}</p>
+
+          <div class="light-card rounded-xl p-5">
+            <div class="flex justify-between items-baseline gap-2 flex-wrap">
+              <p class="font-display font-extrabold text-base text-[#141613]">
+                Food basket
+                {!p.campingAddons.foodBasketEnabled && (
+                  <span class="ml-1.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] uppercase px-2 py-0.5">Coming soon</span>
+                )}
+              </p>
               <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.foodBasketBaseForTwo} for 2 (+£{p.campingAddons.foodBasketExtraGuest}/extra)</p>
             </div>
-            <p class="text-xs text-stone-600 mt-2">No-cook, ambient, shop-bought items: croissants or pastries, oatcakes, jam portions, fruit, granola bars, shortbread or tablet, juice cartons, cold brew or soft drinks, and bottled water. No hot drinks and nothing needing a fridge. Allergens listed on packaging.</p>
-          </div>
-          <div class="bg-white rounded-2xl border border-stone-200 p-5 sm:col-span-2 lg:col-span-2">
-            <div class="flex justify-between items-baseline gap-2">
-              <p class="font-bold">Movie night</p>
-              <p class="font-mono text-[#7D6E23] font-bold">£{p.campingAddons.movieNight}/tent per stay</p>
-            </div>
-            <p class="text-xs text-stone-600 mt-2">Covers everyone in that tent. Includes centre-pole projector mount, freestanding screen, Bluetooth speaker, portable power station, set-up and pack-down. Stream from your own phone.</p>
+            <p class="text-xs text-[#57534E] mt-2 leading-relaxed">
+              No-cook, ambient, shop-bought items: croissants or pastries, oatcakes, jam portions, fruit, granola bars, shortbread or tablet, juice cartons, cold brew or soft drinks, and bottled water. No hot drinks and nothing needing a fridge. Allergens listed on packaging.
+            </p>
           </div>
         </div>
       </div>
 
-      <div class="text-center pt-4">
-        <a href="/booking" class="inline-block rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-8 py-4 hover:bg-[#7D6E23] transition">
-          Get instant quote &amp; book →
+      <!-- Bottom Conversion Strip -->
+      <div class="contour-peat-bg rounded-xl p-7 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border border-[#2A2E26]">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#F7BA1E] block mb-1">INSTANT TRANSPARENT PRICING</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-black text-white">Ready to configure your Scottish stay?</h2>
+          <p class="text-sm text-[#C6C1B5] mt-1">Get a live travel quote from our nearest base and lock in 15% Early Bird for 2027.</p>
+        </div>
+        <a href="/booking" class="btn-expedition text-xs px-7 py-4 shrink-0">
+          <span>Get instant quote &amp; book &rarr;</span>
         </a>
       </div>
     </div>
   </section>
+
   <AskUs defaultType="camping" whatsappMessage="Hi! I have a question about camping hire." />
 </Layout>

@@ -60,58 +60,51 @@ const faqSchema = {
   keywords="bell tent hire faqs scotland, glamping hire questions, loch lomond camping rules, bell tent delivery scotland, falkirk container pickup, tent hire deposit policy"
   structuredData={faqSchema}
 >
-  <!-- Header Banner -->
-  <div class="bg-[#111111] text-white py-12 md:py-16 border-b border-stone-800 relative z-30">
+  <section class="contour-peat-bg text-white py-12 md:py-16 border-b border-[#2A2E26] relative z-30">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
       <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">
-        HELP & BOOKING POLICIES
+        HELP &amp; BOOKING POLICIES
       </span>
-      <h1 class="font-display text-3xl md:text-5xl font-black text-white mb-3">
+      <h1 class="font-display text-3xl sm:text-5xl font-black text-white mb-3 tracking-tight">
         Frequently Asked Questions
       </h1>
-      <p class="text-stone-300 text-sm md:text-base font-light max-w-xl mx-auto leading-relaxed">
+      <p class="text-[#C6C1B5] text-sm md:text-base font-light max-w-xl mx-auto leading-relaxed">
         Everything you need to know about our luxury bell tent rentals, Scotland delivery, bedding packages, and deposit policies.
       </p>
     </div>
-  </div>
+  </section>
 
-  <!-- FAQ Accordion Section -->
-  <section class="py-16 md:py-20 bg-stone-50/60 relative z-20">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-      {faqs.map((faq, index) => (
-        <details class="group bg-white rounded-2xl border border-stone-200 shadow-sm p-6 [&_summary::-webkit-details-marker]:hidden transition-all open:ring-2 open:ring-[#F7BA1E]/50">
-          <summary class="flex items-center justify-between cursor-pointer list-none text-left">
-            <h2 class="text-base sm:text-lg font-display font-bold text-[#111111] pr-4">
+  <section class="py-14 md:py-20 bg-transparent relative z-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+      {faqs.map((faq) => (
+        <details class="group light-card rounded-xl p-6 [&_summary::-webkit-details-marker]:hidden transition-all open:border-[#141613]">
+          <summary class="flex items-center justify-between cursor-pointer list-none text-left gap-4">
+            <h2 class="text-base sm:text-lg font-display font-bold text-[#141613]">
               {faq.q}
             </h2>
-            <span class="w-8 h-8 rounded-full bg-stone-100 group-open:bg-[#F7BA1E] text-stone-700 group-open:text-[#111111] flex items-center justify-center shrink-0 transition-transform group-open:rotate-180">
+            <span class="w-8 h-8 rounded-md bg-[#F5F3EC] border border-[#E5E2D8] group-open:bg-[#F7BA1E] group-open:border-[#F7BA1E] text-[#141613] flex items-center justify-center shrink-0 transition-transform group-open:rotate-180">
               <i class="fa-solid fa-chevron-down text-xs"></i>
             </span>
           </summary>
-          <p class="text-xs sm:text-sm text-stone-600 leading-relaxed mt-4 pt-4 border-t border-stone-100">
+          <p class="text-xs sm:text-sm text-[#57534E] leading-relaxed mt-4 pt-4 border-t border-[#E5E2D8]">
             {faq.a}
           </p>
         </details>
       ))}
 
-      <!-- Still Have Questions CTA -->
-      <div class="bg-[#111111] text-white p-8 md:p-10 rounded-3xl mt-12 text-center space-y-4 shadow-xl">
-        <h3 class="font-display text-2xl font-bold text-white">Have a specific question about your Scotland trip?</h3>
-        <p class="text-stone-300 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed font-light">
+      <div class="contour-peat-bg text-white p-8 md:p-10 rounded-xl border border-[#2A2E26] mt-10 text-center space-y-4 shadow-xl">
+        <h3 class="font-display text-2xl font-black text-white">Have a specific question about your Scotland trip?</h3>
+        <p class="text-[#C6C1B5] text-xs sm:text-sm max-w-xl mx-auto leading-relaxed font-light">
           Our team is happy to help with bespoke pitch coordination, campsite recommendations, or event planning across Scotland.
         </p>
-        <div class="pt-2 flex flex-wrap justify-center gap-4">
-          <a
-            href="mailto:hello@cosycanvasco.com"
-            class="bg-[#F7BA1E] text-[#111111] font-display font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-full hover:bg-[#D4A51E] transition inline-flex items-center gap-2"
-          >
-            <i class="fa-solid fa-envelope"></i> Email Our Team
+        <div class="pt-2 flex flex-wrap justify-center gap-3">
+          <a href="mailto:hello@cosycanvasco.com" class="btn-expedition text-xs px-6 py-3">
+            <i class="fa-solid fa-envelope text-[11px]"></i>
+            <span>Email Our Team</span>
           </a>
-          <a
-            href="/booking"
-            class="bg-stone-800 text-white font-display font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-full hover:bg-stone-700 transition inline-flex items-center gap-2"
-          >
-            <i class="fa-solid fa-tent"></i> Configure Your Stay
+          <a href="/booking" class="inline-flex items-center gap-2 rounded-md border border-white/25 text-white hover:border-[#F7BA1E] hover:text-[#F7BA1E] font-display font-bold text-xs uppercase tracking-wider px-6 py-3 transition">
+            <i class="fa-solid fa-tent text-[11px]"></i>
+            <span>Configure Your Stay</span>
           </a>
         </div>
       </div>

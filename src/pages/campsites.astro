@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import CampsiteBookButton from '../components/CampsiteBookButton.astro';
 import CampsiteJournalButton from '../components/CampsiteJournalButton.astro';
-import { CAMPSITE_ROUTES, cosyConciergeMailto } from '../lib/campsites';
+import { CAMPSITE_ROUTES, cosyConciergeMailto, isCosyHolidaysSite, isDiyPitchSite } from '../lib/campsites';
 import { DEPOT } from '../lib/depot';
 import { getWebsiteSettings } from '../lib/website-settings';
 
@@ -13,569 +13,454 @@ const cobleland = CAMPSITE_ROUTES.cobleland;
 const fidden = CAMPSITE_ROUTES.fidden;
 const lochchon = CAMPSITE_ROUTES.lochchon;
 const sallochy = CAMPSITE_ROUTES.sallochy;
+const luss = CAMPSITE_ROUTES.luss;
 const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
+const durness = CAMPSITE_ROUTES.durness;
+
+const atlasSites = [
+  { site: redsquirrel, regionCat: 'highlands', modeCat: 'holidays', price: 'From £119' },
+  { site: cobleland, regionCat: 'loch', modeCat: 'holidays', price: 'From £119' },
+  { site: fidden, regionCat: 'highlands', modeCat: 'holidays', price: 'From £119' },
+  { site: durness, regionCat: 'wild', modeCat: 'holidays', price: 'From £169' },
+  { site: lochchon, regionCat: 'loch', modeCat: 'diy', price: 'From £79' },
+  { site: sallochy, regionCat: 'loch', modeCat: 'diy', price: 'From £79' },
+  { site: luss, regionCat: 'loch', modeCat: 'diy', price: 'From £79' },
+];
 ---
 
-<Layout 
-  title="Recommended Scottish Campsites & Wild Spots | The Cosy Canvas Co." 
+<Layout
+  title="Recommended Scottish Campsites & Wild Spots | The Cosy Canvas Co."
   description="Explore top recommended bell tent campsites across Loch Lomond, the Trossachs, Glencoe, Isle of Mull, and the NC500 with driving routes from our Falkirk container."
   metaViewContent={{ content_name: 'Cosy Holidays Partner Campsites', content_category: 'packages' }}
 >
-  <!-- Page Header Banner -->
-  <div class="bg-[#111111] text-white py-12 md:py-16 border-b border-stone-800 relative z-30">
+  <!-- Dark Peat Contour Page Banner -->
+  <section class="contour-peat-bg text-white py-12 md:py-16 border-b border-[#2A2E26] relative z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">COSY HOLIDAYS</span>
-      <h1 class="font-display text-3xl md:text-5xl font-black text-white">Recommended Scottish Campsites</h1>
-      <p class="text-stone-400 text-sm md:text-base mt-2 max-w-3xl font-light leading-relaxed">
-        Cosy Holidays is bookable setup with a partnered campsite — we pitch, they hold the field. Red Squirrel in Glen Coe is where we can do this well, about two hours from Glasgow. The absolute dream is the wild spot in Durness. Cobleland and Fidden Farm sit on the same list. Book the pitch with the campsite, send us the booking reference. Loch Chon and Sallochy are National Park pitches: DIY from the Falkirk container.
-      </p>
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div class="max-w-3xl space-y-3">
+          <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block font-bold">
+            COSY HOLIDAYS &amp; DIY NATIONAL PARKS · SCOTLAND ATLAS
+          </span>
+          <h1 class="font-display text-3xl sm:text-5xl font-black text-white tracking-tight">
+            Recommended Scottish Campsites
+          </h1>
+          <p class="text-[#C6C1B5] text-sm md:text-base font-light leading-relaxed">
+            Cosy Holidays is bookable setup with a partnered campsite — we pitch, they hold the field. Red Squirrel in Glen Coe is where we can do this well, about two hours from Glasgow. The absolute dream is the wild spot in Durness. Cobleland and Fidden Farm sit on the same list. Book the pitch with the campsite, send us the booking reference. Loch Chon and Sallochy are National Park pitches: DIY from the Falkirk container.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3 shrink-0">
+          <a href={cosyConciergeMailto()} data-lead="cosy_concierge" class="btn-expedition text-xs px-5 py-3">
+            <i class="fa-solid fa-comments text-[11px]"></i>
+            <span>Cosy Concierge</span>
+          </a>
+          <a href="/booking?fulfillment=diy" class="inline-flex items-center gap-2 px-5 py-3 rounded-md border border-white/25 text-white hover:border-[#F7BA1E] hover:text-[#F7BA1E] font-display font-bold text-xs uppercase tracking-wider transition">
+            <i class="fa-solid fa-warehouse text-[11px]"></i>
+            <span>Book DIY Gear</span>
+          </a>
+        </div>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <section class="py-12 border-b border-stone-200/80 relative z-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <!-- #05 Full-Bleed 50/50 Split-Screen Scotland Atlas (Airbnb x Raus) -->
+  <section class="py-10 sm:py-14 bg-transparent relative z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
 
-      <div class="rounded-3xl border border-stone-200 bg-white p-6 sm:p-8 mb-12 max-w-4xl">
-        <h2 class="font-display text-2xl font-black text-[#111111] mb-3 flex items-center gap-2.5">
-          <img src="/favicon.svg" alt="" width="28" height="28" class="h-7 w-7 rounded-md border border-[#F7BA1E] shrink-0" />
-          Cosy Holidays
-        </h2>
-        <p class="text-stone-600 text-sm leading-relaxed mb-3">
-          Virtual check-in, from wherever you are. <strong>Cosy Concierge</strong> is Trystan — he holds the dates, talks to the campsite, and has the canvas waiting. You arrive to a cosy holiday, not a to-do list.
-        </p>
-        <p class="text-stone-600 text-sm leading-relaxed mb-4">
-          If your preferred site is not on the map, let us know. Trystan stands ready, and he has not failed yet. Every campsite you ask us to book opens a door for others to follow.
-        </p>
-        <a
-          href={cosyConciergeMailto()}
-          data-lead="cosy_concierge"
-          class="inline-flex items-center gap-2 rounded-full bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3 transition-colors"
-        >
-          <i class="fa-solid fa-comments text-[11px]"></i>
-          Cosy Concierge
-        </a>
-        <h3 class="font-display text-lg font-black text-[#111111] mb-2 mt-6 flex items-center gap-2">
-          <img src="/favicon-diy.svg" alt="" width="22" height="22" class="h-[22px] w-[22px] rounded-[4px] border border-[#7D6E23] shrink-0" />
-          DIY
-        </h3>
-        <p class="text-stone-600 text-sm leading-relaxed mb-4">
-          Camping is awesome, and we actually enjoy the setup. If you do too, Scotland is a camper’s dream. Right to Roam across the country, and in summer the National Parks ask for a permit on their busiest lochshores. Come and meet the team for a cosy collection from Falkirk.
-        </p>
-        <a
-          href="/booking?fulfillment=diy"
-          class="inline-flex items-center gap-2 rounded-full bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3 transition-colors"
-        >
-          <i class="fa-solid fa-warehouse text-[11px]"></i>
-          Book gear now
-        </a>
-      </div>
-      
-      <!-- Side-by-Side Flex Container (Inlined CSS for Guaranteed Desktop Grid) -->
-      <div style="display: flex; flex-wrap: wrap; gap: 1.5rem; background-color: #ffffff; border-radius: 1.5rem; padding: 1.5rem; border: 1px solid rgba(229, 231, 235, 0.8); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);" class="mb-12">
-        
-        <!-- Left Column: Scottish Contour Map (58% Width on Desktop) -->
-        <div style="flex: 1 1 500px; min-width: 320px;" class="flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-3 pb-2 border-b border-stone-100">
-            <div>
-              <h2 class="font-display font-bold text-base text-[#111111] flex items-center gap-2">
-                <i class="fa-solid fa-map-location-dot text-[#F7BA1E]"></i>
-                <span>The DIYers' Map</span>
-              </h2>
-              <p class="text-stone-500 text-[11px]">Drive times and fuel from the Cosy Depot in Falkirk — for anyone about to hit the road.</p>
-            </div>
-            <div class="hidden sm:flex items-center gap-3 text-[11px]">
-              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-[#F7BA1E] border-2 border-[#111111]"></span> Falkirk container</span>
-              <span class="flex items-center gap-1"><img src="/favicon.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[3px] border border-[#F7BA1E]" /> Cosy Holidays</span>
-              <span class="flex items-center gap-1"><img src="/favicon-diy.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[3px] border border-[#7D6E23]" /> DIY</span>
-            </div>
+      <!-- Cosy Holidays vs DIY Concierge Brief (2-Column Editorial Split) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="light-card rounded-xl p-6 flex flex-col justify-between gap-4 border-l-4 border-l-[#F7BA1E]">
+          <div class="space-y-2.5">
+            <h2 class="font-display text-xl font-black text-[#141613] flex items-center gap-2.5">
+              <img src="/favicon.svg" alt="" width="24" height="24" class="h-6 w-6 rounded border border-[#F7BA1E] shrink-0" />
+              Cosy Holidays — We Deliver &amp; Pitch
+            </h2>
+            <p class="text-[#57534E] text-sm leading-relaxed">
+              Virtual check-in, from wherever you are. <strong>Cosy Concierge</strong> is Trystan — he holds the dates, talks to the campsite, and has the canvas waiting. You arrive to a cosy holiday, not a to-do list. If your preferred site is not on the map, let us know. Trystan stands ready, and he has not failed yet.
+            </p>
           </div>
-
-          <!-- Map Container with High-Visibility Pins -->
-          <div id="scotlandMap" class="relative w-full h-[420px] bg-[#FAF8F5] rounded-2xl border border-stone-200 overflow-hidden shadow-inner flex items-center justify-center p-2">
-            <div class="relative h-full aspect-square max-w-full">
-            <img src="/TCCC Map of Scotland.png" alt="The Cosy Canvas Co. Topographic Contour Map of Scotland" class="absolute inset-0 w-full h-full object-contain pointer-events-none select-none opacity-95" onerror="this.src='https://placehold.co/800x800/FAF7EE/7D6E23?text=TCCC+Scotland+Contour+Map'"/>
-
-            <!-- PIN 1: Falkirk container (Star) -->
-            <button type="button" data-pin="falkirk" id="pin-falkirk" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-40" style={`left: ${DEPOT.mapPinLeft}; top: ${DEPOT.mapPinTop};`} title="Falkirk container">
-              <div class="pin-icon w-5 h-5 rounded-full bg-[#F7BA1E] border-2 border-[#111111] flex items-center justify-center text-[#111111] font-black text-[9px] shadow-2xl map-pin-pulse">
-                <i class="fa-solid fa-star"></i>
-              </div>
-            </button>
-
-            <!-- PIN 2: Cobleland Campsite -->
-            <button type="button" data-pin="cobleland" id="pin-cobleland" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 52.8%; top: 67.2%;" title="Cobleland · Cosy Holidays">
-              <div class="pin-icon pin-icon--holidays w-5 h-5 rounded-full bg-[#111111] border-2 border-[#F7BA1E] overflow-hidden shadow-xl active-map-pin">
-                <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
-              </div>
-            </button>
-
-            <!-- PIN 3: Loch Chon Campsite -->
-            <button type="button" data-pin="lochchon" id="pin-lochchon" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 50.6%; top: 65.4%;" title="Loch Chon · DIY">
-              <div class="pin-icon pin-icon--diy w-5 h-5 rounded-full bg-[#111111] border-2 border-[#7D6E23] overflow-hidden shadow-xl">
-                <img src="/favicon-diy.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
-              </div>
-            </button>
-
-            <!-- PIN 4: Sallochy Campsite -->
-            <button type="button" data-pin="sallochy" id="pin-sallochy" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 49.8%; top: 68%;" title="Sallochy · DIY">
-              <div class="pin-icon pin-icon--diy w-5 h-5 rounded-full bg-[#111111] border-2 border-[#7D6E23] overflow-hidden shadow-xl">
-                <img src="/favicon-diy.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
-              </div>
-            </button>
-
-            <!-- PIN 5: Luss Campsite -->
-            <button type="button" data-pin="luss" id="pin-luss" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 48.6%; top: 69%;" title="Luss · DIY">
-              <div class="pin-icon pin-icon--diy w-5 h-5 rounded-full bg-[#111111] border-2 border-[#7D6E23] overflow-hidden shadow-xl">
-                <img src="/favicon-diy.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
-              </div>
-            </button>
-
-            <!-- PIN 6: Fidden Farm Campsite (Mull) -->
-            <button type="button" data-pin="fidden" id="pin-fidden" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 33.8%; top: 57.8%;" title="Fidden Farm · Cosy Holidays">
-              <div class="pin-icon pin-icon--holidays w-5 h-5 rounded-full bg-[#111111] border-2 border-[#F7BA1E] overflow-hidden shadow-xl">
-                <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
-              </div>
-            </button>
-
-            <!-- PIN 7: Red Squirrel Campsite (Glencoe) -->
-            <button type="button" data-pin="redsquirrel" id="pin-redsquirrel" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 43.2%; top: 52.4%;" title="Red Squirrel · Cosy Holidays">
-              <div class="pin-icon pin-icon--holidays w-5 h-5 rounded-full bg-[#111111] border-2 border-[#F7BA1E] overflow-hidden shadow-xl">
-                <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
-              </div>
-            </button>
-
-            <!-- PIN 8: Durness Coastal Spot -->
-            <button type="button" data-pin="durness" id="pin-durness" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 45.4%; top: 30.2%;" title="Durness · Cosy Holidays">
-              <div class="pin-icon pin-icon--holidays w-5 h-5 rounded-full bg-[#111111] border-2 border-[#F7BA1E] overflow-hidden shadow-xl">
-                <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
-              </div>
-            </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Column: Featured Campsite Card (Fixed 380px Width on Desktop) -->
-        <div style="flex: 1 1 380px; min-width: 300px; background-color: rgba(250, 247, 238, 0.9); padding: 1.25rem; border-radius: 1rem; border: 1px solid rgba(229, 231, 235, 0.8);" class="flex flex-col justify-between">
           <div>
-            <div class="flex items-center justify-between mb-3">
-              <span id="mapCardTag" class="os-grid-badge text-[10px] px-2.5 py-0.5 rounded uppercase font-bold">{cobleland.tag}</span>
-              <span id="mapCardDrive" class="bg-[#F7BA1E] text-[#111111] font-mono text-[10px] font-bold px-2.5 py-0.5 rounded">{cobleland.drive}</span>
-            </div>
-
-            <div class="relative h-44 rounded-xl overflow-hidden mb-4 border border-stone-200">
-              <img id="mapCardImg" src="/campsite_cobleland.jpg" alt="Selected campsite" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Campsite+View'"/>
-              <span id="mapCardElevation" class="absolute top-2 right-2 bg-[#111111]/80 text-white text-[10px] font-bold px-2 py-0.5 rounded backdrop-blur-sm">
-                25m ELEVATION
-              </span>
-            </div>
-
-            <h3 id="mapCardTitle" class="font-display font-black text-2xl text-[#111111] mb-1">Cobleland Campsite</h3>
-            <p id="mapCardHolidays" class="mb-2 flex items-center gap-2 bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg w-fit">
-              <img src="/favicon.svg" alt="" width="16" height="16" class="h-4 w-4 rounded-[3px] shrink-0" />
-              Cosy Holidays site
-            </p>
-            <p id="mapCardDiy" class="mb-2 hidden items-center gap-2 bg-[#111111] text-[#F7BA1E] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg w-fit">
-              <img src="/favicon-diy.svg" alt="" width="16" height="16" class="h-4 w-4 rounded-[3px] shrink-0 border border-[#7D6E23]" />
-              DIY pitch — we don't set up here
-            </p>
-            <p id="mapCardRegion" class="text-[#7D6E23] text-xs font-bold mb-3">Gartmore, Stirling • Queen Elizabeth Forest Park</p>
-            <p id="mapCardDesc" class="text-stone-600 text-xs leading-relaxed mb-4">
-              {cobleland.desc}
-            </p>
-          </div>
-
-          <div class="pt-4 border-t border-stone-200/80 space-y-3">
-            <div class="flex items-center justify-between text-xs text-stone-600">
-              <span class="font-semibold">Pitch Suitability:</span>
-              <span id="mapCardSuitability" class="font-bold text-[#111111]">{cobleland.suitability}</span>
-            </div>
-
-            <div id="mapCardJournalRow" class="pt-1">
-              <a id="mapCardJournal" href="/journal/red-squirrel-campsite-glencoe" class="hidden w-full text-center bg-[#7D6E23] hover:bg-[#4F571A] text-white font-display font-bold text-xs uppercase tracking-wider py-3 rounded-xl transition-colors items-center justify-center gap-1.5">
-                <i class="fa-solid fa-book-open text-[10px]"></i> Read the journal
-              </a>
-              <span id="mapCardJournalSoon" class="w-full text-center bg-stone-100 text-stone-400 font-display font-bold text-xs uppercase tracking-wider py-3 rounded-xl flex items-center justify-center gap-1.5">
-                <i class="fa-regular fa-clock text-[10px]"></i> Journal coming
-              </span>
-            </div>
-            <div class="flex gap-2 pt-1">
-              <a id="mapCardLink" href="https://www.coblelandcampsite.co.uk/" target="_blank" rel="noopener" class="flex-1 text-center bg-stone-100 hover:bg-stone-200 text-stone-800 font-display font-bold text-xs uppercase tracking-wider py-3 rounded-xl transition-colors flex items-center justify-center gap-1">
-                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Website
-              </a>
-              <a id="mapCardCta" href="/booking" class="flex-1 text-center bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider py-3 rounded-xl transition-all shadow-sm">
-                Book now
-              </a>
-            </div>
-            <button type="button" id="mapCardBtn" class="w-full text-center text-xs font-medium text-stone-600 hover:text-[#111111] py-1">
-              Drive from the Cosy Depot →
-            </button>
+            <a href={cosyConciergeMailto()} data-lead="cosy_concierge" class="btn-expedition text-[11px] px-4 py-2.5">
+              <i class="fa-solid fa-comments text-[10px]"></i>
+              <span>Ask Trystan on Cosy Concierge</span>
+            </a>
           </div>
         </div>
 
+        <div class="light-card rounded-xl p-6 flex flex-col justify-between gap-4 border-l-4 border-l-[#7D6E23]">
+          <div class="space-y-2.5">
+            <h2 class="font-display text-xl font-black text-[#141613] flex items-center gap-2.5">
+              <img src="/favicon-diy.svg" alt="" width="24" height="24" class="h-6 w-6 rounded border border-[#7D6E23] shrink-0" />
+              DIY — Self-Collect from Falkirk (£40 Off)
+            </h2>
+            <p class="text-[#57534E] text-sm leading-relaxed">
+              Camping is awesome, and we actually enjoy the setup. If you do too, Scotland is a camper’s dream. Right to Roam across the country, and in summer the National Parks ask for a permit on their busiest lochshores. Come and meet the team for a cosy collection from Falkirk.
+            </p>
+          </div>
+          <div>
+            <a href="/booking?fulfillment=diy" class="btn-peat text-[11px] px-4 py-2.5">
+              <i class="fa-solid fa-warehouse text-[10px]"></i>
+              <span>Book DIY gear now &rarr;</span>
+            </a>
+          </div>
+        </div>
       </div>
 
-      <!-- Region Filter Tabs -->
-      <div class="flex flex-wrap items-center gap-3 mb-10">
-        <button type="button" data-filter="all" class="filter-btn px-4 py-2 rounded-lg bg-[#7D6E23] text-white font-semibold text-xs transition-all shadow-sm">All Locations</button>
-        <button type="button" data-filter="loch" class="filter-btn px-4 py-2 rounded-lg bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 font-semibold text-xs transition-all">Loch Lomond & Trossachs</button>
-        <button type="button" data-filter="highlands" class="filter-btn px-4 py-2 rounded-lg bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 font-semibold text-xs transition-all">Islands & Highlands</button>
-        <button type="button" data-filter="wild" class="filter-btn px-4 py-2 rounded-lg bg-[#F7BA1E] text-[#111111] font-extrabold text-xs transition-all border border-[#D4A51E] shadow-xs flex items-center gap-1.5">
-          <i class="fa-solid fa-compass"></i> Wild Camping Spots
-        </button>
+      <!-- Unified Filter Chip Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter Scottish campsites">
+          <button type="button" data-filter="all" class="filter-btn px-4 py-2 rounded-md bg-[#141613] text-[#F7BA1E] font-display font-bold text-xs uppercase tracking-wider transition shadow-sm cursor-pointer">
+            All Scotland ({atlasSites.length})
+          </button>
+          <button type="button" data-filter="holidays" class="filter-btn px-4 py-2 rounded-md bg-white text-[#44403C] border border-[#E5E2D8] hover:border-[#141613] font-display font-semibold text-xs uppercase tracking-wider transition cursor-pointer">
+            Cosy Holidays (We Pitch)
+          </button>
+          <button type="button" data-filter="diy" class="filter-btn px-4 py-2 rounded-md bg-white text-[#44403C] border border-[#E5E2D8] hover:border-[#141613] font-display font-semibold text-xs uppercase tracking-wider transition cursor-pointer">
+            DIY National Park
+          </button>
+          <button type="button" data-filter="loch" class="filter-btn px-4 py-2 rounded-md bg-white text-[#44403C] border border-[#E5E2D8] hover:border-[#141613] font-display font-semibold text-xs uppercase tracking-wider transition cursor-pointer">
+            Loch Lomond &amp; Trossachs
+          </button>
+          <button type="button" data-filter="highlands" class="filter-btn px-4 py-2 rounded-md bg-white text-[#44403C] border border-[#E5E2D8] hover:border-[#141613] font-display font-semibold text-xs uppercase tracking-wider transition cursor-pointer">
+            Islands &amp; Highlands
+          </button>
+          <button type="button" data-filter="wild" class="filter-btn px-4 py-2 rounded-md bg-[#F7BA1E]/20 text-[#141613] border border-[#F7BA1E] hover:bg-[#F7BA1E] font-display font-extrabold text-xs uppercase tracking-wider transition cursor-pointer inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-compass text-[10px]"></i>
+            <span>Wild Camping Spots</span>
+          </button>
+        </div>
+        <span class="font-mono text-[11px] text-[#57534E] hidden sm:inline">Click any pitch or map pin to inspect route &amp; drive time</span>
       </div>
 
-      <!-- Campsite Cards Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        
-        <!-- Campsite 1: Cobleland -->
-        <div class="campsite-card bg-white rounded-xl overflow-hidden shadow-md flex flex-col border-2 border-[#F7BA1E] relative" data-region="loch">
-          <div class="bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1 flex items-center justify-between">
-            <span class="flex items-center gap-1.5"><img src="/favicon.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[2px] shrink-0" /> {cobleland.badge}</span>
-            <span class="text-[9px] bg-[#111111] text-[#F7BA1E] px-2 py-0.5 rounded font-mono">{cobleland.drive}</span>
-          </div>
-          <div class="relative h-48 overflow-hidden">
-            <img src="/campsite_cobleland.jpg" alt="Cobleland Campsite" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/FAF7EE/7D6E23?text=Cobleland+Campsite'"/>
-            <span class="absolute top-3 left-3 os-grid-badge text-xs px-2.5 py-1 rounded bg-white/90">OS GRID: NS 539 800</span>
-            <span class="absolute top-3 right-3 bg-[#7D6E23] text-white text-[10px] font-bold px-2 py-1 rounded">ELEVATION: 25m</span>
-          </div>
-          <div class="p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <h3 class="font-display font-bold text-[#111111] text-lg">Cobleland Campsite</h3>
-                <span class="text-[#7D6E23] text-xs font-semibold">Gartmore, Stirling</span>
+      <!-- 50/50 Split-Screen Interactive Scotland Atlas -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- LEFT 50% (6 cols): Scrollable Interactive Pitch Rail -->
+        <div class="lg:col-span-6 space-y-3">
+          {atlasSites.map(({ site, regionCat, modeCat, price }) => {
+            const isDiy = isDiyPitchSite(site);
+            return (
+              <div
+                role="button"
+                tabindex="0"
+                data-rail-site={site.key}
+                data-region={regionCat}
+                data-mode-cat={modeCat}
+                class="atlas-rail-item group rounded-xl border border-[#E5E2D8] bg-white/95 hover:border-[#141613] p-3.5 flex flex-col sm:flex-row gap-4 items-stretch sm:items-center transition-all cursor-pointer shadow-sm"
+              >
+                <div class="relative w-full sm:w-36 h-36 sm:h-28 rounded-lg overflow-hidden shrink-0 bg-[#141613]">
+                  <img src={site.img} alt={site.title} loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                  <span class={`absolute bottom-1.5 left-1.5 font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${isDiy ? 'bg-[#141613]/90 text-[#F7BA1E]' : 'bg-[#F7BA1E] text-[#111111]'}`}>
+                    {isDiy ? 'DIY' : 'WE PITCH'}
+                  </span>
+                </div>
+
+                <div class="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
+                  <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+                    <span class="rail-tag text-[#7D6E23] font-bold truncate">{site.gridRef} · {site.elevation.replace(' ELEVATION', '')}</span>
+                    <span class="rail-drive text-[#57534E] shrink-0">{site.miles} mi</span>
+                  </div>
+                  <h3 class="rail-title font-display font-extrabold text-lg text-[#141613] leading-tight truncate">
+                    {site.title}
+                  </h3>
+                  <p class="rail-region text-xs text-[#57534E] truncate">{site.region}</p>
+                  <div class="pt-1.5 flex items-center justify-between gap-3">
+                    <span class="rail-price font-display font-extrabold text-sm text-[#141613]">{price} <span class="font-mono font-normal text-[10px] opacity-75">/ 1st night</span></span>
+                    <span class="rail-cta font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#7D6E23]">
+                      Inspect on map &rarr;
+                    </span>
+                  </div>
+                </div>
               </div>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4">
-                {cobleland.desc}
-              </p>
+            );
+          })}
+        </div>
+
+        <!-- RIGHT 50% (6 cols): Sticky Scotland Topographic Map + Live Inspector -->
+        <div class="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
+          <!-- Topographic Scotland Map Container -->
+          <div class="light-card rounded-xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-[#E5E2D8]">
+              <div>
+                <h2 class="font-display font-extrabold text-sm text-[#141613] flex items-center gap-2">
+                  <i class="fa-solid fa-map-location-dot text-[#7D6E23]"></i>
+                  <span>The DIYers' &amp; Cosy Holidays Map</span>
+                </h2>
+                <p class="text-[#57534E] text-[11px]">Drive times &amp; fuel from our Falkirk Cosy Depot.</p>
+              </div>
+              <div class="flex items-center gap-3 text-[10.5px] font-mono">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#F7BA1E] border border-[#141613]"></span> Depot</span>
+                <span class="flex items-center gap-1"><img src="/favicon.svg" alt="" width="13" height="13" class="h-3.5 w-3.5 rounded-[2px]" /> Holidays</span>
+                <span class="flex items-center gap-1"><img src="/favicon-diy.svg" alt="" width="13" height="13" class="h-3.5 w-3.5 rounded-[2px]" /> DIY</span>
+              </div>
             </div>
-            <div class="pt-4 border-t border-stone-100 space-y-3">
-              <CampsiteBookButton site={cobleland} />
-              <CampsiteJournalButton slug={cobleland.journalSlug} />
-              <div class="flex items-center justify-between text-xs">
-                <a href="https://www.coblelandcampsite.co.uk/" target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Visit Website
-                </a>
-                <button type="button" class="open-dossier-btn text-xs text-stone-600 hover:text-[#111111] font-medium" data-site="cobleland">
-                  Drive from the Cosy Depot &rarr;
+
+            <div id="scotlandMap" class="relative w-full h-[360px] sm:h-[400px] bg-[#EFECE3] rounded-lg border border-[#E5E2D8] overflow-hidden shadow-inner flex items-center justify-center p-2">
+              <div class="relative h-full aspect-square max-w-full">
+                <img src="/TCCC Map of Scotland.png" alt="The Cosy Canvas Co. Topographic Contour Map of Scotland" class="absolute inset-0 w-full h-full object-contain pointer-events-none select-none opacity-95" onerror="this.src='https://placehold.co/800x800/FAF7EE/7D6E23?text=TCCC+Scotland+Contour+Map'" />
+
+                <button type="button" data-pin="falkirk" id="pin-falkirk" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-40" style={`left: ${DEPOT.mapPinLeft}; top: ${DEPOT.mapPinTop};`} title="Falkirk container">
+                  <div class="pin-icon w-6 h-6 rounded-full bg-[#F7BA1E] border-2 border-[#141613] flex items-center justify-center text-[#141613] font-black text-[10px] shadow-2xl map-pin-pulse">
+                    <i class="fa-solid fa-star"></i>
+                  </div>
+                </button>
+
+                <button type="button" data-pin="cobleland" id="pin-cobleland" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 52.8%; top: 67.2%;" title="Cobleland · Cosy Holidays">
+                  <div class="pin-icon pin-icon--holidays w-6 h-6 rounded-full bg-[#141613] border-2 border-[#F7BA1E] overflow-hidden shadow-xl">
+                    <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
+                  </div>
+                </button>
+
+                <button type="button" data-pin="lochchon" id="pin-lochchon" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 50.6%; top: 65.4%;" title="Loch Chon · DIY">
+                  <div class="pin-icon pin-icon--diy w-6 h-6 rounded-full bg-[#141613] border-2 border-[#7D6E23] overflow-hidden shadow-xl">
+                    <img src="/favicon-diy.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
+                  </div>
+                </button>
+
+                <button type="button" data-pin="sallochy" id="pin-sallochy" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 49.8%; top: 68%;" title="Sallochy · DIY">
+                  <div class="pin-icon pin-icon--diy w-6 h-6 rounded-full bg-[#141613] border-2 border-[#7D6E23] overflow-hidden shadow-xl">
+                    <img src="/favicon-diy.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
+                  </div>
+                </button>
+
+                <button type="button" data-pin="luss" id="pin-luss" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 48.6%; top: 69%;" title="Luss · DIY">
+                  <div class="pin-icon pin-icon--diy w-6 h-6 rounded-full bg-[#141613] border-2 border-[#7D6E23] overflow-hidden shadow-xl">
+                    <img src="/favicon-diy.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
+                  </div>
+                </button>
+
+                <button type="button" data-pin="fidden" id="pin-fidden" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 33.8%; top: 57.8%;" title="Fidden Farm · Cosy Holidays">
+                  <div class="pin-icon pin-icon--holidays w-6 h-6 rounded-full bg-[#141613] border-2 border-[#F7BA1E] overflow-hidden shadow-xl">
+                    <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
+                  </div>
+                </button>
+
+                <button type="button" data-pin="redsquirrel" id="pin-redsquirrel" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 43.2%; top: 52.4%;" title="Red Squirrel · Cosy Holidays">
+                  <div class="pin-icon pin-icon--holidays w-6 h-6 rounded-full bg-[#141613] border-2 border-[#F7BA1E] overflow-hidden shadow-xl active-map-pin">
+                    <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
+                  </div>
+                </button>
+
+                <button type="button" data-pin="durness" id="pin-durness" class="map-pin-btn absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 z-30" style="left: 45.4%; top: 30.2%;" title="Durness · Cosy Holidays">
+                  <div class="pin-icon pin-icon--holidays w-6 h-6 rounded-full bg-[#141613] border-2 border-[#F7BA1E] overflow-hidden shadow-xl">
+                    <img src="/favicon.svg" alt="" width="32" height="32" class="w-full h-full pointer-events-none" />
+                  </div>
                 </button>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Campsite 2: Red Squirrel, Glencoe -->
-        <div class="campsite-card bg-white rounded-xl overflow-hidden border-2 border-[#F7BA1E] shadow-md flex flex-col" data-region="highlands">
-          <div class="bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1 flex items-center justify-between">
-            <span class="flex items-center gap-1.5"><img src="/favicon.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[2px] shrink-0" /> {redsquirrel.badge}</span>
-            <span class="text-[9px] bg-[#111111] text-[#F7BA1E] px-2 py-0.5 rounded font-mono">{redsquirrel.drive}</span>
-          </div>
-          <div class="relative h-48 overflow-hidden">
-            <img src="/campsite_red_squirrel.jpg" alt="Two-person tent and stove at Red Squirrel Campsite, Glen Coe" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/FAF7EE/7D6E23?text=Red+Squirrel+Glencoe'"/>
-            <span class="absolute top-3 left-3 os-grid-badge text-xs px-2.5 py-1 rounded bg-white/90">OS GRID: NN 105 577</span>
-            <span class="absolute top-3 right-3 bg-[#7D6E23] text-white text-[10px] font-bold px-2 py-1 rounded">ELEVATION: 50m</span>
-          </div>
-          <div class="p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-bold text-[#111111] text-lg">Red Squirrel Campsite</h3>
-                <span class="text-[#7D6E23] text-xs font-semibold">Glencoe</span>
-              </div>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4">
-                {redsquirrel.desc}
-              </p>
+          <!-- Active Pitch Inspector Card -->
+          <div class="light-card rounded-xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="mapCardTag" class="os-grid-badge text-[10px] px-2.5 py-0.5 rounded uppercase font-bold">{redsquirrel.tag}</span>
+              <span id="mapCardDrive" class="bg-[#F7BA1E] text-[#111111] font-mono text-[10px] font-bold px-2.5 py-0.5 rounded">{redsquirrel.drive}</span>
             </div>
-            <div class="pt-4 border-t border-stone-100 space-y-3">
-              <CampsiteBookButton site={redsquirrel} />
-              <CampsiteJournalButton slug={redsquirrel.journalSlug} />
-              <div class="flex items-center justify-between text-xs">
-                <a href="https://redsquirrelcampsite.co.uk/" target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Visit Website
+
+            <div class="grid sm:grid-cols-[170px_1fr] gap-4 items-start">
+              <div class="relative h-36 sm:h-full min-h-[135px] rounded-lg overflow-hidden border border-[#E5E2D8] bg-[#141613]">
+                <img id="mapCardImg" src={redsquirrel.img} alt="Selected campsite" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Campsite+View'" />
+                <span id="mapCardElevation" class="absolute bottom-2 left-2 os-grid-badge-dark text-[9.5px] font-bold px-2 py-0.5 rounded">
+                  {redsquirrel.elevation}
+                </span>
+              </div>
+              <div class="space-y-2">
+                <h3 id="mapCardTitle" class="font-display font-black text-xl text-[#141613] leading-tight">{redsquirrel.title}</h3>
+                <p id="mapCardHolidays" class="flex items-center gap-1.5 bg-[#F7BA1E] text-[#111111] font-mono font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 rounded w-fit">
+                  <img src="/favicon.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[2px] shrink-0" />
+                  Cosy Holidays site
+                </p>
+                <p id="mapCardDiy" class="hidden items-center gap-1.5 bg-[#141613] text-[#F7BA1E] font-mono font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 rounded w-fit">
+                  <img src="/favicon-diy.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[2px] shrink-0 border border-[#7D6E23]" />
+                  DIY pitch — we don't set up here
+                </p>
+                <p id="mapCardRegion" class="text-[#7D6E23] font-mono text-[11px] font-semibold">{redsquirrel.region}</p>
+                <p id="mapCardDesc" class="text-[#57534E] text-xs leading-relaxed">{redsquirrel.desc}</p>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-[#E5E2D8] space-y-2.5">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <span class="font-mono text-[10.5px] uppercase text-[#78716C]">Pitch suitability</span>
+                <span id="mapCardSuitability" class="font-semibold text-[#141613] text-right">{redsquirrel.suitability}</span>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <a id="mapCardCta" href={`/booking?campsite=${encodeURIComponent(redsquirrel.title)}`} class="btn-expedition py-2.5 px-3 text-[11px] col-span-2 sm:col-span-1">
+                  Book now &rarr;
                 </a>
-                <button type="button" class="open-dossier-btn text-xs text-stone-600 hover:text-[#111111] font-medium" data-site="redsquirrel">
-                  Drive from the Cosy Depot &rarr;
+                <a id="mapCardLink" href={redsquirrel.website} target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#F5F3EC] hover:bg-[#E5E2D8] text-[#141613] font-display font-bold text-[11px] uppercase tracking-wider py-2.5 px-3 transition">
+                  <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> Website
+                </a>
+                <button type="button" id="mapCardBtn" class="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#141613] hover:bg-[#242721] text-white font-display font-bold text-[11px] uppercase tracking-wider py-2.5 px-3 transition cursor-pointer">
+                  <i class="fa-solid fa-route text-[10px] text-[#F7BA1E]"></i> Route
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Campsite 3: Fidden Farm -->
-        <div class="campsite-card bg-white rounded-xl overflow-hidden border-2 border-[#F7BA1E] shadow-md flex flex-col" data-region="highlands">
-          <div class="bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1 flex items-center justify-between">
-            <span class="flex items-center gap-1.5"><img src="/favicon.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[2px] shrink-0" /> {fidden.badge}</span>
-            <span class="text-[9px] bg-[#111111] text-[#F7BA1E] px-2 py-0.5 rounded font-mono">{fidden.drive}</span>
-          </div>
-          <div class="relative h-48 overflow-hidden">
-            <img src="/campsite_fidden_farm.jpg" alt="Fidden Farm Campsite" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/FAF7EE/7D6E23?text=Fidden+Farm'"/>
-            <span class="absolute top-3 left-3 os-grid-badge text-xs px-2.5 py-1 rounded bg-white/90">OS GRID: NM 301 214</span>
-            <span class="absolute top-3 right-3 bg-[#7D6E23] text-white text-[10px] font-bold px-2 py-1 rounded">ELEVATION: 5m</span>
-          </div>
-          <div class="p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-bold text-[#111111] text-lg">Fidden Farm Campsite</h3>
-                <span class="text-[#7D6E23] text-xs font-semibold">Isle of Mull</span>
-              </div>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4">
-                {fidden.desc}
-              </p>
-            </div>
-            <div class="pt-4 border-t border-stone-100 space-y-3">
-              <CampsiteBookButton site={fidden} />
-              <CampsiteJournalButton slug={fidden.journalSlug} />
-              <div class="flex items-center justify-between text-xs">
-                <a href="https://fiddenfarm.co.uk/" target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Visit Website
+              <div id="mapCardJournalRow">
+                <a id="mapCardJournal" href="/journal/red-squirrel-campsite-glencoe" class="flex w-full text-center bg-[#7D6E23]/12 hover:bg-[#7D6E23] text-[#4F571A] hover:text-white border border-[#7D6E23]/30 font-display font-bold text-[11px] uppercase tracking-wider py-2 rounded-md transition items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-book-open text-[10px]"></i> Read the journal
                 </a>
-                <button type="button" class="open-dossier-btn text-xs text-stone-600 hover:text-[#111111] font-medium" data-site="fidden">
-                  Drive from the Cosy Depot &rarr;
-                </button>
+                <span id="mapCardJournalSoon" class="hidden w-full text-center bg-stone-100 text-stone-400 font-mono text-[10px] uppercase tracking-wider py-2 rounded-md items-center justify-center gap-1.5">
+                  <i class="fa-regular fa-clock text-[10px]"></i> Journal coming
+                </span>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Campsite 4: Loch Chon -->
-        <div class="campsite-card bg-white rounded-xl overflow-hidden border border-stone-200 shadow-md flex flex-col" data-region="loch">
-          <div class="bg-stone-800 text-[#F7BA1E] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
-            {lochchon.badge}
-          </div>
-          <div class="relative h-48 overflow-hidden">
-            <img src="/campsite_loch_chon.jpg" alt="Loch Chon Campsite" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/FAF7EE/7D6E23?text=Loch+Chon'"/>
-            <span class="absolute top-3 left-3 os-grid-badge text-xs px-2.5 py-1 rounded bg-white/90">OS GRID: NN 420 051</span>
-            <span class="absolute top-3 right-3 bg-[#7D6E23] text-white text-[10px] font-bold px-2 py-1 rounded">ELEVATION: 90m</span>
-          </div>
-          <div class="p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-bold text-[#111111] text-lg">Loch Chon Campsite</h3>
-                <span class="text-[#7D6E23] text-xs font-semibold">The Trossachs</span>
-              </div>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4">
-                {lochchon.desc}
-              </p>
-            </div>
-            <div class="pt-4 border-t border-stone-100 space-y-3">
-              <CampsiteBookButton site={lochchon} />
-              <CampsiteJournalButton slug={lochchon.journalSlug} />
-              <div class="flex items-center justify-between text-xs">
-                <a href="https://www.lochlomond-trossachs.org/" target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Visit Website
-                </a>
-                <button type="button" class="open-dossier-btn text-xs text-stone-600 hover:text-[#111111] font-medium" data-site="lochchon">
-                  Drive from the Cosy Depot &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
+      <!-- Full Detailed Campsite Cards Directory (#06 Editorial Cards) -->
+      <div class="pt-8 border-t border-[#E5E2D8] space-y-6">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#7D6E23] block mb-1">FULL SCOTTISH DIRECTORY</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-black text-[#141613]">All Partner Sites &amp; DIY National Park Pitches</h2>
         </div>
 
-        <!-- Campsite 4: Sallochy -->
-        <div class="campsite-card bg-white rounded-xl overflow-hidden border border-stone-200 shadow-md flex flex-col" data-region="loch">
-          <div class="bg-stone-800 text-[#F7BA1E] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
-            {sallochy.badge}
-          </div>
-          <div class="relative h-48 overflow-hidden">
-            <img src="/campsite_sallochy.jpg" alt="Sallochy Campsite" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/FAF7EE/7D6E23?text=Sallochy'"/>
-            <span class="absolute top-3 left-3 os-grid-badge text-xs px-2.5 py-1 rounded bg-white/90">OS GRID: NS 383 956</span>
-            <span class="absolute top-3 right-3 bg-[#7D6E23] text-white text-[10px] font-bold px-2 py-1 rounded">ELEVATION: 15m</span>
-          </div>
-          <div class="p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-bold text-[#111111] text-lg">Sallochy Campsite</h3>
-                <span class="text-[#7D6E23] text-xs font-semibold">East Loch Lomond</span>
-              </div>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4">
-                {sallochy.desc}
-              </p>
-            </div>
-            <div class="pt-4 border-t border-stone-100 space-y-3">
-              <CampsiteBookButton site={sallochy} />
-              <CampsiteJournalButton slug={sallochy.journalSlug} />
-              <div class="flex items-center justify-between text-xs">
-                <a href="https://www.lochlomond-trossachs.org/" target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Visit Website
-                </a>
-                <button type="button" class="open-dossier-btn text-xs text-stone-600 hover:text-[#111111] font-medium" data-site="sallochy">
-                  Drive from the Cosy Depot &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {atlasSites.map(({ site, regionCat, modeCat }) => {
+            const isHol = isCosyHolidaysSite(site);
+            return (
+              <div
+                class={`campsite-card rounded-xl overflow-hidden shadow-lg flex flex-col bg-white border transition-all hover:-translate-y-1 ${isHol ? 'border-[#F7BA1E] ring-1 ring-[#F7BA1E]/30' : 'border-[#E5E2D8]'}`}
+                data-region={regionCat}
+                data-mode-cat={modeCat}
+              >
+                <div class={`font-mono font-bold text-[10px] uppercase tracking-wider px-3.5 py-2 flex items-center justify-between gap-2 ${isHol ? 'bg-[#141613] text-[#F7BA1E]' : 'bg-[#242721] text-[#E5E2D8]'}`}>
+                  <span class="flex items-center gap-1.5 truncate">
+                    <img src={isHol ? '/favicon.svg' : '/favicon-diy.svg'} alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[2px] shrink-0" />
+                    {site.badge}
+                  </span>
+                  <span class="text-[9.5px] opacity-85 shrink-0">{site.miles} mi</span>
+                </div>
 
-        <!-- Campsite 5: Luss -->
-        <div class="campsite-card bg-white rounded-xl overflow-hidden border border-stone-200 shadow-md flex flex-col" data-region="loch">
-          <div class="bg-stone-800 text-[#F7BA1E] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1">
-            {CAMPSITE_ROUTES.luss.badge}
-          </div>
-          <div class="relative h-48 overflow-hidden">
-            <img src="/campsite_glen_Luss.jpg" alt="Luss Campsite" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/FAF7EE/7D6E23?text=Luss'"/>
-            <span class="absolute top-3 left-3 os-grid-badge text-xs px-2.5 py-1 rounded bg-white/90">OS GRID: NS 359 932</span>
-            <span class="absolute top-3 right-3 bg-[#7D6E23] text-white text-[10px] font-bold px-2 py-1 rounded">ELEVATION: 10m</span>
-          </div>
-          <div class="p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-bold text-[#111111] text-lg">Luss Campsite</h3>
-                <span class="text-[#7D6E23] text-xs font-semibold">Loch Lomond</span>
-              </div>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4">
-                {CAMPSITE_ROUTES.luss.desc}
-              </p>
-            </div>
-            <div class="pt-4 border-t border-stone-100 space-y-3">
-              <CampsiteBookButton site={CAMPSITE_ROUTES.luss} />
-              <CampsiteJournalButton slug={CAMPSITE_ROUTES.luss.journalSlug} />
-              <div class="flex items-center justify-between text-xs">
-                <a href="https://www.lusscampsite.co.uk/" target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Visit Website
-                </a>
-                <button type="button" class="open-dossier-btn text-xs text-stone-600 hover:text-[#111111] font-medium" data-site="luss">
-                  Drive from the Cosy Depot &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+                <div class="relative h-52 overflow-hidden bg-[#141613]">
+                  <img src={site.img} alt={site.title} loading="lazy" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/141613/F7BA1E?text=Scottish+Campsite'" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/80 via-transparent to-[#141613]/25"></div>
+                  <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-semibold px-2.5 py-1 rounded">{site.tag}</span>
+                  <span class="absolute top-3 right-3 bg-[#7D6E23] text-white font-mono text-[10px] font-bold px-2 py-1 rounded">{site.elevation.replace(' ELEVATION', '')}</span>
+                  <div class="absolute bottom-3 left-3 right-3">
+                    <p class="font-mono text-[10px] uppercase tracking-wider text-[#F7BA1E]">{site.region}</p>
+                    <h3 class="font-display font-black text-white text-xl leading-tight">{site.title}</h3>
+                  </div>
+                </div>
 
-        <!-- Campsite 7: Durness Wild Spot -->
-        <div class="campsite-card bg-white rounded-xl overflow-hidden border-2 border-[#F7BA1E] shadow-md flex flex-col" data-region="wild">
-          <div class="bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1 flex items-center justify-between">
-            <span class="flex items-center gap-1.5"><img src="/favicon.svg" alt="" width="14" height="14" class="h-3.5 w-3.5 rounded-[2px] shrink-0" /> {CAMPSITE_ROUTES.durness.badge}</span>
-            <span class="text-[9px] bg-[#111111] text-[#F7BA1E] px-2 py-0.5 rounded font-mono">WILD</span>
-          </div>
-          <div class="relative h-48 overflow-hidden">
-            <img src="/campsite_durness_wild.jpg" alt="Durness Wild Coastal Spot" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/800x500/FAF7EE/7D6E23?text=Durness+Wild'"/>
-            <span class="absolute top-3 left-3 bg-black/70 text-[#F7BA1E] border border-[#F7BA1E]/40 font-mono text-xs px-2.5 py-1 rounded">SECRET GRID: NC 40* ***</span>
-            <span class="absolute top-3 right-3 bg-[#111111] text-[#F7BA1E] text-[10px] font-extrabold px-2.5 py-1 rounded uppercase">WILD CAMPING</span>
-          </div>
-          <div class="p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="font-display font-bold text-[#111111] text-lg flex items-center gap-1.5">
-                  <span>Durness Coastal Area</span>
-                  <i class="fa-solid fa-lock text-[#F7BA1E] text-xs"></i>
-                </h3>
-                <span class="text-[#D4A51E] text-xs font-bold">North Coast 500</span>
+                <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <p class="text-[#57534E] text-xs sm:text-[13px] leading-relaxed">{site.desc}</p>
+                  <div class="pt-4 border-t border-[#E5E2D8] space-y-2.5">
+                    <CampsiteBookButton site={site} />
+                    <CampsiteJournalButton slug={site.journalSlug} />
+                    <div class="flex items-center justify-between text-xs pt-1">
+                      <a href={site.website} target="_blank" rel="noopener" class="text-[#7D6E23] font-bold hover:underline flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                        {site.key === 'durness' ? 'Outdoor Access Code' : 'Visit Website'}
+                      </a>
+                      <button type="button" class="open-dossier-btn text-xs text-[#44403C] hover:text-[#141613] font-semibold cursor-pointer" data-site={site.key}>
+                        Drive from Cosy Depot &rarr;
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4">
-                {CAMPSITE_ROUTES.durness.desc}
-              </p>
-            </div>
-            <div class="pt-4 border-t border-stone-100 space-y-3">
-              <CampsiteBookButton site={CAMPSITE_ROUTES.durness} />
-              <CampsiteJournalButton slug={CAMPSITE_ROUTES.durness.journalSlug} />
-              <div class="flex items-center justify-between text-xs">
-                <a href="https://www.outdooraccess-scotland.scot/" target="_blank" rel="noopener" class="text-[#D4A51E] font-bold hover:underline flex items-center gap-1.5">
-                  <i class="fa-solid fa-compass text-[10px]"></i> Outdoor Access Code
-                </a>
-                <button type="button" class="open-dossier-btn text-xs text-[#7D6E23] font-bold hover:underline" data-site="durness">
-                  Drive from the Cosy Depot &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
-
       </div>
     </div>
   </section>
 
   <!-- Route Dossier Modal -->
-  <div id="campsiteModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-[100] hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white border border-stone-200 rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative my-8">
-      <button type="button" id="closeModalBtn" class="absolute top-5 right-5 text-stone-400 hover:text-stone-700 text-lg z-10">
+  <div id="campsiteModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white border border-[#E5E2D8] rounded-xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative my-8">
+      <button type="button" id="closeModalBtn" class="absolute top-5 right-5 w-9 h-9 rounded-md border border-[#E5E2D8] text-stone-500 hover:text-[#141613] hover:border-[#141613] flex items-center justify-center transition cursor-pointer">
         <i class="fa-solid fa-xmark"></i>
       </button>
-      <div class="mb-4 pr-8">
+      <div class="mb-4 pr-10">
         <div class="flex flex-wrap items-center gap-2 mb-1">
-          <span class="os-grid-badge text-xs px-2.5 py-1 rounded" id="modalGridRef">{cobleland.tag}</span>
-          <span class="bg-[#F7BA1E] text-[#111111] font-mono text-[10px] px-2 py-0.5 rounded font-bold uppercase" id="modalElevation">{cobleland.elevation}</span>
+          <span class="os-grid-badge text-xs px-2.5 py-1 rounded" id="modalGridRef">{redsquirrel.tag}</span>
+          <span class="bg-[#F7BA1E] text-[#111111] font-mono text-[10px] px-2 py-0.5 rounded font-bold uppercase" id="modalElevation">{redsquirrel.elevation}</span>
         </div>
-        <h3 class="font-display font-bold text-[#111111] text-2xl mt-1" id="modalTitle">{cobleland.title}</h3>
-        <p class="text-[#7D6E23] text-xs font-semibold" id="modalRegion">{cobleland.region}</p>
+        <h3 class="font-display font-black text-[#141613] text-2xl mt-1" id="modalTitle">{redsquirrel.title}</h3>
+        <p class="text-[#7D6E23] font-mono text-xs font-semibold" id="modalRegion">{redsquirrel.region}</p>
       </div>
 
-      <div class="relative h-64 sm:h-80 bg-[#FAF7EE] rounded-2xl border border-stone-200 overflow-hidden mb-3">
+      <div class="relative h-64 sm:h-80 bg-[#F5F3EC] rounded-lg border border-[#E5E2D8] overflow-hidden mb-3">
         <iframe
           id="modalMapEmbed"
           title="Driving route from Falkirk container"
           class="w-full h-full border-0"
           loading="lazy"
           referrerpolicy="no-referrer-when-downgrade"
-          src={cobleland.embedSrc}
+          src={redsquirrel.embedSrc}
         ></iframe>
       </div>
-      <p class="text-[10px] text-stone-500 mb-4" id="modalMapNote">Google road route from the Falkirk container. Times are typical, not live traffic.</p>
+      <p class="text-[11px] font-mono text-[#78716C] mb-4" id="modalMapNote">Google road route from the Falkirk container. Times are typical, not live traffic.</p>
 
-      <div class="grid sm:grid-cols-3 gap-2 text-xs text-stone-700 mb-3">
-        <div class="bg-stone-50 p-2.5 rounded-xl border border-stone-100">
-          <span class="font-semibold text-stone-500 block mb-0.5">Drive</span>
-          <span class="font-bold text-[#111111]" id="modalDistance">{cobleland.distance}</span>
+      <div class="grid sm:grid-cols-3 gap-2.5 text-xs text-stone-700 mb-3">
+        <div class="bg-[#F5F3EC] p-3 rounded-lg border border-[#E5E2D8]">
+          <span class="font-mono text-[10px] uppercase text-[#78716C] block mb-0.5">Drive</span>
+          <span class="font-bold text-[#141613]" id="modalDistance">{redsquirrel.distance}</span>
         </div>
-        <div class="bg-stone-50 p-2.5 rounded-xl border border-stone-100">
-          <span class="font-semibold text-stone-500 block mb-0.5">Fuel (loaded van)</span>
-          <span class="font-bold text-[#111111]" id="modalFuel">{cobleland.fuelOneWay} each way · {cobleland.fuelRoundTrip}</span>
+        <div class="bg-[#F5F3EC] p-3 rounded-lg border border-[#E5E2D8]">
+          <span class="font-mono text-[10px] uppercase text-[#78716C] block mb-0.5">Fuel (loaded van)</span>
+          <span class="font-bold text-[#141613]" id="modalFuel">{redsquirrel.fuelOneWay} each way · {redsquirrel.fuelRoundTrip}</span>
         </div>
-        <div class="bg-emerald-50 p-2.5 rounded-xl border border-[#7D6E23]/20">
-          <span class="font-semibold text-[#4F571A] block mb-0.5">Pitch</span>
-          <span class="text-[#7D6E23] font-bold" id="modalSuitability">{cobleland.suitability}</span>
+        <div class="bg-[#7D6E23]/10 p-3 rounded-lg border border-[#7D6E23]/25">
+          <span class="font-mono text-[10px] uppercase text-[#4F571A] block mb-0.5">Pitch</span>
+          <span class="text-[#4F571A] font-bold" id="modalSuitability">{redsquirrel.suitability}</span>
         </div>
       </div>
 
       <div class="space-y-2 text-xs text-stone-700 mb-6">
-        <div class="flex items-start justify-between bg-stone-50 p-2.5 rounded-xl border border-stone-100 gap-3">
-          <span class="font-semibold text-stone-500 shrink-0">Roads:</span>
-          <span class="text-stone-800 text-right font-medium" id="modalRouteDesc">{cobleland.routeDesc}</span>
+        <div class="flex items-start justify-between bg-[#F5F3EC] p-3 rounded-lg border border-[#E5E2D8] gap-3">
+          <span class="font-mono uppercase text-[10px] text-[#78716C] shrink-0">Roads:</span>
+          <span class="text-[#141613] text-right font-medium" id="modalRouteDesc">{redsquirrel.routeDesc}</span>
         </div>
-        <div class="flex items-start justify-between bg-stone-50 p-2.5 rounded-xl border border-stone-100 gap-3">
-          <span class="font-semibold text-stone-500 shrink-0">Terrain:</span>
-          <span class="text-stone-800 text-right font-medium" id="modalTerrain">{cobleland.terrain}</span>
+        <div class="flex items-start justify-between bg-[#F5F3EC] p-3 rounded-lg border border-[#E5E2D8] gap-3">
+          <span class="font-mono uppercase text-[10px] text-[#78716C] shrink-0">Terrain:</span>
+          <span class="text-[#141613] text-right font-medium" id="modalTerrain">{redsquirrel.terrain}</span>
         </div>
       </div>
 
       <div class="flex flex-col gap-3">
         <div id="modalJournalRow">
-          <a id="modalJournalLink" href="/journal/red-squirrel-campsite-glencoe" class="hidden w-full text-center bg-[#7D6E23] hover:bg-[#4F571A] text-white font-display font-bold text-xs uppercase tracking-wider py-3.5 rounded-full transition-colors items-center justify-center gap-1.5">
+          <a id="modalJournalLink" href="/journal/red-squirrel-campsite-glencoe" class="hidden w-full text-center bg-[#7D6E23] hover:bg-[#4F571A] text-white font-display font-bold text-xs uppercase tracking-wider py-3 rounded-md transition-colors items-center justify-center gap-1.5">
             <i class="fa-solid fa-book-open text-[10px]"></i> Read the journal
           </a>
-          <span id="modalJournalSoon" class="w-full text-center bg-stone-100 text-stone-400 font-display font-bold text-xs uppercase tracking-wider py-3.5 rounded-full flex items-center justify-center gap-1.5">
+          <span id="modalJournalSoon" class="w-full text-center bg-stone-100 text-stone-400 font-mono font-bold text-xs uppercase tracking-wider py-3 rounded-md flex items-center justify-center gap-1.5">
             <i class="fa-regular fa-clock text-[10px]"></i> Journal coming
           </span>
         </div>
         <div class="flex flex-col sm:flex-row gap-3">
-          <a href={cobleland.mapsUrl} id="modalMapsLink" target="_blank" rel="noopener noreferrer" class="flex-1 text-center bg-[#111111] hover:bg-stone-800 text-white font-display font-bold text-xs uppercase tracking-wider py-3.5 rounded-full transition-colors flex items-center justify-center gap-1.5">
+          <a href={redsquirrel.mapsUrl} id="modalMapsLink" target="_blank" rel="noopener noreferrer" class="btn-peat flex-1 py-3.5 text-xs">
             <i class="fa-brands fa-google text-[10px]"></i> Open in Google Maps
           </a>
-          <a href={cobleland.website} id="modalWebsiteLink" target="_blank" rel="noopener" class="flex-1 text-center bg-stone-100 hover:bg-stone-200 text-stone-800 font-display font-bold text-xs uppercase tracking-wider py-3.5 rounded-full transition-colors flex items-center justify-center gap-1.5">
+          <a href={redsquirrel.website} id="modalWebsiteLink" target="_blank" rel="noopener" class="flex-1 text-center bg-[#F5F3EC] hover:bg-[#E5E2D8] text-[#141613] font-display font-bold text-xs uppercase tracking-wider py-3.5 rounded-md transition flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Visit Website
           </a>
-          <a href="/booking" id="modalBookLink" class="flex-1 text-center bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider py-3.5 rounded-full transition-all shadow-md">
-            Book now →
+          <a href="/booking" id="modalBookLink" class="btn-expedition flex-1 py-3.5 text-xs">
+            Book now &rarr;
           </a>
         </div>
       </div>
     </div>
   </div>
+
   {pitchedLocations.length > 0 && (
-    <section id="pitched-here" class="py-14 bg-[#FAF7EE] border-t border-stone-200/80">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <section id="pitched-here" class="py-14 bg-transparent border-t border-[#E5E2D8]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest block mb-1 font-bold">Where we've been</span>
-        <h2 class="font-display text-2xl md:text-3xl font-black text-[#111111]">We've pitched here</h2>
-        <p class="text-sm text-stone-600 mt-2 mb-8 max-w-2xl">Places we have delivered and pitched tents. Book for your own pitch and we'll set up there too.</p>
+        <h2 class="font-display text-2xl md:text-3xl font-black text-[#141613]">We've pitched here</h2>
+        <p class="text-sm text-[#57534E] mt-2 mb-8 max-w-2xl">Places we have delivered and pitched tents. Book for your own pitch and we'll set up there too.</p>
         <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {pitchedLocations.map((loc) => {
             const label = loc.area ? `${loc.name}, ${loc.area}` : loc.name;
             return (
-              <li class="bg-white rounded-2xl border border-stone-200 p-5 flex flex-col gap-3">
+              <li class="light-card rounded-xl p-5 flex flex-col gap-3">
                 <div>
-                  <p class="font-display font-bold text-[#111111]">{loc.name}</p>
-                  {loc.area && <p class="text-xs text-stone-500 mt-0.5">{loc.area}</p>}
+                  <p class="font-display font-bold text-[#141613]">{loc.name}</p>
+                  {loc.area && <p class="font-mono text-xs text-[#78716C] mt-0.5">{loc.area}</p>}
                 </div>
-                <a href={`/booking?location=${encodeURIComponent(label)}`} class="mt-auto inline-flex justify-center rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 hover:bg-[#7D6E23] transition">
-                  Book for here →
+                <a href={`/booking?location=${encodeURIComponent(label)}`} class="btn-peat mt-auto text-[11px] px-4 py-2.5">
+                  Book for here &rarr;
                 </a>
               </li>
             );
@@ -611,6 +496,31 @@ const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
     }
   }
 
+  function highlightRailItem(pinKey) {
+    document.querySelectorAll('.atlas-rail-item').forEach((item) => {
+      const isMatch = item.getAttribute('data-rail-site') === pinKey;
+      item.classList.toggle('bg-[#141613]', isMatch);
+      item.classList.toggle('border-[#F7BA1E]', isMatch);
+      item.classList.toggle('ring-1', isMatch);
+      item.classList.toggle('ring-[#F7BA1E]', isMatch);
+      item.classList.toggle('bg-white/95', !isMatch);
+      item.classList.toggle('border-[#E5E2D8]', !isMatch);
+
+      item.querySelector('.rail-title')?.classList.toggle('text-white', isMatch);
+      item.querySelector('.rail-title')?.classList.toggle('text-[#141613]', !isMatch);
+      item.querySelector('.rail-tag')?.classList.toggle('text-[#F7BA1E]', isMatch);
+      item.querySelector('.rail-tag')?.classList.toggle('text-[#7D6E23]', !isMatch);
+      item.querySelector('.rail-drive')?.classList.toggle('text-[#C6C1B5]', isMatch);
+      item.querySelector('.rail-drive')?.classList.toggle('text-[#57534E]', !isMatch);
+      item.querySelector('.rail-region')?.classList.toggle('text-[#A8A29E]', isMatch);
+      item.querySelector('.rail-region')?.classList.toggle('text-[#57534E]', !isMatch);
+      item.querySelector('.rail-price')?.classList.toggle('text-[#F7BA1E]', isMatch);
+      item.querySelector('.rail-price')?.classList.toggle('text-[#141613]', !isMatch);
+      item.querySelector('.rail-cta')?.classList.toggle('text-white', isMatch);
+      item.querySelector('.rail-cta')?.classList.toggle('text-[#7D6E23]', !isMatch);
+    });
+  }
+
   function updateMapShowcase(pinKey) {
     const data = campsiteMapData[pinKey];
     if (!data) return;
@@ -618,6 +528,7 @@ const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
     document.querySelectorAll('.pin-icon').forEach((p) => p.classList.remove('active-map-pin'));
     const activeBtn = document.querySelector(`[data-pin="${pinKey}"] .pin-icon`);
     if (activeBtn) activeBtn.classList.add('active-map-pin');
+    highlightRailItem(pinKey);
 
     document.getElementById('mapCardTag').innerText = data.tag;
     document.getElementById('mapCardDrive').innerText = data.drive;
@@ -629,22 +540,12 @@ const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
     const isHolidays = data.badge === 'Cosy Holidays';
     const isDiy = Boolean(data.badge && /DIY/i.test(data.badge));
     if (holidays) {
-      if (isHolidays) {
-        holidays.classList.remove('hidden');
-        holidays.classList.add('flex');
-      } else {
-        holidays.classList.add('hidden');
-        holidays.classList.remove('flex');
-      }
+      holidays.classList.toggle('hidden', !isHolidays);
+      holidays.classList.toggle('flex', isHolidays);
     }
     if (diyBadge) {
-      if (isDiy) {
-        diyBadge.classList.remove('hidden');
-        diyBadge.classList.add('flex');
-      } else {
-        diyBadge.classList.add('hidden');
-        diyBadge.classList.remove('flex');
-      }
+      diyBadge.classList.toggle('hidden', !isDiy);
+      diyBadge.classList.toggle('flex', isDiy);
     }
     document.getElementById('mapCardRegion').innerText = data.region;
     document.getElementById('mapCardDesc').innerText = data.desc;
@@ -661,19 +562,17 @@ const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
     if (cta) {
       if (data.badge === 'Cosy Holidays') {
         cta.href = `/booking?campsite=${encodeURIComponent(data.title)}`;
-        cta.textContent = 'Book now';
+        cta.textContent = 'Book now →';
       } else {
         cta.href = data.key === 'falkirk'
           ? '/booking?fulfillment=diy'
           : `/booking?fulfillment=diy&campsite=${encodeURIComponent(data.title)}`;
-        cta.textContent = 'Book gear now';
+        cta.textContent = 'Book gear now →';
       }
     }
 
     const btn = document.getElementById('mapCardBtn');
-    if (btn) {
-      btn.onclick = () => openModal(data);
-    }
+    if (btn) btn.onclick = () => openModal(data);
   }
 
   function openModal(data) {
@@ -740,6 +639,20 @@ const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
       });
     });
 
+    document.querySelectorAll('.atlas-rail-item').forEach((item) => {
+      const activate = () => {
+        const key = item.getAttribute('data-rail-site');
+        if (key) updateMapShowcase(key);
+      };
+      item.addEventListener('click', activate);
+      item.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activate();
+        }
+      });
+    });
+
     document.querySelectorAll('.open-dossier-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-site');
@@ -751,13 +664,30 @@ const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
     document.querySelectorAll('.filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const filter = btn.getAttribute('data-filter');
-        document.querySelectorAll('.campsite-card').forEach((card) => {
-          if (filter === 'all' || card.getAttribute('data-region') === filter) {
-            card.style.display = 'flex';
-          } else {
-            card.style.display = 'none';
-          }
+        document.querySelectorAll('.filter-btn').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('bg-[#141613]', active);
+          b.classList.toggle('text-[#F7BA1E]', active);
+          b.classList.toggle('bg-white', !active && b.getAttribute('data-filter') !== 'wild');
+          b.classList.toggle('text-[#44403C]', !active && b.getAttribute('data-filter') !== 'wild');
         });
+
+        const matchEl = (el) => {
+          if (filter === 'all') return true;
+          if (filter === 'holidays' || filter === 'diy') return el.getAttribute('data-mode-cat') === filter;
+          return el.getAttribute('data-region') === filter;
+        };
+
+        let firstVisibleKey = null;
+        document.querySelectorAll('.atlas-rail-item').forEach((item) => {
+          const show = matchEl(item);
+          item.style.display = show ? 'flex' : 'none';
+          if (show && !firstVisibleKey) firstVisibleKey = item.getAttribute('data-rail-site');
+        });
+        document.querySelectorAll('.campsite-card').forEach((card) => {
+          card.style.display = matchEl(card) ? 'flex' : 'none';
+        });
+        if (firstVisibleKey) updateMapShowcase(firstVisibleKey);
       });
     });
 
@@ -766,34 +696,22 @@ const redsquirrel = CAMPSITE_ROUTES.redsquirrel;
       if (e.target === document.getElementById('campsiteModal')) closeModal();
     });
 
-    updateMapShowcase('cobleland');
+    updateMapShowcase('redsquirrel');
   });
 </script>
 
-
 <style is:global>
-  .os-grid-badge {
-    font-family: 'Courier New', Courier, monospace !important;
-    letter-spacing: 0.08em !important;
-    background: rgba(125, 110, 35, 0.08) !important;
-    border: 1px dashed #7D6E23 !important;
-    color: #4F571A !important;
-  }
   .active-map-pin {
-    transform: scale(1.2) !important;
+    transform: scale(1.25) !important;
     border-color: #F7BA1E !important;
-    box-shadow: 0 0 18px rgba(247, 186, 30, 0.9) !important;
-  }
-  .active-map-pin:not(.pin-icon--holidays):not(.pin-icon--diy) {
-    background-color: #111111 !important;
-    color: #F7BA1E !important;
+    box-shadow: 0 0 20px rgba(247, 186, 30, 0.95) !important;
   }
   .map-pin-btn .pin-icon {
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4) !important;
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
   .map-pin-btn:hover .pin-icon {
-    transform: scale(1.15) !important;
+    transform: scale(1.18) !important;
   }
   .map-pin-pulse {
     animation: pinPulse 2s infinite;

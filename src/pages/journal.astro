@@ -64,152 +64,147 @@ const filters: { id: 'all' | JournalCategory; label: string }[] = [
     { name: 'The Cosy Journal', url: `${siteUrl}/journal` },
   ]}
 >
-  <div class="bg-[#111111] text-white py-12 md:py-20 border-b border-stone-800 relative z-30 overflow-hidden">
-    <div class="absolute inset-0 opacity-30" style="background-image: url('/cosy_canvas_scotland_wilderness_banner.jpg'); background-size: cover; background-position: center;"></div>
-    <div class="absolute inset-0 bg-gradient-to-r from-[#111111] via-[#111111]/90 to-[#111111]/60"></div>
+  <section class="contour-peat-bg text-white py-14 md:py-20 border-b border-[#2A2E26] relative z-30 overflow-hidden">
+    <div class="absolute inset-0 opacity-25" style="background-image: url('/cosy_canvas_scotland_wilderness_banner.jpg'); background-size: cover; background-position: center;"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#141613] via-[#141613]/90 to-[#141613]/60"></div>
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
       <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-3 font-bold">
-        Stories, guides & field notes
+        Stories, guides &amp; field notes
       </span>
-      <h1 class="font-display text-4xl md:text-6xl font-black text-white max-w-3xl leading-tight">
+      <h1 class="font-display text-4xl sm:text-5xl md:text-6xl font-black text-white max-w-3xl leading-tight tracking-tight">
         The Cosy Journal
       </h1>
-      <p class="text-stone-300 text-base md:text-lg mt-4 max-w-2xl font-light leading-relaxed">
+      <p class="text-[#C6C1B5] text-base md:text-lg mt-4 max-w-2xl font-light leading-relaxed">
         Quiet pitch notes from Scotland: hidden campsites, wedding villages under canvas, packing lists, and the rituals that make a bell tent stay feel like home.
       </p>
     </div>
-  </div>
+  </section>
 
-  <section class="py-12 md:py-16 border-b border-stone-200/80 relative z-20">
+  <section class="py-12 md:py-16 bg-transparent relative z-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex flex-wrap items-center gap-3 mb-12">
-        {
-          filters.map((filter) => (
-            <a
-              href={filter.id === 'all' ? '/journal' : `/journal?category=${filter.id}`}
-              data-filter={filter.id}
-              class:list={[
-                'journal-filter-btn px-4 py-2.5 rounded-full text-xs transition-all',
-                requestedCategory === filter.id
-                  ? 'bg-[#111111] text-[#F7BA1E] font-display font-extrabold shadow-sm'
-                  : 'bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 font-bold shadow-xs',
-              ]}
-            >
-              {filter.label}
-            </a>
-          ))
-        }
+      <div class="flex flex-wrap items-center gap-2.5 mb-10">
+        {filters.map((filter) => (
+          <a
+            href={filter.id === 'all' ? '/journal' : `/journal?category=${filter.id}`}
+            data-filter={filter.id}
+            class:list={[
+              'journal-filter-btn px-4 py-2.5 rounded-md font-display text-xs uppercase tracking-wider transition-all',
+              requestedCategory === filter.id
+                ? 'bg-[#141613] text-[#F7BA1E] font-extrabold shadow-sm'
+                : 'bg-white text-[#44403C] border border-[#E5E2D8] hover:border-[#141613] font-bold',
+            ]}
+          >
+            {filter.label}
+          </a>
+        ))}
       </div>
 
-      {
-        !featuredArticle ? (
-          <div class="rounded-3xl border border-dashed border-stone-300 bg-white p-12 text-center">
-            <p class="font-display text-xl font-bold text-[#111111]">The journal is warming up</p>
-            <p class="text-stone-500 text-sm mt-2">Published stories will appear here.</p>
-          </div>
-        ) : (
-          <>
-            <article
-              class="article-card mb-12 rounded-3xl overflow-hidden shadow-xl border border-stone-200 bg-white"
-              data-category={featuredArticle.category}
-            >
-              <a href={`/journal/${featuredArticle.slug}`} class="grid md:grid-cols-12 items-stretch group">
-                <div class="md:col-span-7 h-72 md:h-[28rem] relative overflow-hidden bg-stone-100">
-                  <img
-                    src={featuredArticle.image}
-                    alt={featuredArticle.imageAlt}
-                    class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    width="1200"
-                    height="800"
-                  />
-                  <span class="absolute top-4 left-4 bg-[#111111] text-[#F7BA1E] text-[10px] font-mono font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-md">
-                    Featured story
-                  </span>
+      {!featuredArticle ? (
+        <div class="light-card rounded-xl border-dashed p-12 text-center">
+          <p class="font-display text-xl font-bold text-[#141613]">The journal is warming up</p>
+          <p class="text-[#57534E] text-sm mt-2">Published stories will appear here.</p>
+        </div>
+      ) : (
+        <>
+          <article
+            class="article-card mb-10 rounded-xl overflow-hidden shadow-xl border border-[#E5E2D8] bg-white"
+            data-category={featuredArticle.category}
+          >
+            <a href={`/journal/${featuredArticle.slug}`} class="grid md:grid-cols-12 items-stretch group">
+              <div class="md:col-span-7 h-72 md:h-[26rem] relative overflow-hidden bg-[#141613]">
+                <img
+                  src={featuredArticle.image}
+                  alt={featuredArticle.imageAlt}
+                  class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  width="1200"
+                  height="800"
+                />
+                <span class="absolute top-4 left-4 bg-[#141613] text-[#F7BA1E] text-[10px] font-mono font-bold px-3 py-1 rounded uppercase tracking-wider shadow-md">
+                  Featured story
+                </span>
+              </div>
+              <div class="md:col-span-5 p-6 sm:p-8 md:p-10 flex flex-col justify-between bg-white">
+                <div>
+                  <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#78716C] mb-3">
+                    <span class="text-[#4F571A] font-bold uppercase tracking-wider bg-[#7D6E23]/12 px-2.5 py-0.5 rounded">
+                      {featuredArticle.categoryName}
+                    </span>
+                    <span>{featuredArticle.date}</span>
+                    <span>{featuredArticle.readTime}</span>
+                  </div>
+                  <h2 class="font-display font-black text-2xl sm:text-3xl text-[#141613] mb-4 leading-tight group-hover:text-[#7D6E23] transition-colors">
+                    {featuredArticle.title}
+                  </h2>
+                  <p class="text-[#57534E] text-sm leading-relaxed mb-6">
+                    {featuredArticle.excerpt}
+                  </p>
                 </div>
-                <div class="md:col-span-5 p-6 sm:p-8 md:p-10 flex flex-col justify-between bg-white">
-                  <div>
-                    <div class="flex flex-wrap items-center gap-3 text-xs text-stone-500 font-medium mb-3">
-                      <span class="text-[#7D6E23] font-bold uppercase tracking-wider text-[11px] bg-[#7D6E23]/10 px-2.5 py-0.5 rounded-full">
-                        {featuredArticle.categoryName}
-                      </span>
-                      <span>{featuredArticle.date}</span>
-                      <span>{featuredArticle.readTime}</span>
+                <div class="inline-flex items-center gap-2 text-xs font-display font-extrabold uppercase tracking-wider text-[#141613]">
+                  <span>Read full story</span>
+                  <i class="fa-solid fa-arrow-right text-[#F7BA1E]"></i>
+                </div>
+              </div>
+            </a>
+          </article>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {regularArticles.map((article) => (
+              <article
+                class="article-card light-card-interactive rounded-xl overflow-hidden flex flex-col"
+                data-category={article.category}
+              >
+                <a href={`/journal/${article.slug}`} class="flex flex-col h-full group">
+                  <div class="relative h-52 overflow-hidden bg-[#141613]">
+                    <img
+                      src={article.image}
+                      alt={article.imageAlt}
+                      class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      width="800"
+                      height="520"
+                    />
+                    <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded uppercase">
+                      {article.categoryName}
+                    </span>
+                  </div>
+                  <div class="p-6 flex-grow">
+                    <div class="flex items-center gap-2 font-mono text-[11px] text-[#78716C] mb-2">
+                      <time datetime={article.isoDate}>{article.date}</time>
+                      <span>·</span>
+                      <span>{article.readTime}</span>
                     </div>
-                    <h2 class="font-display font-black text-2xl sm:text-3xl text-[#111111] mb-4 leading-tight group-hover:text-[#7D6E23] transition-colors">
-                      {featuredArticle.title}
-                    </h2>
-                    <p class="text-stone-600 text-sm leading-relaxed mb-6">
-                      {featuredArticle.excerpt}
+                    <h3 class="font-display font-black text-[#141613] text-xl mb-3 leading-snug group-hover:text-[#7D6E23] transition-colors">
+                      {article.title}
+                    </h3>
+                    <p class="text-[#57534E] text-sm leading-relaxed">
+                      {article.excerpt}
                     </p>
                   </div>
-                  <div class="inline-flex items-center gap-2 text-xs font-display font-extrabold uppercase tracking-wider text-[#111111]">
-                    <span>Read full story</span>
-                    <i class="fa-solid fa-arrow-right text-[#F7BA1E]"></i>
+                  <div class="px-6 pb-5 pt-3 border-t border-[#E5E2D8] flex items-center justify-between">
+                    <span class="font-mono text-[10.5px] font-bold text-[#78716C] uppercase tracking-wider">
+                      {article.author.name}
+                    </span>
+                    <span class="text-xs font-display font-extrabold text-[#7D6E23] flex items-center gap-1.5">
+                      Read story
+                      <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </span>
                   </div>
-                </div>
-              </a>
-            </article>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {
-                regularArticles.map((article) => (
-                  <article
-                    class="article-card rounded-2xl overflow-hidden border border-stone-200 shadow-md flex flex-col bg-white transition-all hover:shadow-xl hover:-translate-y-1"
-                    data-category={article.category}
-                  >
-                    <a href={`/journal/${article.slug}`} class="flex flex-col h-full">
-                      <div class="relative h-52 overflow-hidden bg-stone-100">
-                        <img
-                          src={article.image}
-                          alt={article.imageAlt}
-                          class="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-                          width="800"
-                          height="520"
-                        />
-                        <span class="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-[#7D6E23] text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-xs border border-stone-200">
-                          {article.categoryName}
-                        </span>
-                      </div>
-                      <div class="p-6 flex-grow">
-                        <div class="flex items-center gap-2 text-[11px] text-stone-400 font-medium mb-2">
-                          <time datetime={article.isoDate}>{article.date}</time>
-                          <span>•</span>
-                          <span>{article.readTime}</span>
-                        </div>
-                        <h3 class="font-display font-black text-[#111111] text-xl mb-3 leading-snug">
-                          {article.title}
-                        </h3>
-                        <p class="text-stone-600 text-sm leading-relaxed">
-                          {article.excerpt}
-                        </p>
-                      </div>
-                      <div class="px-6 pb-6 pt-2 border-t border-stone-100 flex items-center justify-between">
-                        <span class="text-[11px] font-bold text-stone-400 uppercase tracking-wider">
-                          {article.author.name}
-                        </span>
-                        <span class="text-xs font-display font-extrabold text-[#7D6E23] flex items-center gap-1.5">
-                          Read story
-                          <i class="fa-solid fa-arrow-right text-[10px]" />
-                        </span>
-                      </div>
-                    </a>
-                  </article>
-                ))
-              }
-            </div>
-          </>
-        )
-      }
+                </a>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   </section>
 
-  <section class="py-12 bg-[#111111] text-white border-t border-stone-800 relative z-20">
+  <!-- Dark Peat Contour Newsletter Banner -->
+  <section class="contour-peat-bg py-14 text-white border-t border-[#2A2E26] relative z-20">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="w-12 h-12 rounded-2xl bg-[#F7BA1E]/20 text-[#F7BA1E] flex items-center justify-center text-xl mx-auto mb-4">
+      <div class="w-12 h-12 rounded-lg bg-[#F7BA1E]/15 border border-[#F7BA1E]/35 text-[#F7BA1E] flex items-center justify-center text-xl mx-auto mb-4">
         <i class="fa-solid fa-envelope-open-text"></i>
       </div>
       <h2 class="font-display font-black text-2xl sm:text-3xl mb-2">Subscribe to The Cosy Journal</h2>
-      <p class="text-stone-400 text-sm max-w-lg mx-auto mb-6">
+      <p class="text-[#C6C1B5] text-sm max-w-lg mx-auto mb-6">
         Seasonal campsite notes, early-bird festival dates, and packing guides — sent quietly, never noisily.
       </p>
       <form id="newsletterForm" class="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
@@ -218,12 +213,9 @@ const filters: { id: 'all' | JournalCategory; label: string }[] = [
           id="newsletter-email"
           placeholder="Enter your email address"
           required
-          class="w-full bg-stone-900 border border-stone-700 rounded-full px-5 py-3.5 text-xs text-white placeholder-stone-500 focus:border-[#F7BA1E] focus:outline-none"
+          class="w-full bg-[#1E211C] border border-[#34382F] rounded-md px-4 py-3.5 text-xs text-white placeholder-[#A8A29E] focus:border-[#F7BA1E] focus:outline-none"
         />
-        <button
-          type="submit"
-          class="w-full sm:w-auto shrink-0 bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3.5 rounded-full transition-all shadow-md"
-        >
+        <button type="submit" class="btn-expedition w-full sm:w-auto shrink-0 px-6 py-3.5 text-xs cursor-pointer">
           Subscribe
         </button>
       </form>

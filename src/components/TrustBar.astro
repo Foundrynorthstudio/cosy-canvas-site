@@ -1,0 +1,51 @@
+---
+interface Props {
+  variant?: 'light' | 'dark';
+}
+
+const { variant = 'light' } = Astro.props;
+const isDark = variant === 'dark';
+
+const items = [
+  {
+    icon: 'fa-cloud-sun-rain',
+    title: 'Met Office Weather Guarantee',
+    desc: 'Amber or Red warning = free reschedule or 100% full refund.',
+  },
+  {
+    icon: 'fa-headset',
+    title: 'Cosy Concierge · Fix-It-Fast',
+    desc: 'Trystan on hand personally from booking to pack-down.',
+  },
+  {
+    icon: 'fa-campground',
+    title: '320gsm Heavy Cotton Canvas',
+    desc: 'BS 7837 fire-rated, storm-pegged & stove-port ready.',
+  },
+  {
+    icon: 'fa-route',
+    title: 'Travel at Cost · 2 Bases',
+    desc: 'Falkirk & Perthshire dispatch — or Self-Collect for £40 off.',
+  },
+];
+---
+
+<div
+  class={`rounded-xl border p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 ${isDark ? 'bg-[#1C1F1A]/95 border-[#2A2E26] text-white' : 'bg-white/92 backdrop-blur-sm border-[#E5E2D8] text-[#111111] shadow-sm'}`}
+>
+  {items.map((item) => (
+    <div class="flex items-start gap-3">
+      <div class={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${isDark ? 'bg-[#F7BA1E]/15 text-[#F7BA1E]' : 'bg-[#141613] text-[#F7BA1E]'}`}>
+        <i class={`fa-solid ${item.icon} text-sm`}></i>
+      </div>
+      <div class="min-w-0">
+        <p class={`font-mono text-[10.5px] font-bold uppercase tracking-wider leading-snug ${isDark ? 'text-[#F7BA1E]' : 'text-[#141613]'}`}>
+          {item.title}
+        </p>
+        <p class={`text-xs leading-relaxed mt-0.5 ${isDark ? 'text-[#C6C1B5]' : 'text-[#57534E]'}`}>
+          {item.desc}
+        </p>
+      </div>
+    </div>
+  ))}
+</div>

@@ -14,38 +14,43 @@ const siteUrl = Astro.site ? Astro.site.origin : 'https://cosycanvasco.com';
     { name: 'Gear we use', url: `${siteUrl}/gear` },
   ]}
 >
-  <div class="bg-[#111111] text-white py-12 md:py-16 border-b border-stone-800 relative z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">KIT LIST</span>
-      <h1 class="font-display text-3xl md:text-5xl font-black text-white">Gear we use</h1>
-      <p class="text-stone-400 text-sm md:text-base mt-2 max-w-3xl font-light leading-relaxed">
-        Products we take ourselves on recce nights and logistics runs — not the bell tents we hire. If it is on this list, it has been out in the weather.
-      </p>
+  <section class="contour-peat-bg text-white py-12 md:py-16 border-b border-[#2A2E26] relative z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div>
+        <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">FIELD-TESTED KIT LIST</span>
+        <h1 class="font-display text-3xl sm:text-5xl font-black text-white tracking-tight">Gear we use</h1>
+        <p class="text-[#C6C1B5] text-sm md:text-base mt-3 max-w-3xl font-light leading-relaxed">
+          Products we take ourselves on recce nights and logistics runs — not the bell tents we hire. If it is on this list, it has been out in the weather.
+        </p>
+      </div>
+      <a href="/booking?fulfillment=diy" class="btn-expedition text-xs px-6 py-3 shrink-0">
+        <span>Hire our DIY Bell Tents &rarr;</span>
+      </a>
     </div>
-  </div>
+  </section>
 
-  <section class="py-12 md:py-16 relative z-20">
+  <section class="py-12 md:py-16 bg-transparent relative z-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {GEAR_ITEMS.map((item) => (
-          <article class="bg-white rounded-xl overflow-hidden border border-stone-200 shadow-md flex flex-col">
-            <div class="relative h-48 overflow-hidden">
+          <article class="light-card-interactive rounded-xl overflow-hidden flex flex-col">
+            <div class="relative h-52 overflow-hidden bg-[#141613]">
               <img src={item.image} alt={item.imageAlt} class="w-full h-full object-cover" />
-              <span class="absolute top-3 left-3 bg-[#111111]/80 text-[#F7BA1E] font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded">
+              <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold uppercase px-2.5 py-1 rounded">
                 {item.category}
               </span>
             </div>
-            <div class="p-5 flex-1 flex flex-col">
-              <p class="text-[#7D6E23] text-xs font-semibold mb-1">{item.maker}</p>
-              <h2 class="font-display font-bold text-[#111111] text-lg mb-2">{item.name}</h2>
-              <p class="text-stone-600 text-xs leading-relaxed mb-4 flex-1">{item.why}</p>
+            <div class="p-6 flex-1 flex flex-col">
+              <p class="font-mono text-[11px] uppercase tracking-wider text-[#7D6E23] font-bold mb-1">{item.maker}</p>
+              <h2 class="font-display font-extrabold text-[#141613] text-lg mb-2">{item.name}</h2>
+              <p class="text-[#57534E] text-xs leading-relaxed mb-4 flex-1">{item.why}</p>
               {item.usedIn.length > 0 && (
-                <p class="text-[11px] text-stone-500 mb-4">
+                <p class="text-[11px] font-mono text-[#78716C] mb-4 pt-3 border-t border-[#E5E2D8]">
                   Seen in{' '}
                   {item.usedIn.map((story, index) => (
                     <>
                       {index > 0 && ', '}
-                      <a href={`/journal/${story.slug}`} class="text-[#7D6E23] font-semibold hover:underline">
+                      <a href={`/journal/${story.slug}`} class="text-[#7D6E23] font-bold hover:underline">
                         {story.title}
                       </a>
                     </>
@@ -56,9 +61,10 @@ const siteUrl = Astro.site ? Astro.site.origin : 'https://cosycanvasco.com';
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="w-full text-center bg-[#7D6E23] hover:bg-[#4F571A] text-white font-display font-bold text-xs uppercase tracking-wider py-2.5 rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                class="btn-peat w-full py-2.5 text-[11px]"
               >
-                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> View product
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                <span>View product</span>
               </a>
             </div>
           </article>

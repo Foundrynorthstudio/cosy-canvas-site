@@ -21,6 +21,8 @@ interface Props {
     value?: number;
     currency?: string;
   };
+  /** Float dark-glass pill navigation directly over a full-bleed hero image (e.g. Homepage). */
+  transparentHeroNav?: boolean;
 }
 
 const {
@@ -38,6 +40,7 @@ const {
   structuredData,
   hideWeatherGuarantee = false,
   metaViewContent,
+  transparentHeroNav = false,
 } = Astro.props;
 
 import '../styles/global.css';
@@ -52,6 +55,22 @@ const siteUrl = Astro.site ? Astro.site.origin : "https://cosycanvasco.com";
 const pathCanonical = `${siteUrl}${Astro.url.pathname === "/" ? "/" : Astro.url.pathname.replace(/\/$/, "")}`;
 const fullImageUrl = image.startsWith("http") ? image : `${siteUrl}${image.startsWith("/") ? "" : "/"}${image}`;
 const cleanCanonical = (canonicalUrl || pathCanonical).split("?")[0];
+const currentPath = Astro.url.pathname;
+
+const navLinks = [
+  { href: '/camping-hire', label: 'Camping Hire' },
+  { href: '/campsites', label: 'Cosy Campsites' },
+  { href: '/parties', label: 'Parties & Sleepovers' },
+];
+
+const navLinksAfterEvents = [
+  { href: '/journal', label: 'Journal' },
+  { href: '/gear', label: 'Gear' },
+  { href: '/faqs', label: 'FAQs' },
+  { href: '/about', label: 'About Us' },
+];
+
+const isActive = (href: string) => currentPath === href || (href !== '/' && currentPath.startsWith(`${href}/`));
 
 // Default Organization & LocalBusiness JSON-LD Schema
 const defaultLocalBusinessSchema = {
@@ -138,7 +157,7 @@ const breadcrumbSchema = {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  
+
   <!-- Primary Meta Tags -->
   <title>{title}</title>
   <meta name="title" content={title} />
@@ -204,94 +223,125 @@ const breadcrumbSchema = {
   <!-- Google Fonts & FontAwesome Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Montserrat:wght@700;800;900&family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body class="bg-[#FDFBF7] text-[#111111] font-sans antialiased flex flex-col min-h-screen relative">
+<body class="bg-[#F5F3EC] text-[#111111] font-sans antialiased flex flex-col min-h-screen relative selection:bg-[#F7BA1E] selection:text-[#111111]">
 
-  <!-- Fixed Contour Lines Background Layer -->
-  <div 
-    class="fixed inset-0 pointer-events-none z-0 opacity-25"
+  <!-- Fixed Custom Brand Topographic Contour Layer -->
+  <div
+    class="fixed inset-0 pointer-events-none z-0 opacity-[0.34]"
     style="background-image: url('/cosy_canvas_contour_bg.png'); background-size: 750px 750px; background-repeat: repeat;"
+    aria-hidden="true"
   ></div>
 
   <!-- Content Layer (z-10 Keeps Everything Above Background) -->
   <div class="relative z-10 flex flex-col min-h-screen">
 
-    <!-- Seasonal Promotional Banner -->
-    <div class="bg-[#7D6E23] text-white text-xs md:text-sm py-2.5 px-4 text-center font-medium flex items-center justify-center gap-2">
-      <span class="inline-block w-2 h-2 rounded-full bg-[#F7BA1E] animate-pulse"></span>
-      <span>2026/2027 Scottish Camping Season • 🌿 15% Early Bird Offer for 2027 (Book by 31 Dec 2026) • 5M &amp; 6M from £119</span>
-      <a href="/booking" class="underline font-semibold hover:text-[#F7BA1E] ml-2 hidden md:inline">Begin your booking &rarr;</a>
+    <!-- Seasonal Expedition Ribbon -->
+    <div class="bg-[#141613] text-[#E5E2D8] border-b border-white/10 text-[11px] md:text-xs py-2 px-4 text-center font-mono tracking-wider flex items-center justify-center gap-2.5 z-50 relative">
+      <span class="inline-block w-2 h-2 rounded-full bg-[#F7BA1E] animate-pulse shrink-0"></span>
+      <span class="truncate sm:whitespace-normal">2026/2027 SCOTTISH SEASON · <strong class="text-[#F7BA1E]">15% EARLY BIRD FOR 2027</strong> (BOOK BY 31 DEC 2026) · 5M &amp; 6M FROM £119</span>
+      <a href="/booking" class="underline decoration-[#F7BA1E]/60 underline-offset-4 font-semibold text-[#F7BA1E] hover:text-white ml-1 hidden lg:inline shrink-0">Begin your booking &rarr;</a>
     </div>
 
-    <!-- Navigation Header -->
-    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-stone-200/80">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-20 gap-3">
-          <a href="/" class="flex items-center min-w-0 shrink" aria-label="The Cosy Canvas Co. Homepage">
-            <img src="/TCCC Horizontal Logo.png" alt="The Cosy Canvas Co. - Luxury Bell Tent Hire Scotland" class="h-9 sm:h-10 md:h-12 w-auto max-w-[42vw] object-contain" onerror="this.src='https://placehold.co/200x60/FAF7EE/7D6E23?text=The+Cosy+Canvas+Co.'">
+    <!-- Floating Glassmorphic Pill Navigation Header (#01) -->
+    <header
+      id="site-header"
+      data-transparent-hero={transparentHeroNav ? 'true' : 'false'}
+      class={transparentHeroNav
+        ? 'fixed top-[36px] inset-x-0 z-40 transition-all duration-300 px-3 sm:px-6 lg:px-8 pt-3'
+        : 'sticky top-0 z-40 transition-all duration-300 px-3 sm:px-6 lg:px-8 py-2.5 bg-[#F5F3EC]/85 backdrop-blur-md border-b border-[#E5E2D8]/80'}
+    >
+      <div class="max-w-7xl mx-auto">
+        <div
+          id="site-header-pill"
+          class={transparentHeroNav
+            ? 'flex items-center justify-between h-16 px-3 sm:px-4 rounded-full bg-[#141613]/75 backdrop-blur-xl border border-white/15 shadow-2xl shadow-black/30 transition-all duration-300 gap-3'
+            : 'flex items-center justify-between h-16 px-3 sm:px-4 rounded-xl bg-[#141613]/95 backdrop-blur-xl border border-white/12 shadow-lg shadow-black/15 transition-all duration-300 gap-3'}
+        >
+          <a href="/" class="flex items-center min-w-0 shrink bg-white/95 hover:bg-white transition px-3 py-1.5 rounded-full shadow-sm" aria-label="The Cosy Canvas Co. Homepage">
+            <img src="/TCCC Horizontal Logo.png" alt="The Cosy Canvas Co. - Luxury Bell Tent Hire Scotland" class="h-7 sm:h-8 w-auto max-w-[38vw] object-contain" onerror="this.src='https://placehold.co/200x60/FAF7EE/7D6E23?text=The+Cosy+Canvas+Co.'">
           </a>
-          <nav class="hidden lg:flex items-center space-x-7 text-sm font-medium text-stone-700" aria-label="Main Navigation">
-            <a href="/camping-hire" class="hover:text-[#7D6E23] transition-colors">Camping Hire</a>
-            <a href="/campsites" class="hover:text-[#7D6E23] transition-colors">Cosy Campsites</a>
-            <a href="/parties" class="hover:text-[#7D6E23] transition-colors">Parties & Sleepovers</a>
+
+          <nav class="hidden lg:flex items-center gap-6 xl:gap-7 text-[13.5px] font-medium text-[#E5E2D8]" aria-label="Main Navigation">
+            {navLinks.map((link) => (
+              <a
+                href={link.href}
+                class={`transition-colors hover:text-[#F7BA1E] ${isActive(link.href) ? 'text-[#F7BA1E] font-semibold' : ''}`}
+              >
+                {link.label}
+              </a>
+            ))}
+
             <div class="relative group">
-              <a href="/events" class="inline-flex items-center gap-1.5 hover:text-[#7D6E23] transition-colors py-6">
+              <a
+                href="/events"
+                class={`inline-flex items-center gap-1.5 transition-colors hover:text-[#F7BA1E] py-4 ${isActive('/events') ? 'text-[#F7BA1E] font-semibold' : ''}`}
+              >
                 Events
                 <i class="fa-solid fa-chevron-down text-[9px] opacity-70"></i>
               </a>
-              <div class="absolute left-0 top-full hidden group-hover:block pt-0 z-50">
-                <div class="w-72 rounded-2xl border border-stone-200 bg-white shadow-xl py-2 mt-0">
-                  <a href="/events" class="block px-4 py-2.5 text-sm text-stone-700 hover:bg-[#FAF7EE] hover:text-[#7D6E23]">Villages &amp; weddings</a>
-                  <a href="/events/rat-race" class="block px-4 py-2.5 text-sm text-stone-700 hover:bg-[#FAF7EE] hover:text-[#7D6E23]">
-                    <span class="block font-semibold">Rat Race Coast to Coast</span>
-                    <span class="block text-[11px] text-stone-500">Sat 11 Sep 2027 · 5M Bell &amp; Group</span>
+              <div class="absolute left-0 top-full hidden group-hover:block pt-1 z-50">
+                <div class="w-72 rounded-xl border border-white/15 bg-[#141613]/98 backdrop-blur-xl shadow-2xl py-2 text-[#E5E2D8]">
+                  <a href="/events" class="block px-4 py-2.5 text-sm hover:bg-white/5 hover:text-[#F7BA1E] transition-colors">Villages &amp; weddings</a>
+                  <a href="/events/rat-race" class="block px-4 py-2.5 text-sm hover:bg-white/5 hover:text-[#F7BA1E] transition-colors">
+                    <span class="block font-semibold text-white">Rat Race Coast to Coast</span>
+                    <span class="block text-[11px] font-mono text-[#F7BA1E]/90">Sat 11 Sep 2027 · 5M Bell &amp; Group</span>
                   </a>
-                  <a href="/events/loch-fyne-musical-festival" class="block px-4 py-2.5 text-sm text-stone-700 hover:bg-[#FAF7EE] hover:text-[#7D6E23]">Loch Fyne Musical Festival</a>
+                  <a href="/events/loch-fyne-musical-festival" class="block px-4 py-2.5 text-sm hover:bg-white/5 hover:text-[#F7BA1E] transition-colors">Loch Fyne Musical Festival</a>
                 </div>
               </div>
             </div>
-            <a href="/journal" class="hover:text-[#7D6E23] transition-colors">Journal</a>
-            <a href="/faqs" class="hover:text-[#7D6E23] transition-colors">FAQs</a>
-            <a href="/about" class="hover:text-[#7D6E23] transition-colors">About Us</a>
+
+            {navLinksAfterEvents.map((link) => (
+              <a
+                href={link.href}
+                class={`transition-colors hover:text-[#F7BA1E] ${isActive(link.href) ? 'text-[#F7BA1E] font-semibold' : ''}`}
+              >
+                {link.label}
+              </a>
+            ))}
           </nav>
+
           <div class="flex items-center gap-2 shrink-0">
-            <a href="/booking" class="bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-bold text-[10px] sm:text-xs uppercase tracking-wider py-2.5 px-3.5 sm:px-6 rounded-full shadow-md transition-all flex items-center gap-1.5 sm:gap-2">
-              <img src="/favicon.svg" alt="" width="18" height="18" class="h-[16px] w-[16px] sm:h-[18px] sm:w-[18px] rounded-[4px] shrink-0" /> Book Now
+            <a href="/booking" class="bg-[#F7BA1E] hover:bg-[#E3A714] text-[#111111] font-display font-extrabold text-[10.5px] sm:text-xs uppercase tracking-wider py-2.5 px-4 sm:px-5 rounded-full shadow-md shadow-[#F7BA1E]/25 transition-all flex items-center gap-1.5 sm:gap-2">
+              <img src="/favicon.svg" alt="" width="16" height="16" class="h-[15px] w-[15px] sm:h-[16px] sm:w-[16px] rounded-[4px] shrink-0" />
+              <span>Book Now</span>
             </a>
             <button
               type="button"
               id="mobile-nav-toggle"
-              class="lg:hidden w-11 h-11 rounded-full border border-stone-200 bg-white text-[#111111] flex items-center justify-center hover:border-[#F7BA1E] transition"
+              class="lg:hidden w-10 h-10 rounded-full border border-white/20 bg-white/10 text-white flex items-center justify-center hover:border-[#F7BA1E] hover:text-[#F7BA1E] transition"
               aria-controls="mobile-nav"
               aria-expanded="false"
               aria-label="Open site menu"
             >
-              <i class="fa-solid fa-bars text-base" data-icon="open"></i>
-              <i class="fa-solid fa-xmark text-base hidden" data-icon="close"></i>
+              <span data-icon="open" class="inline-flex items-center justify-center"><i class="fa-solid fa-bars text-sm"></i></span>
+              <span data-icon="close" class="hidden items-center justify-center"><i class="fa-solid fa-xmark text-base"></i></span>
             </button>
           </div>
         </div>
       </div>
 
-      <div id="mobile-nav" class="lg:hidden hidden border-t border-stone-200 bg-white max-h-[min(70dvh,calc(100dvh-5rem))] overflow-y-auto overscroll-contain">
-        <nav class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col text-sm font-medium text-stone-800" aria-label="Mobile Navigation">
-          <a href="/camping-hire" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">Camping Hire</a>
-          <a href="/campsites" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">Cosy Campsites</a>
-          <a href="/parties" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">Parties &amp; Sleepovers</a>
-          <a href="/events" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">Events &amp; Weddings</a>
-          <a href="/events/rat-race" class="py-3 pl-4 border-b border-stone-100 text-stone-600 hover:text-[#7D6E23]">
-            <span class="block font-semibold text-stone-800">Rat Race Coast to Coast</span>
-            <span class="block text-[11px] text-stone-500">Sat 11 Sep 2027 · 5M Bell &amp; Group</span>
+      <!-- Mobile Navigation Drawer -->
+      <div id="mobile-nav" class="lg:hidden hidden mt-2 max-w-7xl mx-auto rounded-2xl border border-white/15 bg-[#141613]/98 backdrop-blur-xl shadow-2xl max-h-[min(74dvh,calc(100dvh-6.5rem))] overflow-y-auto overscroll-contain">
+        <nav class="px-5 py-3 flex flex-col text-sm font-medium text-[#E5E2D8]" aria-label="Mobile Navigation">
+          <a href="/camping-hire" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">Camping Hire</a>
+          <a href="/campsites" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">Cosy Campsites Atlas</a>
+          <a href="/parties" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">Parties &amp; Sleepovers</a>
+          <a href="/events" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">Events &amp; Weddings</a>
+          <a href="/events/rat-race" class="py-3 pl-4 border-b border-white/10 text-stone-300 hover:text-[#F7BA1E]">
+            <span class="block font-semibold text-white">Rat Race Coast to Coast</span>
+            <span class="block text-[11px] font-mono text-[#F7BA1E]/90">Sat 11 Sep 2027 · 5M Bell &amp; Group</span>
           </a>
-          <a href="/events/loch-fyne-musical-festival" class="py-3 pl-4 border-b border-stone-100 text-stone-600 hover:text-[#7D6E23]">Loch Fyne Musical Festival</a>
-          <a href="/journal" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">Journal</a>
-          <a href="/gear" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">Gear we use</a>
-          <a href="/faqs" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">FAQs</a>
-          <a href="/about" class="py-3.5 border-b border-stone-100 hover:text-[#7D6E23]">About Us</a>
-          <a href="/booking" class="mt-3 mb-2 inline-flex items-center justify-center gap-2 rounded-full bg-[#111111] text-[#F7BA1E] font-display font-extrabold text-xs uppercase tracking-wider py-3.5">
-            <i class="fa-solid fa-campground text-[11px]"></i> Begin your booking
+          <a href="/events/loch-fyne-musical-festival" class="py-3 pl-4 border-b border-white/10 text-stone-300 hover:text-[#F7BA1E]">Loch Fyne Musical Festival</a>
+          <a href="/journal" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">Journal</a>
+          <a href="/gear" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">Gear we use</a>
+          <a href="/faqs" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">FAQs</a>
+          <a href="/about" class="py-3.5 border-b border-white/10 hover:text-[#F7BA1E]">About Us</a>
+          <a href="/booking" class="mt-4 mb-2 inline-flex items-center justify-center gap-2 rounded-lg bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider py-3.5">
+            <i class="fa-solid fa-campground text-[11px]"></i> Begin your booking &rarr;
           </a>
         </nav>
       </div>
@@ -301,26 +351,45 @@ const breadcrumbSchema = {
       (function () {
         const toggle = document.getElementById('mobile-nav-toggle');
         const panel = document.getElementById('mobile-nav');
-        if (!toggle || !panel) return;
-        const openIcon = toggle.querySelector('[data-icon="open"]');
-        const closeIcon = toggle.querySelector('[data-icon="close"]');
-        function setOpen(open) {
-          panel.classList.toggle('hidden', !open);
-          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-          toggle.setAttribute('aria-label', open ? 'Close site menu' : 'Open site menu');
-          openIcon?.classList.toggle('hidden', open);
-          closeIcon?.classList.toggle('hidden', !open);
-          document.body.classList.toggle('overflow-hidden', open);
+        if (toggle && panel) {
+          const openIcon = toggle.querySelector('[data-icon="open"]');
+          const closeIcon = toggle.querySelector('[data-icon="close"]');
+          function setOpen(open) {
+            panel.classList.toggle('hidden', !open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            toggle.setAttribute('aria-label', open ? 'Close site menu' : 'Open site menu');
+            openIcon?.classList.toggle('hidden', open);
+            closeIcon?.classList.toggle('hidden', !open);
+            document.body.classList.toggle('overflow-hidden', open);
+          }
+          toggle.addEventListener('click', () => {
+            setOpen(panel.classList.contains('hidden'));
+          });
+          panel.querySelectorAll('a').forEach((link) => {
+            link.addEventListener('click', () => setOpen(false));
+          });
+          window.addEventListener('resize', () => {
+            if (window.matchMedia('(min-width: 1024px)').matches) setOpen(false);
+          });
         }
-        toggle.addEventListener('click', () => {
-          setOpen(panel.classList.contains('hidden'));
-        });
-        panel.querySelectorAll('a').forEach((link) => {
-          link.addEventListener('click', () => setOpen(false));
-        });
-        window.addEventListener('resize', () => {
-          if (window.matchMedia('(min-width: 1024px)').matches) setOpen(false);
-        });
+
+        const header = document.getElementById('site-header');
+        const pill = document.getElementById('site-header-pill');
+        if (header && pill && header.dataset.transparentHero === 'true') {
+          const onScroll = () => {
+            if (window.scrollY > 40) {
+              header.style.top = '0px';
+              pill.classList.add('bg-[#141613]/95', 'border-white/20');
+              pill.classList.remove('bg-[#141613]/75');
+            } else {
+              header.style.top = '36px';
+              pill.classList.remove('bg-[#141613]/95', 'border-white/20');
+              pill.classList.add('bg-[#141613]/75');
+            }
+          };
+          window.addEventListener('scroll', onScroll, { passive: true });
+          onScroll();
+        }
       })();
     </script>
 
@@ -329,58 +398,58 @@ const breadcrumbSchema = {
       <slot />
     </main>
 
-    <!-- 4-Column Footer -->
-    <footer class="bg-stone-900 text-stone-400 pt-16 pb-12 border-t border-stone-800">
+    <!-- 4-Column Dark Peat Contour Editorial Footer -->
+    <footer class="contour-peat-bg text-[#A8A29E] pt-16 pb-12 border-t border-[#2A2E26]">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-stone-800">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-[#2A2E26]">
           <div>
             <div class="flex items-center gap-3 mb-4">
               <img src="/TCCC Horizontal Logo.png" alt="The Cosy Canvas Co." class="h-10 w-auto object-contain bg-white/95 px-3 py-1.5 rounded-lg" onerror="this.src='https://placehold.co/180x50/FFFFFF/111111?text=Cosy+Canvas+Co.'">
             </div>
-            <p class="text-xs text-stone-400 leading-relaxed mb-4">
+            <p class="text-xs text-[#A8A29E] leading-relaxed mb-4">
               Done-for-you luxury bell tent hire and camping stays delivered and pitched across Scotland.
             </p>
-            <div class="os-grid-badge text-[#F7BA1E] text-[11px] px-2.5 py-1 rounded inline-block bg-stone-800 border-[#F7BA1E]/40 font-mono">
+            <div class="text-[#F7BA1E] text-[11px] px-2.5 py-1.5 rounded inline-block bg-[#1C1F1A] border border-[#F7BA1E]/40 font-mono tracking-wider">
               {depotWhat3Words() ? `W3W: ${depotWhat3Words()}` : DEPOT.badge}
             </div>
           </div>
 
           <div>
-            <h4 class="font-display font-bold text-white text-xs uppercase tracking-widest mb-4">Site Pages</h4>
+            <h4 class="font-mono font-bold text-[#F7BA1E] text-[11px] uppercase tracking-widest mb-4">Site Pages</h4>
             <ul class="space-y-2 text-xs">
               <li><a href="/" class="hover:text-[#F7BA1E] transition-colors">Home</a></li>
               <li><a href="/camping-hire" class="hover:text-[#F7BA1E] transition-colors">Camping Hire</a></li>
               <li><a href="/campsites" class="hover:text-[#F7BA1E] transition-colors">Scottish Campsites Guide</a></li>
-              <li><a href="/parties" class="hover:text-[#F7BA1E] transition-colors">Parties & Sleepovers</a></li>
-              <li><a href="/events" class="hover:text-[#F7BA1E] transition-colors">Events & Weddings</a></li>
+              <li><a href="/parties" class="hover:text-[#F7BA1E] transition-colors">Parties &amp; Sleepovers</a></li>
+              <li><a href="/events" class="hover:text-[#F7BA1E] transition-colors">Events &amp; Weddings</a></li>
               <li><a href="/events/rat-race" class="hover:text-[#F7BA1E] transition-colors">Rat Race Coast to Coast 2027</a></li>
               <li><a href="/events/loch-fyne-musical-festival" class="hover:text-[#F7BA1E] transition-colors">Loch Fyne Musical Festival</a></li>
               <li><a href="/journal" class="hover:text-[#F7BA1E] transition-colors">The Cosy Journal</a></li>
               <li><a href="/gear" class="hover:text-[#F7BA1E] transition-colors">Gear we use</a></li>
-              <li><a href="/faqs" class="hover:text-[#F7BA1E] transition-colors">FAQs & Policies</a></li>
-              <li><a href="/about" class="hover:text-[#F7BA1E] transition-colors">About Us & Base</a></li>
+              <li><a href="/faqs" class="hover:text-[#F7BA1E] transition-colors">FAQs &amp; Policies</a></li>
+              <li><a href="/about" class="hover:text-[#F7BA1E] transition-colors">About Us &amp; Base</a></li>
             </ul>
           </div>
 
           <div>
-            <h4 class="font-display font-bold text-white text-xs uppercase tracking-widest mb-4">Get In Touch</h4>
+            <h4 class="font-mono font-bold text-[#F7BA1E] text-[11px] uppercase tracking-widest mb-4">Get In Touch</h4>
             <ul class="space-y-3 text-xs">
-              <li class="flex items-center gap-2">
+              <li class="flex items-center gap-2.5">
                 <i class="fa-solid fa-envelope text-[#F7BA1E]"></i>
-                <a href="mailto:hello@cosycanvasco.com" class="hover:text-white">hello@cosycanvasco.com</a>
+                <a href="mailto:hello@cosycanvasco.com" class="hover:text-white transition-colors">hello@cosycanvasco.com</a>
               </li>
-              <li class="flex items-center gap-2">
-                <i class="fa-solid fa-location-dot text-[#7D6E23]"></i>
+              <li class="flex items-center gap-2.5">
+                <i class="fa-solid fa-location-dot text-[#F7BA1E]"></i>
                 <span>Falkirk container · {DEPOT.hoursShort}</span>
               </li>
               <li class="flex items-center gap-2 pt-2">
-                <a href="https://www.facebook.com/profile.php?id=61574022630011" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-full bg-stone-800 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center transition" aria-label="Facebook">
+                <a href="https://www.facebook.com/profile.php?id=61574022630011" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-lg bg-[#1C1F1A] border border-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] hover:border-[#F7BA1E] flex items-center justify-center transition" aria-label="Facebook">
                   <i class="fa-brands fa-facebook-f text-xs"></i>
                 </a>
-                <a href="https://www.instagram.com/thecosycanvasco" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-full bg-stone-800 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center transition" aria-label="Instagram">
+                <a href="https://www.instagram.com/thecosycanvasco" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-lg bg-[#1C1F1A] border border-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] hover:border-[#F7BA1E] flex items-center justify-center transition" aria-label="Instagram">
                   <i class="fa-brands fa-instagram text-xs"></i>
                 </a>
-                <a href="https://www.tiktok.com/@thecosycanvasco" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-full bg-stone-800 hover:bg-[#F7BA1E] hover:text-[#111111] flex items-center justify-center transition" aria-label="TikTok">
+                <a href="https://www.tiktok.com/@thecosycanvasco" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-lg bg-[#1C1F1A] border border-white/10 hover:bg-[#F7BA1E] hover:text-[#111111] hover:border-[#F7BA1E] flex items-center justify-center transition" aria-label="TikTok">
                   <i class="fa-brands fa-tiktok text-xs"></i>
                 </a>
               </li>
@@ -390,19 +459,19 @@ const breadcrumbSchema = {
           <div>
             {!hideWeatherGuarantee && (
               <>
-                <h4 class="font-display font-bold text-white text-xs uppercase tracking-widest mb-4">Quality Guarantee</h4>
-                <p class="text-xs text-stone-400 leading-relaxed mb-4">
-                  Every stay is covered by our Fix-It-Fast Support & Full Refund Weather Guarantee.
+                <h4 class="font-mono font-bold text-[#F7BA1E] text-[11px] uppercase tracking-widest mb-4">Quality Guarantee</h4>
+                <p class="text-xs text-[#A8A29E] leading-relaxed mb-4">
+                  Every stay is covered by our Fix-It-Fast Support &amp; Full Refund Weather Guarantee.
                 </p>
                 <a
                   href={conciergeMailto}
                   data-lead="quality_guarantee"
-                  class="inline-flex items-center gap-2 rounded-full bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-[10px] uppercase tracking-wider px-4 py-2.5 transition-colors mb-4"
+                  class="btn-expedition text-[11px] px-4 py-2.5 mb-3"
                 >
-                  <i class="fa-solid fa-comments text-[10px]"></i>
-                  Talk to Trystan
+                  <i class="fa-solid fa-comments text-[11px]"></i>
+                  <span>Talk to Trystan</span>
                 </a>
-                <p class="text-[10px] text-stone-500 leading-snug mb-4">
+                <p class="text-[11px] text-stone-500 leading-snug mb-4">
                   Cosy Concierge — help with bookings, stays, and our guarantee.
                 </p>
               </>
@@ -417,10 +486,10 @@ const breadcrumbSchema = {
           </div>
         </div>
 
-        <div class="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-stone-500 gap-4">
+        <div class="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-stone-500 gap-4 font-mono">
           <div>© 2026 The Cosy Canvas Company. All rights reserved.</div>
           <div class="flex items-center gap-4">
-            <a href="/sitemap-index.xml" class="hover:text-stone-400">Sitemap</a>
+            <a href="/sitemap-index.xml" class="hover:text-stone-300">Sitemap</a>
             <span>•</span>
             <span>Registered in Scotland</span>
           </div>

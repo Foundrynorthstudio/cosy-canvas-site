@@ -1,121 +1,398 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import GuestReviews from '../components/GuestReviews.astro';
+import TripSearchBar from '../components/TripSearchBar.astro';
+import DestinationCard from '../components/DestinationCard.astro';
+import TrustBar from '../components/TrustBar.astro';
+import { CAMPSITE_ROUTES } from '../lib/campsites';
 import { RAT_RACE_TENT_META } from '../lib/rat-race';
+
+const featuredSites = [
+  CAMPSITE_ROUTES.redsquirrel,
+  CAMPSITE_ROUTES.cobleland,
+  CAMPSITE_ROUTES.durness,
+];
 ---
 
-<Layout 
-  title="The Cosy Canvas Co. | Luxury Bell Tent Hire & Camping Stays Scotland" 
+<Layout
+  title="The Cosy Canvas Co. | Luxury Bell Tent Hire & Camping Stays Scotland"
   description="Custom luxury bell tent stays delivered and pitched for you across Scotland's wild coastal spots, lochs, and campsites."
+  transparentHeroNav={true}
 >
-  <!-- Hero Section -->
-  <section class="relative bg-transparent overflow-hidden border-b border-stone-200/60 py-10 md:py-16 lg:py-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-center">
+  <!-- #01 Full-Viewport Cinematic Highland Basecamp Hero + Floating Trip-Starter Dock -->
+  <section class="relative min-h-[88svh] lg:min-h-[92svh] flex flex-col justify-between overflow-hidden bg-[#141613] pt-28 sm:pt-32 pb-10 sm:pb-14">
+    <!-- Full-Bleed Scottish Highland Glow Landscape -->
+    <img
+      src="/cosy_canvas_hero_highland_valley_glow.jpg"
+      alt="Illuminated luxury bell tent glowing at dusk in a Scottish Highland valley"
+      class="absolute inset-0 w-full h-full object-cover object-center scale-[1.01]"
+      onerror="this.src='/cosy_canvas_hero_coastal_pitch.jpg'"
+    />
+    <!-- Cinematic Expedition Gradient Vignette -->
+    <div class="absolute inset-0 bg-gradient-to-b from-[#141613]/75 via-[#141613]/40 to-[#141613]/95"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#141613]/85 via-[#141613]/35 to-transparent"></div>
 
-        <!-- Copy -->
-        <div class="lg:col-span-5 space-y-6 order-2 lg:order-1">
-          <div class="inline-flex items-center px-3.5 py-1.5 rounded-full bg-[#7D6E23]/10 border border-[#7D6E23]/20 text-[#4F571A] text-xs font-semibold tracking-wider uppercase">
-            Luxury Camping Rentals Scotland
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-grow flex flex-col justify-between gap-10">
+      <!-- Top Hero Copy + Floating Early Bird Card -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end pt-4 sm:pt-8">
+        <div class="lg:col-span-8 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-[#F7BA1E]/15 border border-[#F7BA1E]/40 backdrop-blur-md">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#F7BA1E]"></span>
+            <span class="font-mono text-[10.5px] sm:text-xs font-semibold tracking-widest uppercase text-[#F7BA1E]">
+              56.0019° N · 3.7839° W · Luxury Camping Rentals Scotland
+            </span>
           </div>
 
-          <h1 class="font-display text-4xl sm:text-5xl lg:text-[3.35rem] xl:text-6xl font-black text-[#111111] leading-[1.05]">
-            We Deliver. <br/>
-            We Setup. <br/>
-            <span class="text-[#7D6E23]">We Collect.</span>
+          <h1 class="font-display text-4xl sm:text-6xl lg:text-[4.25rem] xl:text-[4.75rem] font-black text-white leading-[0.98] tracking-tight">
+            We Deliver.<br />
+            We Setup.<br />
+            <span class="text-[#F7BA1E]">We Collect.</span>
           </h1>
 
-          <p class="text-stone-600 text-base sm:text-lg lg:text-xl font-light leading-relaxed max-w-xl">
+          <p class="text-[#E5E2D8] text-base sm:text-lg lg:text-xl font-light leading-relaxed max-w-2xl">
             Custom luxury bell tent stays pitched and styled for you at Scotland's most breathtaking wild coastal spots, coves, and campsites. You just arrive and switch off.
           </p>
 
-          <div class="grid grid-cols-2 gap-4 py-4 border-y border-stone-200/80 my-2">
+          <!-- Key Rate Strip -->
+          <div class="flex flex-wrap items-center gap-x-8 gap-y-3 pt-1">
             <div>
-              <div class="text-xl sm:text-2xl font-bold font-display text-[#7D6E23]">From £119 1st night</div>
-              <div class="text-xs text-stone-500">5M (£119 1st / £69 extra) &amp; 6M (£169 1st / £89 extra)</div>
+              <div class="font-display font-extrabold text-lg sm:text-xl text-[#F7BA1E]">From £119 1st night</div>
+              <div class="font-mono text-[11px] text-[#C6C1B5]">5M (£119 / £69 extra) &amp; 6M (£169 / £89 extra)</div>
             </div>
+            <div class="hidden sm:block w-px h-9 bg-white/20"></div>
             <div>
-              <div class="text-xl sm:text-2xl font-bold font-display text-[#111111]">15% Early Bird</div>
-              <div class="text-xs text-stone-500">2027 Stays (Book by 31 Dec 2026)</div>
+              <div class="font-display font-extrabold text-lg sm:text-xl text-white">Self-Collect −£40</div>
+              <div class="font-mono text-[11px] text-[#C6C1B5]">Falkirk &amp; Perthshire bases · 1-night min</div>
             </div>
-          </div>
-
-          <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-2">
-            <a href="/booking" class="inline-flex items-center justify-center gap-3 bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-sm uppercase tracking-wider py-4 px-8 rounded-full transition-all shadow-lg shadow-[#F7BA1E]/20 hover:-translate-y-0.5">
-              <i class="fa-solid fa-compass"></i>
-              <span>Begin your booking</span>
-            </a>
-            <a href="/campsites" class="inline-flex items-center justify-center gap-3 bg-white/90 hover:bg-white text-stone-800 border border-stone-300 font-display font-semibold text-sm uppercase tracking-wider py-4 px-8 rounded-full transition-all shadow-sm">
-              <i class="fa-solid fa-map-pin text-[#7D6E23]"></i>
-              <span>Scottish Campsites Guide</span>
-            </a>
           </div>
         </div>
 
-        <!-- Single hero photograph -->
-        <div class="lg:col-span-7 order-1 lg:order-2">
-          <div class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border border-stone-200/80 h-[min(58vh,420px)] sm:h-[min(62vh,520px)] lg:h-[min(78vh,720px)]">
-            <img
-              src="/cosy_canvas_hero_coastal_pitch.jpg"
-              alt="White bell tent pitched on a remote Scottish ocean cove"
-              class="absolute inset-0 w-full h-full object-cover"
-              onerror="this.src='https://placehold.co/1200x1500/FAF7EE/7D6E23?text=Scottish+Coastal+Bell+Tent+Stay'"
-            />
+        <!-- Floating Right Early Bird + Weather Confidence Callout -->
+        <div class="lg:col-span-4 lg:justify-self-end w-full max-w-sm">
+          <div class="rounded-xl bg-[#141613]/82 backdrop-blur-xl border border-[#F7BA1E]/40 p-5 shadow-2xl space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F7BA1E]">2027 Early Bird Live</span>
+              <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#1B5E20] text-white font-bold">SAVE 15%</span>
+            </div>
+            <p class="font-display font-black text-2xl text-white leading-tight">
+              15% Off 2027 Stays
+            </p>
+            <p class="text-xs text-[#C6C1B5] leading-relaxed">
+              Book by 31 Dec 2026. Every stay includes our <strong class="text-white">Met Office Amber/Red Weather Guarantee</strong> (free reschedule or full refund).
+            </p>
+            <div class="pt-1 flex items-center gap-3">
+              <a href="/campsites" class="font-mono text-[11px] font-semibold text-[#F7BA1E] hover:text-white transition inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-map-location-dot"></i>
+                <span>Explore Scotland Atlas &rarr;</span>
+              </a>
+            </div>
           </div>
         </div>
+      </div>
 
+      <!-- Bottom Floating Dark-Glass Segmented Trip-Starter Dock -->
+      <div class="pt-2">
+        <TripSearchBar variant="dark" idPrefix="hero-search" />
       </div>
     </div>
   </section>
 
-  <!-- Value Proposition Features -->
-  <section class="py-16 bg-white/70 backdrop-blur-sm border-b border-stone-200/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="text-center max-w-3xl mx-auto mb-14">
-        <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest block mb-2">A SIMPLE WAY TO SLOW DOWN IN NATURE</span>
-        <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-[#111111]">
-          Tailored Outdoors. Built For Pure Comfort.
-        </h2>
-        <div class="w-16 h-1 bg-[#F7BA1E] mx-auto mt-4 rounded-full"></div>
+  <!-- #02 Topographic Contour Chapter — Trust Bar + Asymmetric Editorial Photo Bento (#03) -->
+  <section class="relative py-14 sm:py-20 bg-transparent overflow-hidden">
+    <!-- Subtle Cartographic Elevation Watermark -->
+    <div class="pointer-events-none select-none absolute -right-8 top-6 font-display font-black text-[10rem] sm:text-[14rem] leading-none text-[#7D6E23]/[0.06] tracking-tighter" aria-hidden="true">
+      56°N
+    </div>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+      <TrustBar variant="light" />
+
+      <!-- #03 Asymmetric Editorial Photo Bento ("Scotland on Our Doorstep") -->
+      <div class="space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#7D6E23] block mb-2">
+              A SIMPLE WAY TO SLOW DOWN IN NATURE
+            </span>
+            <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-[#141613] tracking-tight leading-[1.06]">
+              Tailored Outdoors.<br class="hidden sm:inline" /> Built For Pure Comfort.
+            </h2>
+          </div>
+          <a href="/camping-hire" class="btn-peat text-xs px-5 py-3 self-start md:self-auto">
+            <span>Explore full hire specs</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+          <!-- Tall Left: Glowing Night Cinema Lounge Under Canvas -->
+          <a
+            href="/booking"
+            class="lg:col-span-5 group relative min-h-[380px] lg:min-h-[450px] rounded-xl overflow-hidden bg-[#141613] border border-[#141613]/15 shadow-xl flex flex-col justify-between p-6"
+          >
+            <img
+              src="/cosy_canvas_hero_cinema_lounge_night.jpg"
+              alt="Cosy bell tent cinema lounge glowing warmly at night"
+              loading="lazy"
+              class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141613] via-[#141613]/35 to-[#141613]/25"></div>
+            <div class="relative z-10">
+              <span class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">
+                Bespoke Add-On · Movie Night
+              </span>
+            </div>
+            <div class="relative z-10 space-y-2">
+              <h3 class="font-display font-black text-2xl sm:text-3xl text-white leading-tight group-hover:text-[#F7BA1E] transition-colors">
+                Cinema Lounge Under Canvas
+              </h3>
+              <p class="text-[#E5E2D8] text-sm font-light leading-relaxed">
+                Customise your stay with wood burners, kitchens, lounges, cinema, outdoor awnings, and beach kit.
+              </p>
+            </div>
+          </a>
+
+          <!-- Middle Stack: Glen Coe Riverbank + 2 Spec/Offer Tiles -->
+          <div class="lg:col-span-4 flex flex-col gap-4 sm:gap-5">
+            <a
+              href="/campsites"
+              class="group relative min-h-[245px] flex-grow rounded-xl overflow-hidden bg-[#141613] border border-[#141613]/15 shadow-lg flex flex-col justify-end p-5"
+            >
+              <img
+                src="/glencoe-red-squirrel/morning-riverbank.jpg"
+                alt="Bell tent pitched beside the River Coe in Glen Coe"
+                loading="lazy"
+                class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#141613] via-[#141613]/40 to-transparent"></div>
+              <div class="relative z-10 space-y-1">
+                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F7BA1E]">
+                  Glen Coe · Red Squirrel Partner
+                </span>
+                <h3 class="font-display font-extrabold text-xl text-white group-hover:text-[#F7BA1E] transition-colors">
+                  Wake up beside the River Coe
+                </h3>
+              </div>
+            </a>
+
+            <div class="grid grid-cols-2 gap-4 sm:gap-5">
+              <a
+                href="/gear"
+                class="contour-peat-bg rounded-xl p-5 border border-[#2A2E26] flex flex-col justify-between min-h-[168px] hover:border-[#F7BA1E]/70 transition group"
+              >
+                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F7BA1E]">Expedition Spec</span>
+                <div>
+                  <div class="font-display font-black text-3xl text-white group-hover:text-[#F7BA1E] transition-colors">320gsm</div>
+                  <p class="text-[11.5px] text-[#C6C1B5] mt-1 leading-snug">BS 7837 fire-rated cotton canvas · stove-port ready</p>
+                </div>
+              </a>
+
+              <a
+                href="/booking?fulfillment=diy"
+                class="rounded-xl p-5 bg-[#F7BA1E] hover:bg-[#E3A714] text-[#111111] flex flex-col justify-between min-h-[168px] shadow-lg transition group"
+              >
+                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#141613]">DIY Collect</span>
+                <div>
+                  <div class="font-display font-black text-3xl sm:text-4xl leading-none">−£40</div>
+                  <p class="text-[11.5px] font-semibold mt-1.5 leading-snug">Off 1st night from Falkirk or Perthshire &rarr;</p>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <!-- Right Tall: Glowing Wood Burner Detail -->
+          <a
+            href="/camping-hire"
+            class="lg:col-span-3 group relative min-h-[340px] lg:min-h-[450px] rounded-xl overflow-hidden bg-[#141613] border border-[#141613]/15 shadow-xl flex flex-col justify-end p-5"
+          >
+            <img
+              src="/glencoe-red-squirrel/stove-close.jpg"
+              alt="Wood burning stove glowing warmly beside canvas camp"
+              loading="lazy"
+              class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141613] via-[#141613]/45 to-transparent"></div>
+            <div class="relative z-10 space-y-1.5">
+              <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F7BA1E]">
+                Wood Burner · +£35
+              </span>
+              <h3 class="font-display font-extrabold text-xl text-white group-hover:text-[#F7BA1E] transition-colors">
+                Real Fire Inside Canvas
+              </h3>
+              <p class="text-xs text-[#D6D3CB] leading-relaxed font-light">
+                Stove, flue, hearth mat &amp; starter basket — plus Oir minis, rugs &amp; fairy lights included in every stay.
+              </p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- #06 Full-Bleed Scottish Campsites Showcase (Dark Peat Contour Chapter) -->
+  <section class="contour-peat-bg py-16 sm:py-22 border-y border-[#2A2E26]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#F7BA1E] block mb-2">
+            SCOTLAND ON OUR DOORSTEP · PARTNER CAMPSITES &amp; WILD SPOTS
+          </span>
+          <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
+            Where will you wake up under canvas?
+          </h2>
+        </div>
+        <a href="/campsites" class="btn-expedition text-xs px-5 py-3 self-start md:self-auto shrink-0 whitespace-nowrap">
+          <i class="fa-solid fa-map-pin text-[11px]"></i>
+          <span>Open Scotland Campsites Atlas &rarr;</span>
+        </a>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-        <a href="/camping-hire" class="light-card light-card-interactive rounded-xl p-6 cursor-pointer block bg-white/90">
-          <div class="w-12 h-12 rounded-lg bg-[#7D6E23]/10 text-[#7D6E23] flex items-center justify-center text-xl mb-5">
-            <i class="fa-solid fa-truck-ramp-box"></i>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {featuredSites.map((site) => (
+          <DestinationCard site={site} />
+        ))}
+      </div>
+
+      <!-- #08 Field Journal x Direct Pitch Booking Crossover -->
+      <div class="rounded-xl overflow-hidden border border-white/15 bg-[#1C1F1A] grid grid-cols-1 lg:grid-cols-12 shadow-2xl">
+        <div class="lg:col-span-5 relative min-h-[240px]">
+          <img
+            src="/glencoe-red-squirrel/morning-riverbank.jpg"
+            alt="Morning at Red Squirrel Campsite, Glen Coe"
+            loading="lazy"
+            class="absolute inset-0 w-full h-full object-cover"
+          />
+        </div>
+        <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-4">
+          <div class="flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-widest">
+            <span class="text-[#F7BA1E] font-bold">The Cosy Journal · Field Report</span>
+            <span class="text-white/30">·</span>
+            <span class="text-[#A8A29E]">OS NN 105 577 · 2h 05m from Falkirk</span>
           </div>
-          <h3 class="font-display font-bold text-[#111111] text-lg mb-2">Flexible Fulfillment</h3>
-          <p class="text-stone-600 text-sm leading-relaxed">
+          <h3 class="font-display font-black text-2xl sm:text-3xl text-white leading-tight">
+            Wild Camping With Hot Showers at Red Squirrel, Glen Coe
+          </h3>
+          <p class="text-[#C6C1B5] text-sm sm:text-base font-light leading-relaxed">
+            Riverside woodland pitches beneath the Three Sisters, a lit wood burner, and zero tent poles to wrestle. Read the full field notes or jump straight into booking this exact Scottish pitch.
+          </p>
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="/booking?campsite=Red%20Squirrel%20Campsite" class="btn-expedition text-xs px-5 py-3">
+              <span>Book this exact setup &rarr;</span>
+            </a>
+            <a href="/journal/red-squirrel-campsite-glencoe" class="inline-flex items-center gap-2 px-5 py-3 rounded-md border border-white/25 text-white hover:border-[#F7BA1E] hover:text-[#F7BA1E] font-display font-bold text-xs uppercase tracking-wider transition">
+              <span>Read field notes</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- #04 Interactive 50/50 "Delivered & Pitched" vs. "Self-Collect Gear Hire" Split Showcase -->
+  <section class="py-16 sm:py-20 bg-transparent">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <!-- Way 01: Delivered & Pitched -->
+        <div class="group relative min-h-[360px] rounded-xl overflow-hidden bg-[#141613] border border-[#141613]/20 shadow-xl flex flex-col justify-between p-7 sm:p-9">
+          <img
+            src="/cosy_canvas_hero_coastal_pitch.jpg"
+            alt="White bell tent pitched on a remote Scottish ocean cove"
+            loading="lazy"
+            class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#141613] via-[#141613]/55 to-[#141613]/25"></div>
+          <div class="relative z-10">
+            <span class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">
+              Way 01 · Cosy Holidays — Done For You
+            </span>
+          </div>
+          <div class="relative z-10 space-y-3">
+            <h2 class="font-display font-black text-3xl sm:text-4xl text-white leading-tight">
+              Delivered &amp; Pitched
+            </h2>
+            <p class="text-[#E5E2D8] text-sm sm:text-base font-light leading-relaxed max-w-lg">
+              Choose <strong>Delivered &amp; Pitched</strong> across Scotland (delivery, pitching &amp; pack-down included; travel at cost from our nearest base in Falkirk or Perthshire). From <strong>£119 1st night</strong>.
+            </p>
+            <div class="pt-2">
+              <a href="/booking?fulfillment=delivered" class="btn-expedition text-xs px-5 py-3">
+                <span>Book Delivered Stay &rarr;</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Way 02: Self-Collect Gear Hire -->
+        <div class="group relative min-h-[360px] rounded-xl overflow-hidden bg-[#141613] border border-[#141613]/20 shadow-xl flex flex-col justify-between p-7 sm:p-9">
+          <img
+            src="/cosy_canvas_scotland_wilderness_banner.jpg"
+            alt="Scottish Highland wilderness coastal pitch with bell tent"
+            loading="lazy"
+            class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#141613] via-[#141613]/55 to-[#141613]/25"></div>
+          <div class="relative z-10">
+            <span class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-[#141613]/90 text-[#F7BA1E] border border-[#F7BA1E]/50">
+              Way 02 · DIY Self-Collect (£40 Off 1st Night)
+            </span>
+          </div>
+          <div class="relative z-10 space-y-3">
+            <h2 class="font-display font-black text-3xl sm:text-4xl text-white leading-tight">
+              Self-Collect Gear Hire
+            </h2>
+            <p class="text-[#E5E2D8] text-sm sm:text-base font-light leading-relaxed max-w-lg">
+              Choose <strong>Self-Collect (£40 off 1st night)</strong> from our Falkirk or Perthshire bases — 1-night minimum, full 320gsm heavy canvas kit ready for National Parks, islands, or the NC500.
+            </p>
+            <div class="pt-2">
+              <a href="/booking?fulfillment=diy" class="inline-flex items-center gap-2 px-5 py-3 rounded-md bg-white hover:bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider transition">
+                <span>Book DIY Kit (£40 Off) &rarr;</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- #07 Visual Expedition Pillars on Custom Contour Canvas (Preserving all 4 Core Value Props) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <a href="/camping-hire" class="light-card light-card-interactive rounded-xl p-6 block">
+          <div class="flex items-center justify-between mb-4">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">01 · Fulfillment</span>
+            <i class="fa-solid fa-truck-ramp-box text-[#7D6E23]"></i>
+          </div>
+          <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Flexible Fulfillment</h3>
+          <p class="text-[#57534E] text-sm leading-relaxed">
             Choose <strong>Self-Collect (£40 off 1st night)</strong> from our Falkirk or Perthshire bases, or <strong>Delivered &amp; Pitched</strong> across Scotland (delivery, pitching &amp; pack-down included; travel at cost from our nearest base).
           </p>
         </a>
 
-        <a href="/camping-hire" class="light-card light-card-interactive rounded-xl p-6 cursor-pointer block bg-white/90">
-          <div class="w-12 h-12 rounded-lg bg-[#F7BA1E]/20 text-[#D4A51E] flex items-center justify-center text-xl mb-5">
-            <i class="fa-solid fa-bed"></i>
+        <a href="/camping-hire" class="light-card light-card-interactive rounded-xl p-6 block">
+          <div class="flex items-center justify-between mb-4">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">02 · Sleep</span>
+            <i class="fa-solid fa-bed text-[#D4A51E]"></i>
           </div>
-          <h3 class="font-display font-bold text-[#111111] text-lg mb-2">Modular Bedding</h3>
-          <p class="text-stone-600 text-sm leading-relaxed">
+          <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Modular Bedding</h3>
+          <p class="text-[#57534E] text-sm leading-relaxed">
             Select DIY sleeping (Free), Essentials air frame and mattress, or Cosy Comfort with additional sleeping bags and fresh pillows.
           </p>
         </a>
 
-        <a href="/camping-hire" class="light-card light-card-interactive rounded-xl p-6 cursor-pointer block bg-white/90">
-          <div class="w-12 h-12 rounded-lg bg-[#7D6E23]/10 text-[#7D6E23] flex items-center justify-center text-xl mb-5">
-            <i class="fa-solid fa-sliders"></i>
+        <a href="/camping-hire" class="light-card light-card-interactive rounded-xl p-6 block">
+          <div class="flex items-center justify-between mb-4">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">03 · Extras</span>
+            <i class="fa-solid fa-sliders text-[#7D6E23]"></i>
           </div>
-          <h3 class="font-display font-bold text-[#111111] text-lg mb-2">Bespoke Camp Add-ons</h3>
-          <p class="text-stone-600 text-sm leading-relaxed">
+          <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Bespoke Camp Add-ons</h3>
+          <p class="text-[#57534E] text-sm leading-relaxed">
             Customise your stay with wood burners, kitchens, lounges, cinema, outdoor awnings, beach kit...
           </p>
         </a>
 
-        <a href="/faqs" class="light-card light-card-interactive rounded-xl p-6 cursor-pointer block bg-white/90">
-          <div class="w-12 h-12 rounded-lg bg-[#F7BA1E]/20 text-[#D4A51E] flex items-center justify-center text-xl mb-5">
-            <i class="fa-solid fa-shield-halved"></i>
+        <a href="/faqs" class="light-card light-card-interactive rounded-xl p-6 block">
+          <div class="flex items-center justify-between mb-4">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">04 · Peace of Mind</span>
+            <i class="fa-solid fa-shield-halved text-[#D4A51E]"></i>
           </div>
-          <h3 class="font-display font-bold text-[#111111] text-lg mb-2">Fix-It-Fast Guarantee</h3>
-          <p class="text-stone-600 text-sm leading-relaxed">
+          <h3 class="font-display font-extrabold text-[#141613] text-lg mb-2">Fix-It-Fast Guarantee</h3>
+          <p class="text-[#57534E] text-sm leading-relaxed">
             Trystan runs our Cosy Concierge — always at the end of an email, a phone call, or on socials. Covered by our Weather Guarantee (amber or red Met Office warning = free reschedule or full refund) and Fix-It-Fast support.
           </p>
         </a>
@@ -123,30 +400,32 @@ import { RAT_RACE_TENT_META } from '../lib/rat-race';
     </div>
   </section>
 
-  <!-- Full Width Scottish Wilderness Banner Section -->
-  <section class="relative w-full h-[480px] md:h-[580px] overflow-hidden border-b border-stone-200/80">
-    <img src="/cosy_canvas_scotland_wilderness_banner.jpg" alt="Breathtaking Scottish landscape with a luxury illuminated bell tent" class="absolute inset-0 w-full h-full object-cover object-center transform scale-105 hover:scale-100 transition-transform duration-1000 ease-out" onerror="this.src='https://placehold.co/1920x800/111111/F7BA1E?text=Scottish+Wilderness+Canvas+Experience'"/>
-    
-    <div class="absolute inset-0 bg-gradient-to-r from-[#111111]/90 via-[#111111]/65 to-transparent flex items-center">
+  <!-- Full-Bleed Wilderness Statement Chapter -->
+  <section class="relative w-full h-[460px] md:h-[540px] overflow-hidden border-y border-[#2A2E26]">
+    <img
+      src="/cosy_canvas_scotland_wilderness_banner.jpg"
+      alt="Breathtaking Scottish landscape with a luxury illuminated bell tent"
+      loading="lazy"
+      class="absolute inset-0 w-full h-full object-cover object-center"
+      onerror="this.src='https://placehold.co/1920x800/141613/F7BA1E?text=Scottish+Wilderness+Canvas+Experience'"
+    />
+    <div class="absolute inset-0 bg-gradient-to-r from-[#141613]/92 via-[#141613]/65 to-transparent flex items-center">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div class="max-w-2xl space-y-5">
-          <div class="inline-flex items-center px-3.5 py-1.5 rounded-full bg-[#F7BA1E]/20 border border-[#F7BA1E]/40 backdrop-blur-md">
-            <span class="text-stone-100 text-xs font-semibold uppercase tracking-wider">Comfort in the Wilderness</span>
-          </div>
-
-          <h2 class="font-display text-3xl sm:text-4xl md:text-5xl font-black text-white leading-tight">
-            Breathtaking Landscapes. <br/>
+          <span class="inline-flex items-center px-3 py-1 rounded bg-[#F7BA1E]/20 border border-[#F7BA1E]/40 font-mono text-[11px] font-bold uppercase tracking-widest text-[#F7BA1E]">
+            Comfort in the Wilderness
+          </span>
+          <h2 class="font-display text-3xl sm:text-5xl font-black text-white leading-[1.05]">
+            Breathtaking Landscapes.<br />
             <span class="text-[#F7BA1E]">Five-Star Comfort.</span>
           </h2>
-
-          <p class="text-stone-200 text-sm md:text-base font-light leading-relaxed max-w-xl">
+          <p class="text-[#E5E2D8] text-sm sm:text-base font-light leading-relaxed max-w-xl">
             From the rugged sea cliffs of Sutherland to the tranquil shores of Loch Lomond, experience Scotland’s wild heart with warm sleeping bags, soft pillows, starry lighting, and the magic of sleeping out under canvas.
           </p>
-
-          <div class="pt-2 flex flex-wrap items-center gap-4">
-            <a href="/booking" class="bg-[#F7BA1E] hover:bg-[#D4A51E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider py-4 px-8 rounded-full transition-all shadow-lg flex items-center gap-2 transform hover:-translate-y-0.5">
+          <div class="pt-2">
+            <a href="/booking" class="btn-expedition text-xs px-7 py-4">
               <i class="fa-solid fa-compass"></i>
-              <span>Plan your stay</span>
+              <span>Plan your stay &rarr;</span>
             </a>
           </div>
         </div>
@@ -154,74 +433,81 @@ import { RAT_RACE_TENT_META } from '../lib/rat-race';
     </div>
   </section>
 
-  <!-- Service Selection Grid -->
-  <section class="py-16 bg-[#FAF7EE]/60 border-b border-stone-200/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="text-center max-w-2xl mx-auto mb-12">
-        <span class="text-[#7D6E23] font-mono text-xs uppercase tracking-widest block mb-2">DISCOVER OUR SERVICES</span>
-        <h2 class="font-display text-3xl font-extrabold text-[#111111]">What Are You Planning?</h2>
+  <!-- What Are You Planning? Services Grid (Contour Canvas) -->
+  <section class="py-16 sm:py-20 bg-transparent">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <div>
+        <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#7D6E23] block mb-2">DISCOVER OUR SERVICES</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-black text-[#141613] tracking-tight">What Are You Planning?</h2>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-        <a href="/events/rat-race" class="light-card light-card-interactive rounded-2xl overflow-hidden cursor-pointer group flex flex-col justify-between block bg-white/90 md:col-span-3">
-          <div class="grid md:grid-cols-[280px_1fr] gap-0">
-            <div class="relative h-48 md:h-full min-h-[12rem] overflow-hidden">
-              <img src="/events/rat-race-c2c-tile.webp" alt="Rat Race Scotland Coast to Coast official event tile" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-              <span class="absolute top-3 left-3 os-grid-badge text-[10px] px-2.5 py-1 rounded bg-white/90 backdrop-blur-md">RAT RACE 2027 · PREVIEW</span>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Featured Rat Race 2027 Banner -->
+        <a href="/events/rat-race" class="light-card light-card-interactive rounded-xl overflow-hidden group block md:col-span-3">
+          <div class="grid md:grid-cols-[320px_1fr] gap-0">
+            <div class="relative h-52 md:h-full min-h-[13rem] overflow-hidden bg-[#141613]">
+              <img src="/events/rat-race-c2c-tile.webp" alt="Rat Race Scotland Coast to Coast official event tile" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">RAT RACE 2027 · PREVIEW</span>
             </div>
-            <div class="p-6 flex flex-col justify-center">
-              <h3 class="font-display font-bold text-xl sm:text-2xl text-[#111111] mb-2 group-hover:text-[#7D6E23] transition-colors">Rat Race Coast to Coast canvas</h3>
-              <p class="text-stone-600 text-xs leading-relaxed max-w-2xl">Saturday night 11 September 2027. 5M Bell tent from £{RAT_RACE_TENT_META.bell.basePrice}, limited 6M Group £{RAT_RACE_TENT_META.group.basePrice}. We pitch Friday and pack up on Sunday 12 September. Optional Morrisons Fort William shop once you send a list.</p>
-              <span class="text-xs font-bold text-[#7D6E23] mt-4 group-hover:text-[#111111] transition-colors">Preview Rat Race glamping →</span>
+            <div class="p-6 sm:p-8 flex flex-col justify-center">
+              <span class="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#7D6E23] mb-1">Saturday 11 September 2027 · Official Canvas Village</span>
+              <h3 class="font-display font-black text-2xl sm:text-3xl text-[#141613] mb-2 group-hover:text-[#7D6E23] transition-colors">Rat Race Coast to Coast canvas</h3>
+              <p class="text-[#57534E] text-sm leading-relaxed max-w-2xl">
+                Saturday night 11 September 2027. 5M Bell tent from £{RAT_RACE_TENT_META.bell.basePrice}, limited 6M Group £{RAT_RACE_TENT_META.group.basePrice}. We pitch Friday and pack up on Sunday 12 September. Optional Morrisons Fort William shop once you send a list.
+              </p>
+              <span class="font-display font-bold text-xs uppercase tracking-wider text-[#141613] mt-5 group-hover:text-[#7D6E23] transition-colors inline-flex items-center gap-2">
+                Preview Rat Race glamping <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </span>
             </div>
           </div>
         </a>
 
-        <a href="/camping-hire" class="light-card light-card-interactive rounded-2xl overflow-hidden cursor-pointer group flex flex-col justify-between block bg-white/90">
+        <!-- Service Cards -->
+        <a href="/camping-hire" class="light-card light-card-interactive rounded-xl overflow-hidden group flex flex-col justify-between">
           <div>
-            <div class="relative h-48 overflow-hidden">
-              <img src="/planning_coastal_mountain_camping.jpg" alt="Coastal and Mountain Bell Tent Camping Scotland" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Coastal+%26+Mountain+Camping'"/>
-              <span class="absolute top-3 left-3 os-grid-badge text-[10px] px-2.5 py-1 rounded bg-white/90 backdrop-blur-md">GLAMPING & CAMPING</span>
+            <div class="relative h-52 overflow-hidden bg-[#141613]">
+              <img src="/planning_coastal_mountain_camping.jpg" alt="Coastal and Mountain Bell Tent Camping Scotland" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Coastal+%26+Mountain+Camping'" />
+              <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">GLAMPING &amp; CAMPING</span>
             </div>
             <div class="p-6">
-              <h3 class="font-display font-bold text-xl sm:text-2xl text-[#111111] mb-2 group-hover:text-[#7D6E23] transition-colors">Coastal & Mountain Camping</h3>
-              <p class="text-stone-600 text-xs leading-relaxed">5M &amp; 6M bell tents delivered to Scottish campsites or wild coastal spots.</p>
+              <h3 class="font-display font-extrabold text-xl text-[#141613] mb-2 group-hover:text-[#7D6E23] transition-colors">Coastal &amp; Mountain Camping</h3>
+              <p class="text-[#57534E] text-sm leading-relaxed">5M &amp; 6M bell tents delivered to Scottish campsites or wild coastal spots.</p>
             </div>
           </div>
           <div class="px-6 pb-6 pt-0">
-            <span class="text-xs font-bold text-[#7D6E23] flex items-center gap-2 group-hover:text-[#111111] transition-colors">Explore Camping Hire &rarr;</span>
+            <span class="font-display font-bold text-xs uppercase tracking-wider text-[#7D6E23] group-hover:text-[#141613] transition-colors">Explore Camping Hire &rarr;</span>
           </div>
         </a>
 
-        <a href="/parties" class="light-card light-card-interactive rounded-2xl overflow-hidden cursor-pointer group flex flex-col justify-between block bg-white/90">
+        <a href="/parties" class="light-card light-card-interactive rounded-xl overflow-hidden group flex flex-col justify-between">
           <div>
-            <div class="relative h-48 overflow-hidden">
-              <img src="/planning_kids_parties_sleepovers.jpg" alt="Kids Bell Tent Party and Garden Sleepover Setup" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Kids+Parties+%26+Sleepovers'"/>
-              <span class="absolute top-3 left-3 os-grid-badge text-[10px] px-2.5 py-1 rounded bg-white/90 backdrop-blur-md">GARDEN SLEEPOVERS</span>
+            <div class="relative h-52 overflow-hidden bg-[#141613]">
+              <img src="/planning_kids_parties_sleepovers.jpg" alt="Kids Bell Tent Party and Garden Sleepover Setup" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Kids+Parties+%26+Sleepovers'" />
+              <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">GARDEN SLEEPOVERS</span>
             </div>
             <div class="p-6">
-              <h3 class="font-display font-bold text-xl sm:text-2xl text-[#111111] mb-2 group-hover:text-[#7D6E23] transition-colors">Kids Parties & Sleepovers</h3>
-              <p class="text-stone-600 text-xs leading-relaxed">Delivered & pitched directly in your back garden with movie & gaming options.</p>
+              <h3 class="font-display font-extrabold text-xl text-[#141613] mb-2 group-hover:text-[#7D6E23] transition-colors">Kids Parties &amp; Sleepovers</h3>
+              <p class="text-[#57534E] text-sm leading-relaxed">Delivered &amp; pitched directly in your back garden with movie &amp; gaming options.</p>
             </div>
           </div>
           <div class="px-6 pb-6 pt-0">
-            <span class="text-xs font-bold text-[#7D6E23] flex items-center gap-2 group-hover:text-[#111111] transition-colors">Configure Kids Party &rarr;</span>
+            <span class="font-display font-bold text-xs uppercase tracking-wider text-[#7D6E23] group-hover:text-[#141613] transition-colors">Configure Kids Party &rarr;</span>
           </div>
         </a>
 
-        <a href="/events" class="light-card light-card-interactive rounded-2xl overflow-hidden cursor-pointer group flex flex-col justify-between block bg-white/90">
+        <a href="/events" class="light-card light-card-interactive rounded-xl overflow-hidden group flex flex-col justify-between">
           <div>
-            <div class="relative h-48 overflow-hidden">
-              <img src="/planning_bespoke_canvas_villages.jpg" alt="Bespoke Glamping Canvas Villages for Scottish Weddings and Events" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Bespoke+Canvas+Villages'"/>
-              <span class="absolute top-3 left-3 os-grid-badge text-[10px] px-2.5 py-1 rounded bg-white/90 backdrop-blur-md">WEDDINGS & RETREATS</span>
+            <div class="relative h-52 overflow-hidden bg-[#141613]">
+              <img src="/planning_bespoke_canvas_villages.jpg" alt="Bespoke Glamping Canvas Villages for Scottish Weddings and Events" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='https://placehold.co/600x400/FAF7EE/7D6E23?text=Bespoke+Canvas+Villages'" />
+              <span class="absolute top-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">WEDDINGS &amp; RETREATS</span>
             </div>
             <div class="p-6">
-              <h3 class="font-display font-bold text-xl sm:text-2xl text-[#111111] mb-2 group-hover:text-[#7D6E23] transition-colors">Bespoke Canvas Villages</h3>
-              <p class="text-stone-600 text-xs leading-relaxed">Glamping villages and bridal suites for weddings and corporate gatherings.</p>
+              <h3 class="font-display font-extrabold text-xl text-[#141613] mb-2 group-hover:text-[#7D6E23] transition-colors">Bespoke Canvas Villages</h3>
+              <p class="text-[#57534E] text-sm leading-relaxed">Glamping villages and bridal suites for weddings and corporate gatherings.</p>
             </div>
           </div>
           <div class="px-6 pb-6 pt-0">
-            <span class="text-xs font-bold text-[#7D6E23] flex items-center gap-2 group-hover:text-[#111111] transition-colors">Request Event Quote &rarr;</span>
+            <span class="font-display font-bold text-xs uppercase tracking-wider text-[#7D6E23] group-hover:text-[#141613] transition-colors">Request Event Quote &rarr;</span>
           </div>
         </a>
       </div>

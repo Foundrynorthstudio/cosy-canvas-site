@@ -8,13 +8,17 @@ import Layout from '../layouts/Layout.astro';
   robots="noindex, follow"
 >
   <section class="py-24 text-center relative z-20 px-4">
-    <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest font-bold">404</span>
-    <h1 class="font-display text-4xl md:text-5xl font-black mt-3 mb-4">This pitch is empty</h1>
-    <p class="text-stone-500 mb-8 max-w-md mx-auto">The link may be from the old site. Try camping hire, Cosy Campsites, or book from Falkirk.</p>
-    <div class="flex flex-wrap justify-center gap-3">
-      <a href="/" class="inline-flex rounded-full bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3">Home</a>
-      <a href="/camping-hire" class="inline-flex rounded-full border border-stone-300 text-stone-800 font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3">Camping Hire</a>
-      <a href="/campsites" class="inline-flex rounded-full border border-stone-300 text-stone-800 font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3">Cosy Campsites</a>
+    <div class="light-card max-w-xl mx-auto rounded-xl p-10 sm:p-12">
+      <span class="os-grid-badge font-mono text-xs uppercase tracking-widest font-bold px-3 py-1 rounded inline-block">ERROR 404</span>
+      <h1 class="font-display text-4xl sm:text-5xl font-black text-[#141613] mt-4 mb-3">This pitch is empty</h1>
+      <p class="text-[#57534E] text-sm mb-8 max-w-md mx-auto leading-relaxed">
+        The link may be from the old site. Try camping hire, Cosy Campsites, or book from Falkirk.
+      </p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <a href="/" class="btn-expedition text-xs px-6 py-3">Home</a>
+        <a href="/camping-hire" class="btn-peat text-xs px-6 py-3">Camping Hire</a>
+        <a href="/campsites" class="inline-flex items-center justify-center rounded-md border border-[#D6D3CB] bg-white hover:border-[#141613] text-[#141613] font-display font-bold text-xs uppercase tracking-wider px-6 py-3 transition">Cosy Campsites</a>
+      </div>
     </div>
   </section>
 </Layout>

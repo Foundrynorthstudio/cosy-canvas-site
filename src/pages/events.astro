@@ -4,321 +4,219 @@ import { RAT_RACE_TENT_META } from "../lib/rat-race";
 ---
 
 <Layout
-    title="Glamping Wedding Villages & Event Bell Tents Scotland | The Cosy Canvas Co."
-    description="Bespoke canvas villages, glamping accommodations, and luxury bridal bell tents for Scottish estate weddings, corporate retreats, and private celebrations."
-    metaViewContent={{ content_name: 'Events, Retreats & Weddings', content_category: 'events' }}
+  title="Glamping Wedding Villages & Event Bell Tents Scotland | The Cosy Canvas Co."
+  description="Bespoke canvas villages, glamping accommodations, and luxury bridal bell tents for Scottish estate weddings, corporate retreats, and private celebrations."
+  metaViewContent={{ content_name: 'Events, Retreats & Weddings', content_category: 'events' }}
 >
-    <!-- Page Header Banner -->
-    <div
-        class="bg-[#111111] text-white py-12 md:py-16 border-b border-stone-800 relative z-30"
-    >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <span
-                class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold"
-                >BOUTIQUE ACCOMMODATION VILLAGES</span
-            >
-            <h1 class="font-display text-3xl md:text-5xl font-black text-white">
-                Events, Retreats & Weddings
-            </h1>
-            <p
-                class="text-stone-400 text-sm md:text-base mt-2 max-w-2xl font-light leading-relaxed"
-            >
-                Transform Scottish estates and festival grounds with bespoke
-                guest villages: 5M bell tents for two from £150, couples pay only the village logistics fee, with a 12-week guest booking deadline. Partners include <a href="/events/rat-race" class="text-[#F7BA1E] hover:underline">Rat Race</a>.
-            </p>
-        </div>
+  <!-- Dark Peat Contour Page Header -->
+  <section class="contour-peat-bg text-white py-12 md:py-16 border-b border-[#2A2E26] relative z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">
+        BOUTIQUE ACCOMMODATION VILLAGES
+      </span>
+      <h1 class="font-display text-3xl sm:text-5xl font-black text-white tracking-tight">
+        Events, Retreats &amp; Weddings
+      </h1>
+      <p class="text-[#C6C1B5] text-sm md:text-base mt-3 max-w-2xl font-light leading-relaxed">
+        Transform Scottish estates and festival grounds with bespoke guest villages: 5M bell tents for two from £150, couples pay only the village logistics fee, with a 12-week guest booking deadline. Partners include <a href="/events/rat-race" class="text-[#F7BA1E] hover:underline font-semibold">Rat Race</a>.
+      </p>
     </div>
+  </section>
 
-    <section class="py-10 border-b border-stone-200/80">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <a href="/events/rat-race" class="grid md:grid-cols-[minmax(0,320px)_1fr] gap-0 rounded-3xl overflow-hidden border border-stone-200 bg-white shadow-sm hover:shadow-md transition">
-          <img src="/events/rat-race-c2c-tile.webp" alt="Rat Race Scotland Coast to Coast official event artwork" class="w-full h-48 md:h-full object-cover min-h-[12rem]" />
-          <div class="p-6 md:p-8 flex flex-col justify-center">
-            <p class="text-[#7D6E23] font-mono text-[11px] uppercase tracking-widest font-bold mb-1">Preview packages & pricing</p>
-            <h2 class="font-display text-2xl font-black text-[#111111] mb-2">Rat Race Coast to Coast · 11–12 Sep 2027</h2>
-            <p class="text-sm text-stone-600 mb-4">Saturday night only. 5M Bell tent from £{RAT_RACE_TENT_META.bell.basePrice}, limited 6M Group £{RAT_RACE_TENT_META.group.basePrice}. We pitch Friday and pack up on Sunday 12 September. Optional Fort William Morrisons concierge after you send a list.</p>
-            <span class="text-sm font-bold text-[#7D6E23]">Open the Rat Race preview →</span>
-          </div>
-        </a>
-        <p class="text-xs text-stone-500 mt-3">
-          Race entry is with Rat Race:
-          <a class="underline" href="https://www.ratrace.com/events/scotland-coast-to-coast/" target="_blank" rel="noopener noreferrer">scotland-coast-to-coast</a>
-        </p>
-      </div>
-    </section>
-
-    <!-- Events Inquiry Form Section -->
-    <section class="py-16 border-b border-stone-200/80 relative z-20">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6">
-            <div
-                style="background-color: #ffffff;"
-                class="rounded-3xl p-8 sm:p-10 flex flex-col justify-between border border-stone-200 shadow-xl"
-            >
-                <div>
-                    <!-- Header Title Block -->
-                    <div
-                        class="flex items-center justify-between mb-8 pb-6 border-b border-stone-100"
-                    >
-                        <div class="flex items-center gap-4">
-                            <div
-                                class="w-12 h-12 rounded-2xl bg-[#7D6E23]/10 text-[#7D6E23] flex items-center justify-center text-xl shadow-xs"
-                            >
-                                <i class="fa-solid fa-champagne-glasses"></i>
-                            </div>
-                            <div>
-                                <h2
-                                    class="font-display font-black text-2xl text-[#111111]"
-                                >
-                                    Events & Wedding Bell Tents
-                                </h2>
-                                <p
-                                    class="text-xs sm:text-sm text-stone-500 font-medium"
-                                >
-                                    Bespoke canvas villages across Scotland
-                                </p>
-                            </div>
-                        </div>
-                        <span
-                            class="text-xs font-mono bg-stone-100 text-stone-700 px-3.5 py-1.5 rounded-full font-bold uppercase shrink-0"
-                            >Instant Inquiry</span
-                        >
-                    </div>
-
-                    <form id="eventsEnquiryForm" class="space-y-6">
-                        <!-- Event Type -->
-                        <div class="space-y-2">
-                            <label
-                                class="block text-xs sm:text-sm font-display font-black uppercase text-stone-800 tracking-wide"
-                                for="evt-type"
-                            >
-                                Event Type:
-                            </label>
-                            <select
-                                id="evt-type"
-                                class="w-full bg-stone-50 border border-stone-300 rounded-2xl p-4 text-xs sm:text-sm text-stone-800 font-medium focus:border-[#F7BA1E] focus:outline-none"
-                            >
-                                <option value="Wedding Guest Village"
-                                    >Wedding Guest Village & Honeymoon Suite</option
-                                >
-                                <option value="Rat Race"
-                                    >Rat Race overnight glamping</option
-                                >
-                                <option value="Loch Fyne Musical Festival"
-                                    >Loch Fyne Musical Festival</option
-                                >
-                                <option value="Milestone Birthday"
-                                    >Milestone Birthday / Anniversary</option
-                                >
-                                <option value="Corporate Retreat"
-                                    >Corporate Festival / Retreat</option
-                                >
-                                <option value="Private Celebration"
-                                    >Private Scottish Celebration</option
-                                >
-                            </select>
-                        </div>
-
-                        <!-- Guests & Nights Row -->
-                        <div
-                            style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;"
-                        >
-                            <div class="space-y-2">
-                                <label
-                                    class="block text-xs sm:text-sm font-display font-black uppercase text-stone-800 tracking-wide"
-                                    for="evt-guests"
-                                >
-                                    Number of Guests:
-                                </label>
-                                <input
-                                    type="number"
-                                    id="evt-guests"
-                                    min="5"
-                                    max="150"
-                                    value="20"
-                                    class="w-full bg-stone-50 border border-stone-300 rounded-2xl p-4 text-xs sm:text-sm font-bold text-[#111111] focus:border-[#F7BA1E] focus:outline-none"
-                                />
-                            </div>
-
-                            <div class="space-y-2">
-                                <label
-                                    class="block text-xs sm:text-sm font-display font-black uppercase text-stone-800 tracking-wide"
-                                    for="evt-nights"
-                                >
-                                    Number of Nights:
-                                </label>
-                                <input
-                                    type="number"
-                                    id="evt-nights"
-                                    min="1"
-                                    max="14"
-                                    value="2"
-                                    class="w-full bg-stone-50 border border-stone-300 rounded-2xl p-4 text-xs sm:text-sm font-bold text-[#111111] focus:border-[#F7BA1E] focus:outline-none"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Date & Venue Row -->
-                        <div
-                            style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;"
-                        >
-                            <div class="space-y-2">
-                                <label
-                                    class="block text-xs sm:text-sm font-display font-black uppercase text-stone-800 tracking-wide"
-                                    for="evt-date"
-                                >
-                                    Event Date:
-                                </label>
-                                <input
-                                    type="date"
-                                    id="evt-date"
-                                    required
-                                    class="w-full bg-stone-50 border border-stone-300 rounded-2xl p-4 text-xs sm:text-sm text-stone-800 focus:border-[#F7BA1E] focus:outline-none font-medium"
-                                />
-                            </div>
-
-                            <div class="space-y-2">
-                                <label
-                                    class="block text-xs sm:text-sm font-display font-black uppercase text-stone-800 tracking-wide"
-                                    for="evt-venue"
-                                >
-                                    Venue / Region:
-                                </label>
-                                <input
-                                    type="text"
-                                    id="evt-venue"
-                                    placeholder="e.g. Loch Lomond Estate"
-                                    required
-                                    class="w-full bg-stone-50 border border-stone-300 rounded-2xl p-4 text-xs sm:text-sm text-stone-800 focus:border-[#F7BA1E] focus:outline-none font-medium"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Email -->
-                        <div class="space-y-2">
-                            <label
-                                class="block text-xs sm:text-sm font-display font-black uppercase text-stone-800 tracking-wide"
-                                for="evt-email"
-                            >
-                                Contact Email:
-                            </label>
-                            <input
-                                type="email"
-                                id="evt-email"
-                                placeholder="your@email.com"
-                                required
-                                class="w-full bg-stone-50 border border-stone-300 rounded-2xl p-4 text-xs sm:text-sm text-stone-800 focus:border-[#F7BA1E] focus:outline-none font-medium"
-                            />
-                        </div>
-
-                        <!-- Rule Banner -->
-                        <div
-                            class="bg-amber-50/70 p-5 rounded-2xl border border-[#F7BA1E]/30 text-xs text-stone-600 space-y-1"
-                        >
-                            <div
-                                class="font-bold text-[#111111] flex items-center gap-2 text-xs sm:text-sm"
-                            >
-                                <i class="fa-solid fa-crown text-[#D4A51E]"></i>
-                                <span
-                                    >Bespoke Event & Wedding Village Rules</span
-                                >
-                            </div>
-                            <p class="font-medium text-stone-500">
-                                Minimum 5 tents required for event village setup
-                                • All inquiries are flagged for manual review &
-                                custom quote.
-                            </p>
-                        </div>
-
-                        <!-- Estimate Bar -->
-                        <div
-                            class="p-5 rounded-2xl border border-stone-200 flex items-center justify-between bg-[#FAF7EE]"
-                        >
-                            <div>
-                                <span
-                                    class="text-xs text-stone-500 font-medium block"
-                                    >Estimated Village Size:</span
-                                >
-                                <span
-                                    id="evt-tents-estimate"
-                                    class="text-xs sm:text-sm font-bold text-[#7D6E23]"
-                                    >5 Bell Tents (Min. 5 Tents)</span
-                                >
-                            </div>
-                            <div class="text-right">
-                                <span
-                                    class="text-[10px] text-stone-400 block uppercase font-bold"
-                                    >Pricing Model</span
-                                >
-                                <span
-                                    id="evt-est-price"
-                                    class="text-sm sm:text-base font-display font-extrabold text-[#111111]"
-                                    >Quote on Request</span
-                                >
-                            </div>
-                        </div>
-
-                        <button
-                            type="submit"
-                            class="w-full bg-[#111111] hover:bg-stone-800 text-white font-display font-bold text-xs sm:text-sm uppercase tracking-wider py-4 sm:py-5 rounded-full transition-all flex items-center justify-center gap-2 shadow-md"
-                        >
-                            <i class="fa-solid fa-paper-plane text-[#F7BA1E]"
-                            ></i> Request Bespoke Event Quote
-                        </button>
-                    </form>
-                </div>
-            </div>
+  <!-- Featured Event Partner Showcase -->
+  <section class="py-10 bg-transparent border-b border-[#E5E2D8] relative z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <a href="/events/rat-race" class="group grid md:grid-cols-[minmax(0,340px)_1fr] gap-0 rounded-xl overflow-hidden border border-[#E5E2D8] bg-white shadow-md hover:border-[#141613] hover:shadow-xl transition">
+        <div class="overflow-hidden bg-[#141613]">
+          <img src="/events/rat-race-c2c-tile.webp" alt="Rat Race Scotland Coast to Coast official event artwork" class="w-full h-52 md:h-full object-cover min-h-[12rem] transition-transform duration-500 group-hover:scale-105" />
         </div>
-    </section>
+        <div class="p-6 md:p-8 flex flex-col justify-center">
+          <p class="text-[#7D6E23] font-mono text-[11px] uppercase tracking-widest font-bold mb-1">Preview packages &amp; pricing</p>
+          <h2 class="font-display text-2xl sm:text-3xl font-black text-[#141613] mb-2">Rat Race Coast to Coast · 11–12 Sep 2027</h2>
+          <p class="text-sm text-[#57534E] mb-4 leading-relaxed">
+            Saturday night only. 5M Bell tent from £{RAT_RACE_TENT_META.bell.basePrice}, limited 6M Group £{RAT_RACE_TENT_META.group.basePrice}. We pitch Friday and pack up on Sunday 12 September. Optional Fort William Morrisons concierge after you send a list.
+          </p>
+          <span class="inline-flex items-center gap-1.5 font-display text-xs font-extrabold uppercase tracking-wider text-[#7D6E23] group-hover:text-[#141613]">
+            Open the Rat Race preview &rarr;
+          </span>
+        </div>
+      </a>
+      <p class="text-xs font-mono text-[#78716C] mt-3">
+        Race entry is with Rat Race:
+        <a class="underline hover:text-[#141613]" href="https://www.ratrace.com/events/scotland-coast-to-coast/" target="_blank" rel="noopener noreferrer">scotland-coast-to-coast</a>
+      </p>
+    </div>
+  </section>
+
+  <!-- Events Inquiry Form Section -->
+  <section class="py-14 md:py-16 bg-transparent relative z-20">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6">
+      <div class="light-card rounded-xl p-6 sm:p-10 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b border-[#E5E2D8]">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-lg bg-[#141613] text-[#F7BA1E] flex items-center justify-center text-xl shadow-xs">
+              <i class="fa-solid fa-champagne-glasses"></i>
+            </div>
+            <div>
+              <h2 class="font-display font-black text-2xl text-[#141613]">
+                Events &amp; Wedding Bell Tents
+              </h2>
+              <p class="text-xs sm:text-sm text-[#57534E] font-medium">
+                Bespoke canvas villages across Scotland
+              </p>
+            </div>
+          </div>
+          <span class="font-mono text-[10.5px] bg-[#F5F3EC] border border-[#E5E2D8] text-[#141613] px-3 py-1.5 rounded font-bold uppercase shrink-0">
+            Instant Inquiry
+          </span>
+        </div>
+
+        <form id="eventsEnquiryForm" class="space-y-6">
+          <div class="space-y-1.5">
+            <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#57534E]" for="evt-type">
+              Event Type
+            </label>
+            <select
+              id="evt-type"
+              class="w-full bg-[#FDFBF7] border border-[#D6D3CB] rounded-lg px-4 py-3.5 text-sm text-[#141613] font-semibold focus:border-[#141613] focus:outline-none"
+            >
+              <option value="Wedding Guest Village">Wedding Guest Village &amp; Honeymoon Suite</option>
+              <option value="Rat Race">Rat Race overnight glamping</option>
+              <option value="Loch Fyne Musical Festival">Loch Fyne Musical Festival</option>
+              <option value="Milestone Birthday">Milestone Birthday / Anniversary</option>
+              <option value="Corporate Retreat">Corporate Festival / Retreat</option>
+              <option value="Private Celebration">Private Scottish Celebration</option>
+            </select>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#57534E]" for="evt-guests">
+                Number of Guests
+              </label>
+              <input
+                type="number"
+                id="evt-guests"
+                min="5"
+                max="150"
+                value="20"
+                class="w-full bg-[#FDFBF7] border border-[#D6D3CB] rounded-lg px-4 py-3.5 text-sm font-bold text-[#141613] focus:border-[#141613] focus:outline-none"
+              />
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#57534E]" for="evt-nights">
+                Number of Nights
+              </label>
+              <input
+                type="number"
+                id="evt-nights"
+                min="1"
+                max="14"
+                value="2"
+                class="w-full bg-[#FDFBF7] border border-[#D6D3CB] rounded-lg px-4 py-3.5 text-sm font-bold text-[#141613] focus:border-[#141613] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#57534E]" for="evt-date">
+                Event Date
+              </label>
+              <input
+                type="date"
+                id="evt-date"
+                required
+                class="w-full bg-[#FDFBF7] border border-[#D6D3CB] rounded-lg px-4 py-3.5 text-sm text-[#141613] focus:border-[#141613] focus:outline-none font-medium"
+              />
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#57534E]" for="evt-venue">
+                Venue / Region
+              </label>
+              <input
+                type="text"
+                id="evt-venue"
+                placeholder="e.g. Loch Lomond Estate"
+                required
+                class="w-full bg-[#FDFBF7] border border-[#D6D3CB] rounded-lg px-4 py-3.5 text-sm text-[#141613] focus:border-[#141613] focus:outline-none font-medium"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#57534E]" for="evt-email">
+              Contact Email
+            </label>
+            <input
+              type="email"
+              id="evt-email"
+              placeholder="your@email.com"
+              required
+              class="w-full bg-[#FDFBF7] border border-[#D6D3CB] rounded-lg px-4 py-3.5 text-sm text-[#141613] focus:border-[#141613] focus:outline-none font-medium"
+            />
+          </div>
+
+          <div class="bg-[#F7BA1E]/15 p-4 rounded-lg border border-[#F7BA1E]/50 text-xs text-[#141613] space-y-1">
+            <div class="font-display font-bold flex items-center gap-2 text-sm">
+              <i class="fa-solid fa-crown text-[#7D6E23]"></i>
+              <span>Bespoke Event &amp; Wedding Village Rules</span>
+            </div>
+            <p class="text-[#57534E]">
+              Minimum 5 tents required for event village setup · All inquiries are flagged for manual review &amp; custom quote.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-lg border border-[#E5E2D8] flex items-center justify-between bg-[#F5F3EC]">
+            <div>
+              <span class="font-mono text-[10px] uppercase text-[#78716C] block">Estimated Village Size</span>
+              <span id="evt-tents-estimate" class="text-sm font-display font-bold text-[#7D6E23]">5 Bell Tents (Min. 5 Tents)</span>
+            </div>
+            <div class="text-right">
+              <span class="font-mono text-[10px] uppercase text-[#78716C] block">Pricing Model</span>
+              <span id="evt-est-price" class="text-base font-display font-black text-[#141613]">Quote on Request</span>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-expedition w-full py-4 text-xs cursor-pointer">
+            <i class="fa-solid fa-paper-plane text-[11px]"></i>
+            <span>Request Bespoke Event Quote</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
 </Layout>
 
 <script is:inline>
-    function calcEventEstimate() {
-        const guests =
-            parseInt(document.getElementById("evt-guests")?.value || "20") ||
-            20;
-        const tentsNeeded = Math.max(5, Math.ceil(guests / 4));
-        const estimateEl = document.getElementById("evt-tents-estimate");
-        if (estimateEl) {
-            estimateEl.innerText = `${tentsNeeded} Bell Tents (Min. 5 Tents)`;
-        }
+  function calcEventEstimate() {
+    const guests = parseInt(document.getElementById("evt-guests")?.value || "20") || 20;
+    const tentsNeeded = Math.max(5, Math.ceil(guests / 4));
+    const estimateEl = document.getElementById("evt-tents-estimate");
+    if (estimateEl) {
+      estimateEl.innerText = `${tentsNeeded} Bell Tents (Min. 5 Tents)`;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("evt-guests")?.addEventListener("input", calcEventEstimate);
+
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 30);
+    const dateInput = document.getElementById("evt-date");
+    if (dateInput) {
+      dateInput.value = tomorrow.toISOString().split("T")[0];
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
-        // Inputs calculation listener
-        document
-            .getElementById("evt-guests")
-            ?.addEventListener("input", calcEventEstimate);
-
-        // Set default date
-        const tomorrow = new Date();
-        tomorrow.setDate(tomorrow.getDate() + 30);
-        const dateInput = document.getElementById("evt-date");
-        if (dateInput) {
-            dateInput.value = tomorrow.toISOString().split("T")[0];
-        }
-
-        // Form submit listener
-        document
-            .getElementById("eventsEnquiryForm")
-            ?.addEventListener("submit", (e) => {
-                e.preventDefault();
-                const email = document.getElementById("evt-email")?.value;
-                const venue = document.getElementById("evt-venue")?.value;
-                alert(
-                    `Bespoke event village inquiry received for ${venue}! A detailed quote has been queued for ${email}.`,
-                );
-            });
-
-        calcEventEstimate();
+    document.getElementById("eventsEnquiryForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = document.getElementById("evt-email")?.value;
+      const venue = document.getElementById("evt-venue")?.value;
+      alert(`Bespoke event village inquiry received for ${venue}! A detailed quote has been queued for ${email}.`);
     });
-</script>
 
-<style is:global>
-    .os-grid-badge {
-        font-family: "Courier New", Courier, monospace !important;
-        letter-spacing: 0.08em !important;
-        background: rgba(125, 110, 35, 0.08) !important;
-        border: 1px dashed #7d6e23 !important;
-        color: #4f571a !important;
-    }
-</style>
+    calcEventEstimate();
+  });
+</script>

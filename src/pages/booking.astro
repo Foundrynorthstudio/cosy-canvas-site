@@ -12,232 +12,355 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
   title="Configure Your Stay & Book Online | The Cosy Canvas Co."
   description="Configure your Scottish 5M or 6M bell tent stay. Select guests, dates, bedding, add-ons and nearest-base travel for instant transparent pricing."
 >
-  <div class="bg-[#111111] text-white py-12 md:py-16 border-b border-stone-800 relative z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">INSTANT ONLINE CONFIGURATOR</span>
-      <h1 class="font-display text-3xl md:text-5xl font-black text-white">Configure Your Stay &amp; Book</h1>
-      <p class="text-stone-400 text-sm md:text-base mt-2 max-w-2xl font-light leading-relaxed">
-        5M and 6M bell tents delivered and pitched across Scotland from our Falkirk and Perthshire bases, or self-collect for £{pricing.selfCollect.discountFirstNight} off your first night.
-      </p>
-    </div>
-  </div>
+  <!-- Clean Light-First Configurator Header Bar over Custom Topographic Contour Canvas -->
+  <section class="bg-white/85 backdrop-blur-md border-b border-[#E5E2D8] py-8 md:py-11 relative z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-widest text-[#7D6E23] mb-2">
+            <span class="w-2 h-2 rounded-full bg-[#F7BA1E]"></span>
+            Instant Online Configurator · Live Travel Quote
+          </span>
+          <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-[#141613] tracking-tight">
+            Configure Your Stay &amp; Book
+          </h1>
+          <p class="text-[#57534E] text-sm md:text-base mt-2 max-w-2xl leading-relaxed">
+            5M and 6M bell tents delivered and pitched across Scotland from our Falkirk and Perthshire bases, or self-collect for £{pricing.selfCollect.discountFirstNight} off your first night.
+          </p>
+        </div>
 
-  <section class="py-12 md:py-16 bg-[#FAF7EE] min-h-screen">
+        <!-- Quick Confidence Pills -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1B5E20]/10 border border-[#1B5E20]/25 text-[#1B5E20] font-mono text-[10.5px] font-bold uppercase">
+            <i class="fa-solid fa-shield-halved text-[11px]"></i> Weather Refund Guarantee
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F7BA1E]/20 border border-[#F7BA1E]/60 text-[#141613] font-mono text-[10.5px] font-bold uppercase">
+            <i class="fa-solid fa-sparkles text-[11px]"></i> 15% Early Bird 2027
+          </span>
+        </div>
+      </div>
+
+      <!-- 4-Step Guided Progress Bar -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        <a href="#step-1" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#FDFBF7] border border-[#141613]/20 hover:border-[#F7BA1E] transition">
+          <span class="w-6 h-6 rounded bg-[#F7BA1E] text-[#111111] font-mono text-[11px] font-bold flex items-center justify-center shrink-0">01</span>
+          <span class="text-xs font-display font-bold text-[#141613] truncate">Dates &amp; Tent</span>
+        </a>
+        <a href="#step-2" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#FDFBF7] border border-[#E5E2D8] hover:border-[#F7BA1E] transition">
+          <span class="w-6 h-6 rounded bg-[#141613] text-[#F7BA1E] font-mono text-[11px] font-bold flex items-center justify-center shrink-0">02</span>
+          <span class="text-xs font-display font-bold text-[#141613] truncate">Bedding &amp; Warmth</span>
+        </a>
+        <a href="#step-3" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#FDFBF7] border border-[#E5E2D8] hover:border-[#F7BA1E] transition">
+          <span class="w-6 h-6 rounded bg-[#141613] text-[#F7BA1E] font-mono text-[11px] font-bold flex items-center justify-center shrink-0">03</span>
+          <span class="text-xs font-display font-bold text-[#141613] truncate">Camp Add-ons</span>
+        </a>
+        <a href="#step-4" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#FDFBF7] border border-[#E5E2D8] hover:border-[#F7BA1E] transition">
+          <span class="w-6 h-6 rounded bg-[#141613] text-[#F7BA1E] font-mono text-[11px] font-bold flex items-center justify-center shrink-0">04</span>
+          <span class="text-xs font-display font-bold text-[#141613] truncate">Delivery &amp; Pay</span>
+        </a>
+      </div>
+
+      <!-- Optional Prefill Notice Banner (hydrated from TripSearchBar or Campsites Atlas) -->
+      <div id="prefill-banner" class="hidden rounded-lg bg-[#F7BA1E]/18 border border-[#F7BA1E] px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-[#141613]">
+        <div class="flex items-center gap-2 font-medium">
+          <i class="fa-solid fa-compass text-[#7D6E23]"></i>
+          <span id="prefill-banner-text"></span>
+        </div>
+        <span class="font-mono text-[10px] font-bold uppercase text-[#7D6E23] shrink-0">Pre-filled</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Light Warm-Chalk Topographic Contour Configurator Workspace -->
+  <section class="py-10 md:py-14 bg-transparent min-h-screen pb-28 lg:pb-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
+      <div class="grid lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div class="space-y-6">
-          <!-- Mode toggle -->
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-3">
+
+          <!-- Mode Toggle -->
+          <div class="light-card rounded-xl p-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p class="text-xs font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Booking type</p>
-                <h2 class="font-display text-xl font-black text-[#111111]">Camping stay or kids sleepover?</h2>
+                <p class="text-[11px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Booking type</p>
+                <h2 class="font-display text-xl font-black text-[#141613]">Camping stay or kids sleepover?</h2>
               </div>
-              <div class="inline-flex rounded-full bg-stone-100 p-1 text-xs font-bold">
-                <button type="button" data-mode="camping" class="mode-btn rounded-full px-4 py-2 bg-[#111111] text-white">Camping</button>
-                <button type="button" data-mode="party" class="mode-btn rounded-full px-4 py-2 text-stone-600">Kids party</button>
+              <div class="inline-flex rounded-lg bg-[#F5F3EC] border border-[#E5E2D8] p-1 text-xs font-bold gap-1">
+                <button type="button" data-mode="camping" class="mode-btn rounded-md px-4 py-2 bg-[#141613] text-[#F7BA1E] transition cursor-pointer">Camping</button>
+                <button type="button" data-mode="party" class="mode-btn rounded-md px-4 py-2 text-[#57534E] transition cursor-pointer">Kids party</button>
               </div>
             </div>
           </div>
 
-          <!-- Step 1: Guests, Tent & Dates -->
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm space-y-5">
-            <div>
-              <p class="text-xs font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 1</p>
-              <h2 class="font-display text-xl font-black text-[#111111]">How many people &amp; which dates?</h2>
+          <!-- Step 1: Guests, Tent & Dates (with Landscape-Photo 5M vs 6M Cards #09 Light Edition) -->
+          <div id="step-1" class="light-card rounded-xl p-6 space-y-5 scroll-mt-24">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#E5E2D8]">
+              <div>
+                <p class="text-[11px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 01 · Stay Details</p>
+                <h2 class="font-display text-xl font-black text-[#141613]">How many people &amp; which dates?</h2>
+              </div>
+              <span class="font-mono text-[10.5px] px-2.5 py-1 rounded bg-[#F5F3EC] text-[#57534E] hidden sm:inline">Live pricing</span>
             </div>
 
             <div class="grid sm:grid-cols-3 gap-4">
               <label class="block">
-                <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1" id="guests-label">Number of guests</span>
-                <input id="guests-input" type="number" min="1" max="8" value="2" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-base font-bold" />
-                <span class="block text-[11px] text-stone-500 mt-1" id="capacity-hint">5M: 1–4 people · 6M: 5–6 with our beds (up to 8 own bedding)</span>
+                <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5" id="guests-label">Number of guests</span>
+                <input id="guests-input" type="number" min="1" max="8" value="2" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 text-base font-bold text-[#141613] focus:outline-none focus:border-[#141613]" />
+                <span class="block text-[11px] text-[#78716C] mt-1" id="capacity-hint">5M: 1–4 people · 6M: 5–6 with our beds (up to 8 own bedding)</span>
               </label>
               <label class="block">
-                <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Check-in</span>
-                <input id="checkin-date" type="date" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-semibold" />
+                <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Check-in</span>
+                <input id="checkin-date" type="date" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 text-sm font-semibold text-[#141613] focus:outline-none focus:border-[#141613]" />
               </label>
               <label class="block">
-                <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Check-out</span>
-                <input id="checkout-date" type="date" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-semibold" />
+                <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Check-out</span>
+                <input id="checkout-date" type="date" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 text-sm font-semibold text-[#141613] focus:outline-none focus:border-[#141613]" />
               </label>
             </div>
 
-            <div class="grid sm:grid-cols-2 gap-3" id="tent-cards">
-              <button type="button" data-tent="5M" class="tent-card text-left rounded-2xl border-2 border-[#111111] bg-[#FAF7EE] p-4">
-                <div class="flex justify-between items-start">
-                  <span class="font-display font-black text-lg">5M Bell Tent</span>
-                  <span class="font-mono text-xs font-bold text-[#7D6E23]">£{pricing.tents.fiveM.firstNight} 1st night · £{pricing.tents.fiveM.extraNight}/extra</span>
+            <!-- Visual Landscape-Backed 5M vs 6M Bell Tent Selector Cards -->
+            <div class="grid sm:grid-cols-2 gap-4" id="tent-cards">
+              <button type="button" data-tent="5M" class="tent-card group text-left rounded-xl overflow-hidden border-2 border-[#141613] bg-[#FDFBF7] transition-all cursor-pointer flex flex-col shadow-sm">
+                <div class="relative h-32 w-full bg-[#141613] overflow-hidden">
+                  <img src="/cosy_canvas_hero_coastal_pitch.jpg" alt="5M Bell Tent in Scottish landscape" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/75 via-transparent to-transparent"></div>
+                  <span class="absolute top-2.5 left-2.5 os-grid-badge-dark text-[9.5px] font-bold px-2 py-0.5 rounded">5M Ø · 19.6M²</span>
+                  <span data-tent-pill="5M" class="absolute top-2.5 right-2.5 font-mono text-[9.5px] font-bold px-2 py-0.5 rounded bg-[#F7BA1E] text-[#111111]">SELECTED</span>
                 </div>
-                <p class="text-xs text-stone-600 mt-1">1–4 people (camping) or up to 8 kids (sleepover). Delivery, pitching &amp; pack-down included in tent price.</p>
+                <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+                  <div>
+                    <div class="flex justify-between items-baseline gap-2">
+                      <span class="font-display font-black text-lg text-[#141613]">5M Bell Tent</span>
+                      <span class="font-mono text-xs font-bold text-[#7D6E23]">£{pricing.tents.fiveM.firstNight} / £{pricing.tents.fiveM.extraNight}</span>
+                    </div>
+                    <p class="text-xs text-[#57534E] mt-1 leading-relaxed">
+                      1–4 people (camping) or up to 8 kids (sleepover). Delivery, pitching &amp; pack-down included in tent price.
+                    </p>
+                  </div>
+                  <p class="font-mono text-[10.5px] text-[#7D6E23] font-semibold" id="tent-5m-pp">~£59.50/person · 1st night</p>
+                </div>
               </button>
-              <button type="button" data-tent="6M" class="tent-card text-left rounded-2xl border border-stone-200 bg-white p-4">
-                <div class="flex justify-between items-start">
-                  <span class="font-display font-black text-lg">6M Bell Tent</span>
-                  <span class="font-mono text-xs font-bold text-[#7D6E23]">£{pricing.tents.sixM.firstNight} 1st night · £{pricing.tents.sixM.extraNight}/extra</span>
+
+              <button type="button" data-tent="6M" class="tent-card group text-left rounded-xl overflow-hidden border border-[#E5E2D8] bg-white transition-all cursor-pointer flex flex-col shadow-sm">
+                <div class="relative h-32 w-full bg-[#141613] overflow-hidden">
+                  <img src="/cosy_canvas_hero_highland_valley_glow.jpg" alt="6M Bell Tent glowing in Scottish Highland valley" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/75 via-transparent to-transparent"></div>
+                  <span class="absolute top-2.5 left-2.5 os-grid-badge-dark text-[9.5px] font-bold px-2 py-0.5 rounded">6M Ø · 28.3M²</span>
+                  <span data-tent-pill="6M" class="hidden absolute top-2.5 right-2.5 font-mono text-[9.5px] font-bold px-2 py-0.5 rounded bg-[#F7BA1E] text-[#111111]">SELECTED</span>
                 </div>
-                <p class="text-xs text-stone-600 mt-1">For groups of 5+: 5–6 with our beds, up to 8 own bedding (or up to 12 kids sleepover).</p>
+                <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+                  <div>
+                    <div class="flex justify-between items-baseline gap-2">
+                      <span class="font-display font-black text-lg text-[#141613]">6M Bell Tent</span>
+                      <span class="font-mono text-xs font-bold text-[#7D6E23]">£{pricing.tents.sixM.firstNight} / £{pricing.tents.sixM.extraNight}</span>
+                    </div>
+                    <p class="text-xs text-[#57534E] mt-1 leading-relaxed">
+                      For groups of 5+: 5–6 with our beds, up to 8 own bedding (or up to 12 kids sleepover).
+                    </p>
+                  </div>
+                  <p class="font-mono text-[10.5px] text-[#7D6E23] font-semibold" id="tent-6m-pp">For groups of 5+ guests</p>
+                </div>
               </button>
             </div>
-            <p id="min-nights-notice" class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 hidden"></p>
+
+            <p id="min-nights-notice" class="text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-3.5 py-2.5 hidden font-medium"></p>
           </div>
 
-          <!-- Step 2: Bedding -->
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm space-y-4">
-            <div>
-              <p class="text-xs font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 2</p>
-              <h2 class="font-display text-xl font-black text-[#111111]">Bedding &amp; warmth</h2>
+          <!-- Step 2: Bedding & Warmth -->
+          <div id="step-2" class="light-card rounded-xl p-6 space-y-4 scroll-mt-24">
+            <div class="pb-3 border-b border-[#E5E2D8]">
+              <p class="text-[11px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 02 · Sleep Comfort</p>
+              <h2 class="font-display text-xl font-black text-[#141613]">Bedding &amp; warmth</h2>
             </div>
 
             <div class="grid sm:grid-cols-3 gap-3">
-              <label class="bedding-opt cursor-pointer rounded-2xl border-2 border-[#111111] bg-[#FAF7EE] p-4 block">
+              <label class="bedding-opt cursor-pointer rounded-xl border-2 border-[#141613] bg-[#FDFBF7] p-4 block transition hover:border-[#7D6E23]">
                 <input type="radio" name="bedding" value="none" checked class="sr-only" />
-                <p class="font-display font-black">Tent only</p>
+                <div class="flex items-center justify-between mb-1">
+                  <p class="font-display font-black text-[#141613]">Tent only</p>
+                  <i class="fa-solid fa-campground text-xs text-[#7D6E23]"></i>
+                </div>
                 <p class="text-xs font-mono text-[#7D6E23] font-bold">Included (£0)</p>
-                <p class="text-xs text-stone-600 mt-1">Bring your own sleeping bags and mats.</p>
+                <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Bring your own sleeping bags and mats.</p>
               </label>
-              <label class="bedding-opt cursor-pointer rounded-2xl border border-stone-200 bg-white p-4 block">
+
+              <label class="bedding-opt cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 block transition hover:border-[#7D6E23]">
                 <input type="radio" name="bedding" value="camp_bed" class="sr-only" />
-                <p class="font-display font-black">Camp bed</p>
+                <div class="flex items-center justify-between mb-1">
+                  <p class="font-display font-black text-[#141613]">Camp bed</p>
+                  <i class="fa-solid fa-mattress-pillow text-xs text-[#7D6E23]"></i>
+                </div>
                 <p class="text-xs font-mono text-[#7D6E23] font-bold">£{pricing.bedding.campBedPerGuest} / guest</p>
-                <p class="text-xs text-stone-600 mt-1">Air frame, mattress, sleeping bag &amp; pillow.</p>
+                <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Air frame, mattress, sleeping bag &amp; pillow.</p>
               </label>
-              <label id="madeup-label" class="bedding-opt cursor-pointer rounded-2xl border border-stone-200 bg-white p-4 block">
+
+              <label id="madeup-label" class="bedding-opt cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 block transition hover:border-[#7D6E23]">
                 <input type="radio" name="bedding" value="made_up" id="bedding-madeup" class="sr-only" />
-                <p class="font-display font-black">Made-up bed</p>
+                <div class="flex items-center justify-between mb-1">
+                  <p class="font-display font-black text-[#141613]">Made-up bed</p>
+                  <i class="fa-solid fa-bed text-xs text-[#D4A51E]"></i>
+                </div>
                 <p class="text-xs font-mono text-[#7D6E23] font-bold">£{pricing.bedding.madeUpBedPerGuest} / guest</p>
-                <p class="text-xs text-stone-600 mt-1">Jay-Be bed &amp; hired linen. Delivered bookings only.</p>
+                <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">Jay-Be bed &amp; hired linen. Delivered bookings only.</p>
               </label>
             </div>
 
-            <div class="rounded-2xl border border-stone-200 bg-stone-50 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="rounded-xl border border-[#E5E2D8] bg-[#F5F3EC]/80 p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p class="font-bold text-sm text-[#111111]">
+                <p class="font-bold text-sm text-[#141613]">
                   Cold-night bed upgrade (+£{pricing.bedding.coldNightPerBed} per bed)
-                  <span id="cold-night-badge" class="hidden ml-2 rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] uppercase font-bold">Suggested for your dates</span>
+                  <span id="cold-night-badge" class="hidden ml-2 rounded bg-[#F7BA1E] text-[#111111] px-2 py-0.5 font-mono text-[10px] uppercase font-bold">Suggested for your dates</span>
                 </p>
-                <p class="text-xs text-stone-600">13.5 tog duvet, fleece blanket &amp; insulated foam layer.</p>
+                <p class="text-xs text-[#57534E] mt-0.5">13.5 tog duvet, fleece blanket &amp; insulated foam layer.</p>
               </div>
-              <label class="inline-flex items-center gap-2 text-xs font-bold">
+              <label class="inline-flex items-center gap-2 font-mono text-xs font-bold text-[#141613]">
                 <span>Beds:</span>
-                <input id="cold-night-beds" type="number" min="0" max="8" value="0" class="w-16 rounded-xl border border-stone-300 px-2 py-1.5 text-center font-bold bg-white" />
+                <input id="cold-night-beds" type="number" min="0" max="8" value="0" class="w-16 rounded-lg border border-[#D6D3CB] px-2 py-1.5 text-center font-bold bg-white" />
               </label>
             </div>
           </div>
 
-          <!-- Step 3: Add-ons -->
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm space-y-4">
-            <div>
-              <p class="text-xs font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 3</p>
-              <h2 class="font-display text-xl font-black text-[#111111]">Add-ons</h2>
-              <p class="text-xs text-stone-500 mt-0.5">Oir minis &amp; Tunnock's treats are included on every paid stay.</p>
+          <!-- Step 3: Bespoke Camp Add-ons (#10 Light Edition with Outdoor/Stove/Cinema Imagery) -->
+          <div id="step-3" class="light-card rounded-xl p-6 space-y-4 scroll-mt-24">
+            <div class="pb-3 border-b border-[#E5E2D8]">
+              <p class="text-[11px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 03 · Customise Your Camp</p>
+              <h2 class="font-display text-xl font-black text-[#141613]">Add-ons</h2>
+              <p class="text-xs text-[#57534E] mt-0.5">Oir minis, rugs, fairy lights &amp; Tunnock's treats are included on every paid stay.</p>
             </div>
 
-            <div id="camping-addons" class="grid sm:grid-cols-2 gap-3">
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="woodburner" class="mt-1" />
-                <div>
-                  <p class="font-bold text-sm">Wood burner · <span class="text-[#7D6E23]">£{pricing.campingAddons.woodburner}</span></p>
-                  <p class="text-xs text-stone-500">Tent stove, flue, hearth mat &amp; starter basket.</p>
+            <div id="camping-addons" class="grid sm:grid-cols-2 gap-3.5">
+              <!-- Wood Burner with real outdoor stove photo -->
+              <label class="addon-tile cursor-pointer rounded-xl overflow-hidden border border-[#E5E2D8] bg-white hover:border-[#7D6E23] transition flex flex-col">
+                <div class="relative h-24 w-full bg-[#141613]">
+                  <img src="/glencoe-red-squirrel/stove-close.jpg" alt="Wood burner stove" loading="lazy" class="w-full h-full object-cover" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/70 to-transparent"></div>
+                  <span class="absolute bottom-2 right-2 font-mono text-[10.5px] font-bold px-2 py-0.5 rounded bg-[#F7BA1E] text-[#111111]">+£{pricing.campingAddons.woodburner}</span>
+                </div>
+                <div class="p-3.5 flex items-start gap-3">
+                  <input type="checkbox" data-addon="woodburner" class="mt-0.5 accent-[#141613] w-4 h-4 shrink-0" />
+                  <div>
+                    <p class="font-display font-bold text-sm text-[#141613]">Wood burner</p>
+                    <p class="text-xs text-[#57534E] mt-0.5">Tent stove, flue, hearth mat &amp; starter basket.</p>
+                  </div>
                 </div>
               </label>
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="starlink" class="mt-1" />
-                <div>
-                  <p class="font-bold text-sm">Starlink Wi-Fi · <span class="text-[#7D6E23]">£{pricing.campingAddons.starlinkPerNight}/night</span></p>
-                  <p class="text-xs text-stone-500">High-speed satellite broadband anywhere in Scotland.</p>
+
+              <!-- Movie Night with real night cinema canvas photo -->
+              <label class="addon-tile cursor-pointer rounded-xl overflow-hidden border border-[#E5E2D8] bg-white hover:border-[#7D6E23] transition flex flex-col">
+                <div class="relative h-24 w-full bg-[#141613]">
+                  <img src="/cosy_canvas_hero_cinema_lounge_night.jpg" alt="Movie night under canvas" loading="lazy" class="w-full h-full object-cover" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/70 to-transparent"></div>
+                  <span class="absolute bottom-2 right-2 font-mono text-[10.5px] font-bold px-2 py-0.5 rounded bg-[#F7BA1E] text-[#111111]">+£{pricing.campingAddons.movieNight}/tent</span>
+                </div>
+                <div class="p-3.5 flex items-start gap-3">
+                  <input type="checkbox" data-addon="movie_night" class="mt-0.5 accent-[#141613] w-4 h-4 shrink-0" />
+                  <div>
+                    <p class="font-display font-bold text-sm text-[#141613]">Movie night</p>
+                    <p class="text-xs text-[#57534E] mt-0.5">Projector mount, screen, speaker &amp; power station. Stream from your phone.</p>
+                  </div>
                 </div>
               </label>
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="comfort_pack" class="mt-1" />
+
+              <label class="addon-tile cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 flex items-start gap-3 hover:border-[#7D6E23] transition">
+                <input type="checkbox" data-addon="starlink" class="mt-1 accent-[#141613] w-4 h-4 shrink-0" />
                 <div>
-                  <p class="font-bold text-sm">Comfort pack · <span class="text-[#7D6E23]">£{pricing.campingAddons.comfortPack}/guest</span></p>
-                  <p class="text-xs text-stone-500">Yours to keep: padded eye mask, earplugs, body wipes &amp; head torch.</p>
+                  <p class="font-display font-bold text-sm text-[#141613]">Starlink Wi-Fi · <span class="font-mono text-[#7D6E23]">£{pricing.campingAddons.starlinkPerNight}/night</span></p>
+                  <p class="text-xs text-[#57534E] mt-0.5">High-speed satellite broadband anywhere in Scotland.</p>
                 </div>
               </label>
-              <label class={`rounded-2xl border border-stone-200 p-4 flex items-start gap-3 ${pricing.campingAddons.foodBasketEnabled ? 'cursor-pointer hover:border-[#7D6E23]' : 'opacity-60 bg-stone-50'}`}>
-                <input type="checkbox" data-addon="food_basket" class="mt-1" disabled={!pricing.campingAddons.foodBasketEnabled} />
+
+              <label class="addon-tile cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 flex items-start gap-3 hover:border-[#7D6E23] transition">
+                <input type="checkbox" data-addon="comfort_pack" class="mt-1 accent-[#141613] w-4 h-4 shrink-0" />
                 <div>
-                  <p class="font-bold text-sm">
-                    Food basket · <span class="text-[#7D6E23]">£{pricing.campingAddons.foodBasketBaseForTwo} for 2 (+£{pricing.campingAddons.foodBasketExtraGuest}/extra)</span>
-                    {!pricing.campingAddons.foodBasketEnabled && <span class="ml-1 rounded-full bg-amber-100 text-amber-800 text-[10px] uppercase px-2 py-0.5">Coming soon</span>}
+                  <p class="font-display font-bold text-sm text-[#141613]">Comfort pack · <span class="font-mono text-[#7D6E23]">£{pricing.campingAddons.comfortPack}/guest</span></p>
+                  <p class="text-xs text-[#57534E] mt-0.5">Yours to keep: padded eye mask, earplugs, body wipes &amp; head torch.</p>
+                </div>
+              </label>
+
+              <label class={`addon-tile rounded-xl border border-[#E5E2D8] p-4 flex items-start gap-3 sm:col-span-2 transition ${pricing.campingAddons.foodBasketEnabled ? 'cursor-pointer bg-white hover:border-[#7D6E23]' : 'opacity-65 bg-[#F5F3EC]'}`}>
+                <input type="checkbox" data-addon="food_basket" class="mt-1 accent-[#141613] w-4 h-4 shrink-0" disabled={!pricing.campingAddons.foodBasketEnabled} />
+                <div>
+                  <p class="font-display font-bold text-sm text-[#141613]">
+                    Food basket · <span class="font-mono text-[#7D6E23]">£{pricing.campingAddons.foodBasketBaseForTwo} for 2 (+£{pricing.campingAddons.foodBasketExtraGuest}/extra)</span>
+                    {!pricing.campingAddons.foodBasketEnabled && <span class="ml-1.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] uppercase px-2 py-0.5">Coming soon</span>}
                   </p>
-                  <p class="text-xs text-stone-500">No-cook ambient shop-bought breakfast &amp; snacks (pastries, oatcakes, jam, fruit, granola bars, shortbread/tablet, juice, cold drinks &amp; water).</p>
-                </div>
-              </label>
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="movie_night" class="mt-1" />
-                <div>
-                  <p class="font-bold text-sm">Movie night · <span class="text-[#7D6E23]">£{pricing.campingAddons.movieNight}/tent</span></p>
-                  <p class="text-xs text-stone-500">Projector mount, screen, Bluetooth speaker, power station, set-up &amp; pack-down. Stream from your phone.</p>
+                  <p class="text-xs text-[#57534E] mt-0.5">No-cook ambient shop-bought breakfast &amp; snacks (pastries, oatcakes, jam, fruit, granola bars, shortbread/tablet, juice, cold drinks &amp; water).</p>
                 </div>
               </label>
             </div>
 
             <div id="party-addons" class="hidden grid sm:grid-cols-3 gap-3">
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="party_movie" class="mt-1" />
+              <label class="addon-tile cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 flex items-start gap-3 hover:border-[#7D6E23]">
+                <input type="checkbox" data-addon="party_movie" class="mt-1 accent-[#141613]" />
                 <div>
-                  <p class="font-bold text-sm">Movie night · <span class="text-[#7D6E23]">£{pricing.campingAddons.movieNight}/party</span></p>
-                  <p class="text-xs text-stone-500">Projector, screen, speaker &amp; power station (once per party).</p>
+                  <p class="font-display font-bold text-sm text-[#141613]">Movie night · <span class="font-mono text-[#7D6E23]">£{pricing.campingAddons.movieNight}/party</span></p>
+                  <p class="text-xs text-[#57534E]">Projector, screen, speaker &amp; power station (once per party).</p>
                 </div>
               </label>
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="party_pack" class="mt-1" />
+              <label class="addon-tile cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 flex items-start gap-3 hover:border-[#7D6E23]">
+                <input type="checkbox" data-addon="party_pack" class="mt-1 accent-[#141613]" />
                 <div>
-                  <p class="font-bold text-sm">Party pack · <span class="text-[#7D6E23]">£{pricing.partyAddons.partyPackPerChild}/child</span></p>
-                  <p class="text-xs text-stone-500">Banner, fairy lights &amp; glow stick/torch per child.</p>
+                  <p class="font-display font-bold text-sm text-[#141613]">Party pack · <span class="font-mono text-[#7D6E23]">£{pricing.partyAddons.partyPackPerChild}/child</span></p>
+                  <p class="text-xs text-[#57534E]">Banner, fairy lights &amp; glow stick/torch per child.</p>
                 </div>
               </label>
-              <label class="cursor-pointer rounded-2xl border border-stone-200 p-4 flex items-start gap-3 hover:border-[#7D6E23]">
-                <input type="checkbox" data-addon="midnight_feast" class="mt-1" />
+              <label class="addon-tile cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 flex items-start gap-3 hover:border-[#7D6E23]">
+                <input type="checkbox" data-addon="midnight_feast" class="mt-1 accent-[#141613]" />
                 <div>
-                  <p class="font-bold text-sm">Midnight feast box · <span class="text-[#7D6E23]">£{pricing.partyAddons.midnightFeastPerChild}/child</span></p>
-                  <p class="text-xs text-stone-500">Shop-bought treats (tell us any allergies below).</p>
+                  <p class="font-display font-bold text-sm text-[#141613]">Midnight feast box · <span class="font-mono text-[#7D6E23]">£{pricing.partyAddons.midnightFeastPerChild}/child</span></p>
+                  <p class="text-xs text-[#57534E]">Shop-bought treats (tell us any allergies below).</p>
                 </div>
               </label>
             </div>
           </div>
 
           <!-- Step 4: Delivery & Travel -->
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm space-y-4">
-            <div>
-              <p class="text-xs font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 4</p>
-              <h2 class="font-display text-xl font-black text-[#111111]">Delivery or self-collect</h2>
+          <div id="step-4" class="light-card rounded-xl p-6 space-y-4 scroll-mt-24">
+            <div class="pb-3 border-b border-[#E5E2D8]">
+              <p class="text-[11px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 04 · Fulfillment &amp; Travel</p>
+              <h2 class="font-display text-xl font-black text-[#141613]">Delivery or self-collect</h2>
             </div>
 
-            <div class="grid sm:grid-cols-2 gap-3">
-              <label class="fulfillment-opt cursor-pointer rounded-2xl border-2 border-[#111111] bg-[#FAF7EE] p-4 block">
+            <div class="grid sm:grid-cols-2 gap-3.5">
+              <label class="fulfillment-opt cursor-pointer rounded-xl border-2 border-[#141613] bg-[#FDFBF7] p-4 block transition hover:border-[#7D6E23]">
                 <input type="radio" name="fulfillment" value="deluxe" checked class="sr-only" />
-                <p class="font-display font-black">Delivered &amp; pitched</p>
-                <p class="text-xs text-stone-600 mt-1">Delivery, pitching &amp; pack-down included. Travel at cost from our nearest base.</p>
+                <div class="flex items-center justify-between mb-1">
+                  <p class="font-display font-black text-[#141613]">Delivered &amp; pitched</p>
+                  <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#F7BA1E] text-[#111111]">DONE FOR YOU</span>
+                </div>
+                <p class="text-xs text-[#57534E] mt-1 leading-relaxed">Delivery, pitching &amp; pack-down included. Travel at cost from our nearest base.</p>
               </label>
-              <label class="fulfillment-opt cursor-pointer rounded-2xl border border-stone-200 bg-white p-4 block">
+
+              <label class="fulfillment-opt cursor-pointer rounded-xl border border-[#E5E2D8] bg-white p-4 block transition hover:border-[#7D6E23]">
                 <input type="radio" name="fulfillment" value="diy" class="sr-only" />
-                <p class="font-display font-black">Self-collect (£{pricing.selfCollect.discountFirstNight} off 1st night)</p>
-                <p class="text-xs text-stone-600 mt-1">1-night minimum. Collect from Falkirk or Perthshire.</p>
+                <div class="flex items-center justify-between mb-1">
+                  <p class="font-display font-black text-[#141613]">Self-collect</p>
+                  <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#1B5E20]/10 text-[#1B5E20]">£{pricing.selfCollect.discountFirstNight} OFF 1ST NIGHT</span>
+                </div>
+                <p class="text-xs text-[#57534E] mt-1 leading-relaxed">1-night minimum. Collect from Falkirk or Perthshire.</p>
               </label>
             </div>
 
-            <div id="travel-box" class="rounded-2xl bg-[#FAF7EE] border border-[#7D6E23]/20 p-4 space-y-3">
-              <div class="flex flex-wrap gap-2 items-end">
-                <label class="flex-1 min-w-[180px]">
-                  <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Pitch postcode</span>
-                  <input id="postcode-input" type="text" placeholder="e.g. FK8 3UQ" class="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm uppercase font-mono" />
+            <div id="travel-box" class="rounded-xl bg-[#F5F3EC] border border-[#7D6E23]/25 p-4 space-y-3">
+              <div class="flex flex-wrap gap-2.5 items-end">
+                <label class="flex-1 min-w-[200px]">
+                  <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1">Pitch postcode</span>
+                  <input id="postcode-input" type="text" placeholder="e.g. FK8 3UQ or PH49 4HX" class="w-full rounded-lg border border-[#D6D3CB] bg-white px-3.5 py-2.5 text-sm uppercase font-mono font-semibold focus:outline-none focus:border-[#141613]" />
                 </label>
-                <button type="button" id="calc-travel-btn" class="rounded-full bg-[#111111] text-white text-xs font-bold uppercase tracking-wider px-5 py-2.5">Calculate travel</button>
+                <button type="button" id="calc-travel-btn" class="btn-peat text-xs px-5 py-3 cursor-pointer">
+                  Calculate travel
+                </button>
               </div>
-              <p id="travel-result" class="text-xs text-stone-700 font-medium"></p>
-              <details class="text-xs text-stone-500">
-                <summary class="cursor-pointer underline font-semibold">Why travel is charged</summary>
-                <p class="mt-1">We charge travel at cost, no markup — calculated from our nearest base (Falkirk or Perthshire) for both return trips (set-up and collection). Delivery, pitching and pack-down are included in your tent price.</p>
+              <p id="travel-result" class="text-xs text-[#141613] font-semibold"></p>
+              <details class="text-xs text-[#57534E]">
+                <summary class="cursor-pointer underline font-semibold hover:text-[#141613]">Why travel is charged</summary>
+                <p class="mt-1.5 leading-relaxed">We charge travel at cost, no markup — calculated from our nearest base (Falkirk or Perthshire) for both return trips (set-up and collection). Delivery, pitching and pack-down are included in your tent price.</p>
               </details>
             </div>
 
-            <div id="self-collect-box" class="hidden rounded-2xl bg-stone-50 border border-stone-200 p-4">
+            <div id="self-collect-box" class="hidden rounded-xl bg-[#F5F3EC] border border-[#E5E2D8] p-4">
               <label class="block">
-                <span class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1">Collection base</span>
-                <select id="self-collect-base" class="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold">
+                <span class="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#57534E] mb-1.5">Collection base</span>
+                <select id="self-collect-base" class="rounded-lg border border-[#D6D3CB] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#141613]">
                   {activeBases.map((b) => <option value={b.name}>{b.name} base</option>)}
                 </select>
               </label>
@@ -245,76 +368,106 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
           </div>
 
           <!-- Step 5: Dietary / Allergies -->
-          <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm space-y-3">
+          <div class="light-card rounded-xl p-6 space-y-3">
             <div>
-              <p class="text-xs font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 5</p>
-              <h2 class="font-display text-xl font-black text-[#111111]">Dietary needs or allergies</h2>
-              <p class="text-xs text-stone-500">Every paid stay includes welcome treats (Oir minis &amp; Tunnock's). Let us know any allergies, swaps, or if you'd prefer no treats.</p>
+              <p class="text-[11px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Step 05 · Welcome Treats</p>
+              <h2 class="font-display text-xl font-black text-[#141613]">Dietary needs or allergies</h2>
+              <p class="text-xs text-[#57534E] mt-0.5">Every paid stay includes welcome treats (Oir minis &amp; Tunnock's). Let us know any allergies, swaps, or if you'd prefer no treats.</p>
             </div>
-            <input id="dietary-input" type="text" maxlength="300" placeholder="e.g. Nut allergy, gluten-free, or no treats please" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
+            <input id="dietary-input" type="text" maxlength="300" placeholder="e.g. Nut allergy, gluten-free, or no treats please" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#141613]" />
           </div>
         </div>
 
-        <!-- Sticky Summary -->
-        <aside class="bg-white rounded-3xl border border-stone-200 p-6 shadow-md lg:sticky lg:top-24 space-y-4">
-          <div class="border-b border-stone-200 pb-3">
-            <p class="text-xs font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Your stay</p>
-            <h2 class="font-display text-2xl font-black text-[#111111]" id="sum-tent">5M Bell Tent</h2>
-            <p class="text-xs text-stone-500" id="sum-meta">2 nights · 2 guests</p>
+        <!-- Light Elevated Sticky Live Stay Summary (Right Column) -->
+        <aside class="bg-white rounded-xl border border-[#D6D3CB] shadow-xl lg:sticky lg:top-24 overflow-hidden">
+          <!-- Subtle Crisp Top Header Strip -->
+          <div class="bg-[#FDFBF7] border-b border-[#E5E2D8] px-6 py-5">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <p class="text-[10.5px] font-mono uppercase tracking-widest text-[#7D6E23] font-bold">Your Live Quote</p>
+              <span id="sum-eb-pill" class="hidden font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#1B5E20]/10 text-[#1B5E20] border border-[#1B5E20]/25">
+                15% EARLY BIRD
+              </span>
+            </div>
+            <h2 class="font-display text-2xl font-black text-[#141613]" id="sum-tent">5M Bell Tent</h2>
+            <p class="font-mono text-xs text-[#57534E] mt-0.5" id="sum-meta">2 nights · 2 guests</p>
           </div>
 
-          <dl class="space-y-2 text-sm">
-            <div class="flex justify-between"><dt class="text-stone-600">Tent hire</dt><dd class="font-bold" id="sum-tent-price">£188</dd></div>
-            <div class="flex justify-between hidden text-emerald-700" id="sum-eb-row"><dt>Early bird (tent only)</dt><dd class="font-bold" id="sum-eb">−£0</dd></div>
-            <div class="flex justify-between"><dt class="text-stone-600" id="sum-bedding-label">Tent only</dt><dd class="font-bold" id="sum-bedding-price">£0</dd></div>
-            <div class="flex justify-between hidden" id="sum-cold-row"><dt class="text-stone-600" id="sum-cold-label">Cold-night beds</dt><dd class="font-bold" id="sum-cold-price">£0</dd></div>
-            <div class="flex justify-between hidden" id="sum-addons-row"><dt class="text-stone-600">Add-ons</dt><dd class="font-bold" id="sum-addons-price">£0</dd></div>
-            <div class="flex justify-between"><dt class="text-stone-600" id="sum-travel-label">Travel</dt><dd class="font-bold" id="sum-travel-price">Enter postcode</dd></div>
-          </dl>
+          <div class="p-6 space-y-5">
+            <dl class="space-y-2.5 text-sm">
+              <div class="flex justify-between gap-3"><dt class="text-[#57534E]">Tent hire</dt><dd class="font-mono font-bold text-[#141613]" id="sum-tent-price">£188</dd></div>
+              <div class="flex justify-between gap-3 hidden text-[#1B5E20]" id="sum-eb-row"><dt class="font-medium">Early bird (tent only)</dt><dd class="font-mono font-bold" id="sum-eb">−£0</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-[#57534E]" id="sum-bedding-label">Tent only</dt><dd class="font-mono font-bold text-[#141613]" id="sum-bedding-price">£0</dd></div>
+              <div class="flex justify-between gap-3 hidden" id="sum-cold-row"><dt class="text-[#57534E]" id="sum-cold-label">Cold-night beds</dt><dd class="font-mono font-bold text-[#141613]" id="sum-cold-price">£0</dd></div>
+              <div class="flex justify-between gap-3 hidden" id="sum-addons-row"><dt class="text-[#57534E]">Add-ons</dt><dd class="font-mono font-bold text-[#141613]" id="sum-addons-price">£0</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-[#57534E]" id="sum-travel-label">Travel</dt><dd class="font-mono font-bold text-[#141613]" id="sum-travel-price">Enter postcode</dd></div>
+            </dl>
 
-          <div class="border-t border-stone-200 pt-3 flex justify-between items-baseline">
-            <span class="font-display font-black text-lg">Total stay</span>
-            <span class="font-display font-black text-2xl text-[#111111]" id="sum-total">£188</span>
+            <div class="border-t border-[#E5E2D8] pt-4 flex justify-between items-baseline">
+              <div>
+                <span class="font-display font-black text-lg text-[#141613] block leading-none">Total stay</span>
+                <span class="font-mono text-[10px] text-[#78716C]" id="sum-per-person">Oir minis, rugs &amp; lights included</span>
+              </div>
+              <span class="font-display font-black text-3xl text-[#141613]" id="sum-total">£188</span>
+            </div>
+
+            <!-- Confidence Callout right beside Reserve CTA -->
+            <div class="rounded-lg bg-[#F5F3EC] border border-[#E5E2D8] p-3.5 space-y-2 text-xs">
+              <div class="flex items-start gap-2.5 text-[#141613]">
+                <i class="fa-solid fa-shield-halved text-[#7D6E23] mt-0.5 shrink-0"></i>
+                <p class="leading-snug"><strong>Weather Guarantee + Fix-It-Fast:</strong> Met Office Amber/Red warning = free reschedule or full refund.</p>
+              </div>
+              <p class="text-[11px] text-[#57534E] leading-relaxed pl-6">
+                <strong>Card hold:</strong> £{pricing.depositHold.amount} refundable hold placed shortly before your stay (not charged today). {pricing.depositHold.note}
+              </p>
+            </div>
+
+            <button type="button" id="open-checkout-btn" class="btn-expedition w-full py-4 text-xs cursor-pointer shadow-md">
+              <span>Reserve dates &amp; pay</span>
+              <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </button>
+            <p id="config-error" class="text-xs text-red-700 font-semibold hidden"></p>
           </div>
-
-          <p class="text-xs text-stone-500 leading-relaxed">
-            <strong>Card hold:</strong> £{pricing.depositHold.amount} refundable hold placed shortly before your stay (not charged today). {pricing.depositHold.note}
-          </p>
-
-          <button type="button" id="open-checkout-btn" class="w-full rounded-full bg-[#111111] hover:bg-[#7D6E23] text-white font-bold text-xs uppercase tracking-widest py-4 transition">
-            Reserve dates &amp; pay
-          </button>
-          <p id="config-error" class="text-xs text-red-700 font-semibold hidden"></p>
         </aside>
       </div>
     </div>
   </section>
 
+  <!-- #12 Sticky Mobile Summary Dock (Synced Live with Configurator Total) -->
+  <div class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xl border-t border-[#D6D3CB] shadow-2xl px-4 py-3 flex items-center justify-between gap-3">
+    <div class="min-w-0">
+      <div class="font-mono text-[10px] uppercase tracking-wider text-[#7D6E23] font-bold truncate" id="mob-sum-meta">2 nights · 2 guests</div>
+      <div class="font-display font-black text-xl text-[#141613] leading-tight" id="mob-sum-total">£188</div>
+    </div>
+    <button type="button" id="mob-open-checkout-btn" class="btn-expedition px-5 py-3 text-xs shrink-0 cursor-pointer">
+      <span>Reserve &rarr;</span>
+    </button>
+  </div>
+
   <!-- Checkout Modal -->
   <div id="checkout-modal" data-stripe-pk={publishableKey} class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-6 md:p-8 shadow-2xl space-y-5 my-8">
-      <div class="flex justify-between items-center border-b border-stone-200 pb-3">
-        <h3 id="modal-heading" class="font-display text-2xl font-black">Your details</h3>
-        <button type="button" id="close-modal-btn" class="text-stone-400 hover:text-[#111111] text-xl font-bold">&times;</button>
+    <div class="bg-white border border-[#E5E2D8] rounded-xl max-w-xl w-full p-6 md:p-8 shadow-2xl space-y-5 my-8">
+      <div class="flex justify-between items-center border-b border-[#E5E2D8] pb-3">
+        <h3 id="modal-heading" class="font-display text-2xl font-black text-[#141613]">Your details</h3>
+        <button type="button" id="close-modal-btn" class="w-8 h-8 rounded-md border border-[#E5E2D8] text-stone-500 hover:text-[#141613] text-lg font-bold flex items-center justify-center cursor-pointer">&times;</button>
       </div>
 
       <div id="modal-step-details" class="space-y-3 text-sm">
-        <input id="cust-name" type="text" placeholder="Full name *" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
-        <input id="cust-email" type="email" placeholder="Email address *" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
-        <input id="cust-phone" type="tel" placeholder="Phone number *" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
-        <input id="cust-campsite" type="text" placeholder="Campsite or pitch location *" required class="w-full rounded-xl border border-stone-300 px-3 py-2.5" />
-        <input id="cust-referral" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Friend's referral code (optional)" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 uppercase" />
-        <textarea id="cust-requests" rows="2" placeholder="Any other notes (optional)" class="w-full rounded-xl border border-stone-300 px-3 py-2.5"></textarea>
+        <input id="cust-name" type="text" placeholder="Full name *" required class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613]" />
+        <input id="cust-email" type="email" placeholder="Email address *" required class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613]" />
+        <input id="cust-phone" type="tel" placeholder="Phone number *" required class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613]" />
+        <input id="cust-campsite" type="text" placeholder="Campsite or pitch location *" required class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613]" />
+        <input id="cust-referral" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Friend's referral code (optional)" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 uppercase focus:outline-none focus:border-[#141613]" />
+        <textarea id="cust-requests" rows="2" placeholder="Any other notes (optional)" class="w-full rounded-lg border border-[#D6D3CB] bg-[#FDFBF7] px-3.5 py-2.5 focus:outline-none focus:border-[#141613]"></textarea>
         <p id="modal-error" class="text-xs text-red-700 font-semibold hidden"></p>
-        <button type="button" id="proceed-payment-btn" class="w-full rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest py-3.5">
-          Continue to secure payment
+        <button type="button" id="proceed-payment-btn" class="btn-expedition w-full py-3.5 text-xs cursor-pointer">
+          Continue to secure payment &rarr;
         </button>
       </div>
 
       <div id="modal-step-payment" class="hidden space-y-4">
-        <p id="stripe-loading" class="text-sm text-stone-500 text-center py-8">Loading Stripe Checkout…</p>
+        <p id="stripe-loading" class="text-sm text-[#57534E] text-center py-8">Loading Stripe Checkout…</p>
         <div id="stripe-embedded-checkout"></div>
-        <p id="stripe-placeholder-notice" class="hidden text-xs text-amber-800 bg-amber-50 p-4 rounded-xl">
+        <p id="stripe-placeholder-notice" class="hidden text-xs text-amber-800 bg-amber-50 p-4 rounded-lg border border-amber-200">
           Stripe test key is not configured in this local environment.
         </p>
       </div>
@@ -326,14 +479,21 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
 
 <script define:vars={{ pricing }}>
   const params = new URLSearchParams(window.location.search);
+  const urlMode = params.get('mode') === 'party' ? 'party' : 'camping';
+  const urlFulfillment = params.get('fulfillment') === 'diy' ? 'diy' : 'deluxe';
+  const urlGuests = Number(params.get('guests'));
+  const urlCampsite = params.get('campsite') || params.get('location') || '';
+  const urlCheckin = params.get('checkin') || '';
+  const urlCheckout = params.get('checkout') || '';
+
   const state = {
-    mode: params.get('mode') === 'party' ? 'party' : 'camping',
-    guests: 2,
-    tentSize: '5M',
+    mode: urlMode,
+    guests: Number.isFinite(urlGuests) && urlGuests >= 1 ? Math.min(urlMode === 'party' ? 12 : 8, Math.floor(urlGuests)) : 2,
+    tentSize: (Number.isFinite(urlGuests) && urlGuests >= 5) ? '6M' : '5M',
     nights: 2,
     bedding: 'none',
     coldNightBeds: 0,
-    fulfillment: 'deluxe',
+    fulfillment: urlFulfillment,
     addons: {},
     travel: null,
   };
@@ -342,14 +502,52 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
   const checkinEl = document.getElementById('checkin-date');
   const checkoutEl = document.getElementById('checkout-date');
-  checkinEl.value = addDays(today, 14);
-  checkoutEl.value = addDays(today, 16);
-  if (params.get('location')) document.getElementById('cust-campsite').value = params.get('location');
+  const guestsEl = document.getElementById('guests-input');
+
+  const isIsoDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+  checkinEl.value = isIsoDate(urlCheckin) ? urlCheckin : addDays(today, 14);
+  checkoutEl.value = isIsoDate(urlCheckout) ? urlCheckout : addDays(new Date(checkinEl.value), 2);
+  guestsEl.value = String(state.guests);
+
+  if (urlCampsite) {
+    document.getElementById('cust-campsite').value = urlCampsite;
+  }
+
+  // Hydrate fulfillment radio if passed via query string (e.g. ?fulfillment=diy)
+  const fulfRadio = document.querySelector(`input[name="fulfillment"][value="${state.fulfillment}"]`);
+  if (fulfRadio) fulfRadio.checked = true;
+  document.getElementById('travel-box').classList.toggle('hidden', state.fulfillment === 'diy');
+  document.getElementById('self-collect-box').classList.toggle('hidden', state.fulfillment !== 'diy');
+
+  // Show subtle prefill notice when user arrived from TripSearchBar or Campsites Atlas
+  if (urlCampsite || params.get('fulfillment') || params.get('checkin') || params.get('guests')) {
+    const bits = [];
+    if (urlCampsite) bits.push(urlCampsite);
+    if (state.fulfillment === 'diy') bits.push('DIY Self-Collect (£40 off)');
+    if (isIsoDate(urlCheckin) && isIsoDate(urlCheckout)) bits.push(`${urlCheckin} → ${urlCheckout}`);
+    if (Number.isFinite(urlGuests) && urlGuests >= 1) bits.push(`${state.guests} ${state.mode === 'party' ? 'children' : 'guests'}`);
+    if (bits.length > 0) {
+      document.getElementById('prefill-banner-text').textContent = `Pre-filled from your selection: ${bits.join(' · ')}`;
+      document.getElementById('prefill-banner').classList.remove('hidden');
+    }
+  }
+
+  function styleFulfillmentCards() {
+    document.querySelectorAll('.fulfillment-opt').forEach((el) => {
+      const checked = el.querySelector('input').checked;
+      el.classList.toggle('border-2', checked);
+      el.classList.toggle('border-[#141613]', checked);
+      el.classList.toggle('bg-[#FDFBF7]', checked);
+      el.classList.toggle('border', !checked);
+      el.classList.toggle('border-[#E5E2D8]', !checked);
+      el.classList.toggle('bg-white', !checked);
+    });
+  }
 
   function updateModeUi() {
     document.querySelectorAll('.mode-btn').forEach((btn) => {
       const active = btn.dataset.mode === state.mode;
-      btn.className = `mode-btn rounded-full px-4 py-2 ${active ? 'bg-[#111111] text-white' : 'text-stone-600'}`;
+      btn.className = `mode-btn rounded-md px-4 py-2 transition cursor-pointer ${active ? 'bg-[#141613] text-[#F7BA1E]' : 'text-[#57534E] hover:text-[#141613]'}`;
     });
     document.getElementById('camping-addons').classList.toggle('hidden', state.mode === 'party');
     document.getElementById('party-addons').classList.toggle('hidden', state.mode !== 'party');
@@ -390,12 +588,26 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     document.querySelectorAll('.tent-card').forEach((card) => {
       const sz = card.dataset.tent;
       const allowed = sz === '5M' ? allow5 : allow6;
+      const selected = sz === state.tentSize;
       card.disabled = !allowed;
-      card.classList.toggle('opacity-40', !allowed);
-      card.classList.toggle('border-2', sz === state.tentSize);
-      card.classList.toggle('border-[#111111]', sz === state.tentSize);
-      card.classList.toggle('bg-[#FAF7EE]', sz === state.tentSize);
+      card.classList.toggle('opacity-45', !allowed);
+      card.classList.toggle('border-2', selected);
+      card.classList.toggle('border-[#141613]', selected);
+      card.classList.toggle('bg-[#FDFBF7]', selected);
+      card.classList.toggle('border', !selected);
+      card.classList.toggle('border-[#E5E2D8]', !selected);
+      card.classList.toggle('bg-white', !selected);
+      const pill = card.querySelector(`[data-tent-pill="${sz}"]`);
+      if (pill) pill.classList.toggle('hidden', !selected);
     });
+
+    // Live per-person hint on 5M & 6M cards
+    const fiveFirst = state.fulfillment === 'diy' ? Math.max(0, pricing.tents.fiveM.firstNight - pricing.selfCollect.discountFirstNight) : pricing.tents.fiveM.firstNight;
+    const sixFirst = state.fulfillment === 'diy' ? Math.max(0, pricing.tents.sixM.firstNight - pricing.selfCollect.discountFirstNight) : pricing.tents.sixM.firstNight;
+    const pp5 = document.getElementById('tent-5m-pp');
+    const pp6 = document.getElementById('tent-6m-pp');
+    if (pp5) pp5.textContent = allow5 ? `~£${(fiveFirst / state.guests).toFixed(2)}/person · 1st night` : 'Max 4 guests for camping (use 6M)';
+    if (pp6) pp6.textContent = allow6 ? `~£${(sixFirst / state.guests).toFixed(2)}/person · 1st night` : 'Available for groups of 5+ guests';
 
     // Cold-night suggestion (Mar-Apr, Sep-Oct)
     const m = Number((checkinEl.value || '').slice(5, 7));
@@ -406,14 +618,14 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     const madeUpLabel = document.getElementById('madeup-label');
     if (state.fulfillment === 'diy') {
       madeUpInput.disabled = true;
-      madeUpLabel.classList.add('opacity-40');
+      madeUpLabel.classList.add('opacity-45');
       if (state.bedding === 'made_up') {
         state.bedding = 'camp_bed';
         document.querySelector('input[name="bedding"][value="camp_bed"]').checked = true;
       }
     } else {
       madeUpInput.disabled = false;
-      madeUpLabel.classList.remove('opacity-40');
+      madeUpLabel.classList.remove('opacity-45');
     }
 
     const rates = state.tentSize === '6M' ? pricing.tents.sixM : pricing.tents.fiveM;
@@ -452,11 +664,14 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
 
     const travelFee = state.fulfillment === 'diy' ? 0 : (state.travel?.fee || 0);
     const total = Math.round((tentAfterEb + bedPrice + coldPrice + addonsTotal + travelFee) * 100) / 100;
+    const formattedTotal = `£${total.toFixed(2).replace(/\.00$/, '')}`;
+    const metaText = `${state.nights} ${state.nights === 1 ? 'night' : 'nights'} · ${state.guests} ${state.mode === 'party' ? 'children' : 'guests'}`;
 
     document.getElementById('sum-tent').textContent = `${state.tentSize} Bell Tent`;
-    document.getElementById('sum-meta').textContent = `${state.nights} ${state.nights === 1 ? 'night' : 'nights'} · ${state.guests} ${state.mode === 'party' ? 'children' : 'guests'}`;
+    document.getElementById('sum-meta').textContent = metaText;
     document.getElementById('sum-tent-price').textContent = `£${baseTent.toFixed(0)}`;
     document.getElementById('sum-eb-row').classList.toggle('hidden', ebSaving <= 0);
+    document.getElementById('sum-eb-pill')?.classList.toggle('hidden', ebSaving <= 0);
     document.getElementById('sum-eb').textContent = `−£${ebSaving.toFixed(2)}`;
     document.getElementById('sum-bedding-label').textContent = bedLabel;
     document.getElementById('sum-bedding-price').textContent = `£${bedPrice}`;
@@ -472,47 +687,65 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
         : state.travel
           ? (state.travel.islandOrRemote ? 'On request' : `£${state.travel.fee}`)
           : 'Enter postcode';
-    document.getElementById('sum-total').textContent = `£${total.toFixed(2).replace(/\.00$/, '')}`;
+    document.getElementById('sum-total').textContent = formattedTotal;
+
+    const mobTotal = document.getElementById('mob-sum-total');
+    const mobMeta = document.getElementById('mob-sum-meta');
+    if (mobTotal) mobTotal.textContent = formattedTotal;
+    if (mobMeta) mobMeta.textContent = `${state.tentSize} · ${metaText}`;
   }
 
   document.querySelectorAll('.mode-btn').forEach((btn) => btn.addEventListener('click', () => {
     state.mode = btn.dataset.mode;
     state.addons = {};
-    document.querySelectorAll('input[data-addon]').forEach((i) => (i.checked = false));
+    document.querySelectorAll('input[data-addon]').forEach((i) => {
+      i.checked = false;
+      i.closest('.addon-tile')?.classList.remove('border-[#141613]', 'ring-1', 'ring-[#141613]', 'bg-[#FDFBF7]');
+    });
     updateModeUi();
     recalc();
   }));
+
   document.querySelectorAll('.tent-card').forEach((card) => card.addEventListener('click', () => {
     if (card.disabled) return;
     state.tentSize = card.dataset.tent;
     recalc();
   }));
+
   document.querySelectorAll('input[name="bedding"]').forEach((r) => r.addEventListener('change', () => {
     state.bedding = r.value;
     document.querySelectorAll('.bedding-opt').forEach((el) => {
       const checked = el.querySelector('input').checked;
       el.classList.toggle('border-2', checked);
-      el.classList.toggle('border-[#111111]', checked);
-      el.classList.toggle('bg-[#FAF7EE]', checked);
+      el.classList.toggle('border-[#141613]', checked);
+      el.classList.toggle('bg-[#FDFBF7]', checked);
+      el.classList.toggle('border', !checked);
+      el.classList.toggle('border-[#E5E2D8]', !checked);
+      el.classList.toggle('bg-white', !checked);
     });
     recalc();
   }));
+
   document.querySelectorAll('input[name="fulfillment"]').forEach((r) => r.addEventListener('change', () => {
     state.fulfillment = r.value;
     document.getElementById('travel-box').classList.toggle('hidden', state.fulfillment === 'diy');
     document.getElementById('self-collect-box').classList.toggle('hidden', state.fulfillment !== 'diy');
-    document.querySelectorAll('.fulfillment-opt').forEach((el) => {
-      const checked = el.querySelector('input').checked;
-      el.classList.toggle('border-2', checked);
-      el.classList.toggle('border-[#111111]', checked);
-      el.classList.toggle('bg-[#FAF7EE]', checked);
-    });
+    styleFulfillmentCards();
     recalc();
   }));
+
   document.querySelectorAll('input[data-addon]').forEach((box) => box.addEventListener('change', () => {
     state.addons[box.dataset.addon] = box.checked;
+    const tile = box.closest('.addon-tile');
+    if (tile) {
+      tile.classList.toggle('border-[#141613]', box.checked);
+      tile.classList.toggle('ring-1', box.checked);
+      tile.classList.toggle('ring-[#141613]', box.checked);
+      tile.classList.toggle('bg-[#FDFBF7]', box.checked);
+    }
     recalc();
   }));
+
   ['guests-input', 'checkin-date', 'checkout-date', 'cold-night-beds'].forEach((id) =>
     document.getElementById(id).addEventListener('input', recalc),
   );
@@ -535,11 +768,12 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
   });
 
   const modal = document.getElementById('checkout-modal');
-  document.getElementById('open-checkout-btn').addEventListener('click', () => {
+  const openCheckout = () => {
     const err = document.getElementById('config-error');
     if (state.fulfillment === 'deluxe' && !state.travel) {
       err.textContent = 'Enter your pitch postcode and click Calculate travel first (or choose Self-collect).';
       err.classList.remove('hidden');
+      document.getElementById('step-4')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     if (state.fulfillment === 'deluxe' && state.travel?.islandOrRemote) {
@@ -549,7 +783,10 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
     }
     err.classList.add('hidden');
     modal.classList.remove('hidden');
-  });
+  };
+
+  document.getElementById('open-checkout-btn').addEventListener('click', openCheckout);
+  document.getElementById('mob-open-checkout-btn')?.addEventListener('click', openCheckout);
   document.getElementById('close-modal-btn').addEventListener('click', () => modal.classList.add('hidden'));
 
   document.getElementById('proceed-payment-btn').addEventListener('click', async () => {
@@ -618,12 +855,13 @@ const activeBases = pricing.travel.bases.filter((b) => b.active);
       }
     } catch (e) {
       btn.disabled = false;
-      btn.textContent = 'Continue to secure payment';
+      btn.textContent = 'Continue to secure payment →';
       errEl.textContent = e.message || 'Payment error.';
       errEl.classList.remove('hidden');
     }
   });
 
+  styleFulfillmentCards();
   updateModeUi();
   recalc();
 </script>

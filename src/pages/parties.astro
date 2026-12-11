@@ -10,70 +10,110 @@ const p = await getPricingSettings();
   title="Kids Bell Tent Sleepover Parties | Perthshire, Falkirk & Central Scotland | The Cosy Canvas Co."
   description="Kids bell tent sleepover parties delivered and pitched in your garden across Perthshire, Falkirk, Stirlingshire, Edinburgh and Glasgow. 5M and 6M tents, 1-night minimum."
 >
-  <div class="bg-[#111111] text-white py-14 md:py-20 border-b border-stone-800">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">GARDEN SLEEPOVER PARTIES</span>
-      <h1 class="font-display text-3xl md:text-5xl font-black text-white">Kids Bell Tent Parties</h1>
-      <p class="text-stone-300 text-sm md:text-base mt-3 max-w-2xl leading-relaxed">
-        Delivered and pitched in your garden across Perthshire, Falkirk, Stirlingshire, Edinburgh and Glasgow. 1-night sleepovers with travel charged at cost from our nearest base.
-      </p>
-      <div class="mt-6">
-        <a href="/booking?mode=party" class="inline-block rounded-full bg-[#F7BA1E] text-[#111111] font-bold text-xs uppercase tracking-widest px-6 py-3.5 hover:bg-white transition">
-          Configure a kids party →
-        </a>
+  <!-- Dark Peat Contour Hero Banner -->
+  <section class="contour-peat-bg text-white py-12 md:py-16 border-b border-[#2A2E26] relative z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-7 space-y-4">
+        <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block font-bold">
+          GARDEN SLEEPOVER PARTIES · 1-NIGHT MINIMUM
+        </span>
+        <h1 class="font-display text-3xl sm:text-5xl font-black text-white tracking-tight">
+          Kids Bell Tent Parties
+        </h1>
+        <p class="text-[#C6C1B5] text-sm md:text-base max-w-2xl leading-relaxed">
+          Delivered and pitched in your garden across Perthshire, Falkirk, Stirlingshire, Edinburgh and Glasgow. 1-night sleepovers with travel charged at cost from our nearest base.
+        </p>
+        <div class="pt-2">
+          <a href="/booking?mode=party" class="btn-expedition text-xs px-7 py-3.5">
+            <span>Configure a kids party</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </a>
+        </div>
+      </div>
+      <div class="lg:col-span-5">
+        <div class="relative rounded-xl overflow-hidden border border-white/15 shadow-2xl h-56 sm:h-64">
+          <img src="/cosy_canvas_hero_cinema_lounge_night.jpg" alt="Bell tent cinema lounge glowing at night" class="w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#141613]/75 via-transparent to-transparent"></div>
+          <span class="absolute bottom-3 left-3 os-grid-badge-dark text-[10px] font-bold px-2.5 py-1 rounded">
+            UP TO 12 KIDS · GARDEN DELIVERED
+          </span>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <section class="py-14 bg-[#FAF7EE]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+  <!-- Main Content over Custom Brand Topographic Contour Canvas -->
+  <section class="py-14 md:py-20 bg-transparent relative z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
       <div class="grid md:grid-cols-2 gap-6">
-        <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm">
-          <div class="flex justify-between items-baseline mb-2">
-            <h2 class="font-display font-black text-2xl">5M Bell Tent</h2>
+        <div class="light-card rounded-xl p-6 sm:p-7 border-t-4 border-t-[#141613]">
+          <div class="flex justify-between items-baseline gap-3 mb-2">
+            <h2 class="font-display font-black text-2xl text-[#141613]">5M Bell Tent</h2>
             <span class="font-mono text-sm font-bold text-[#7D6E23]">£{p.tents.fiveM.firstNight} (1 night)</span>
           </div>
-          <p class="text-sm text-stone-600">Sleeps <strong>up to 8 kids</strong> for a garden sleepover. Delivery, pitching and pack-down included; travel at cost from our nearest base.</p>
+          <p class="text-sm text-[#57534E] leading-relaxed">
+            Sleeps <strong class="text-[#141613]">up to 8 kids</strong> for a garden sleepover. Delivery, pitching and pack-down included; travel at cost from our nearest base.
+          </p>
         </div>
-        <div class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm">
-          <div class="flex justify-between items-baseline mb-2">
-            <h2 class="font-display font-black text-2xl">6M Bell Tent</h2>
+
+        <div class="light-card rounded-xl p-6 sm:p-7 border-t-4 border-t-[#F7BA1E]">
+          <div class="flex justify-between items-baseline gap-3 mb-2">
+            <h2 class="font-display font-black text-2xl text-[#141613]">6M Bell Tent</h2>
             <span class="font-mono text-sm font-bold text-[#7D6E23]">£{p.tents.sixM.firstNight} (1 night)</span>
           </div>
-          <p class="text-sm text-stone-600">Sleeps <strong>up to 12 kids</strong> (for groups of 5+). Delivery, pitching and pack-down included; travel at cost from our nearest base.</p>
+          <p class="text-sm text-[#57534E] leading-relaxed">
+            Sleeps <strong class="text-[#141613]">up to 12 kids</strong> (for groups of 5+). Delivery, pitching and pack-down included; travel at cost from our nearest base.
+          </p>
         </div>
       </div>
 
       <div>
-        <h2 class="font-display text-2xl font-black text-[#111111] mb-4">Party add-ons</h2>
+        <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#7D6E23] block mb-1">SLEEPOVER EXTRAS</span>
+        <h2 class="font-display text-2xl sm:text-3xl font-black text-[#141613] mb-6">Party add-ons</h2>
         <div class="grid md:grid-cols-3 gap-6 text-sm">
-          <div class="bg-white rounded-3xl border border-stone-200 p-6">
-            <div class="flex justify-between items-baseline gap-2">
-              <h3 class="font-display font-black text-xl">Movie night</h3>
-              <span class="font-mono text-xs font-bold text-[#7D6E23] uppercase shrink-0">£{p.campingAddons.movieNight} per party</span>
+          <div class="light-card rounded-xl overflow-hidden flex flex-col">
+            <div class="relative h-36 bg-[#141613]">
+              <img src="/cosy_canvas_hero_cinema_lounge_night.jpg" alt="Movie night cinema under canvas" loading="lazy" class="w-full h-full object-cover" />
+              <span class="absolute bottom-2.5 right-2.5 font-mono text-[10.5px] font-bold px-2.5 py-1 rounded bg-[#F7BA1E] text-[#111111]">
+                £{p.campingAddons.movieNight} per party
+              </span>
             </div>
-            <p class="text-stone-600 mt-2">Charged once per party (covers everyone in the tent). Includes centre-pole projector mount, freestanding screen, Bluetooth speaker, portable power station, set-up and pack-down. Stream from your own phone.</p>
+            <div class="p-6 flex-1">
+              <h3 class="font-display font-black text-xl text-[#141613]">Movie night</h3>
+              <p class="text-[#57534E] mt-2 leading-relaxed">
+                Charged once per party (covers everyone in the tent). Includes centre-pole projector mount, freestanding screen, Bluetooth speaker, portable power station, set-up and pack-down. Stream from your own phone.
+              </p>
+            </div>
           </div>
-          <div class="bg-white rounded-3xl border border-stone-200 p-6">
-            <div class="flex justify-between items-baseline gap-2">
-              <h3 class="font-display font-black text-xl">Party pack</h3>
-              <span class="font-mono text-xs font-bold text-[#7D6E23] uppercase shrink-0">£{p.partyAddons.partyPackPerChild} per child</span>
+
+          <div class="light-card rounded-xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-baseline gap-2 mb-2">
+                <h3 class="font-display font-black text-xl text-[#141613]">Party pack</h3>
+                <span class="font-mono text-xs font-bold text-[#7D6E23] uppercase shrink-0">£{p.partyAddons.partyPackPerChild} / child</span>
+              </div>
+              <p class="text-[#57534E] mt-2 leading-relaxed">Banner, fairy lights, and a glow stick or torch for every child.</p>
             </div>
-            <p class="text-stone-600 mt-2">Banner, fairy lights, and a glow stick or torch for every child.</p>
+            <span class="mt-6 font-mono text-[10.5px] uppercase text-[#78716C] pt-3 border-t border-[#E5E2D8]">Per child · Ready on arrival</span>
           </div>
-          <div class="bg-white rounded-3xl border border-stone-200 p-6">
-            <div class="flex justify-between items-baseline gap-2">
-              <h3 class="font-display font-black text-xl">Midnight feast box</h3>
-              <span class="font-mono text-xs font-bold text-[#7D6E23] uppercase shrink-0">£{p.partyAddons.midnightFeastPerChild} per child</span>
+
+          <div class="light-card rounded-xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-baseline gap-2 mb-2">
+                <h3 class="font-display font-black text-xl text-[#141613]">Midnight feast box</h3>
+                <span class="font-mono text-xs font-bold text-[#7D6E23] uppercase shrink-0">£{p.partyAddons.midnightFeastPerChild} / child</span>
+              </div>
+              <p class="text-[#57534E] mt-2 leading-relaxed">Shop-bought sleepover treats — we ask about dietary needs and allergies at checkout.</p>
             </div>
-            <p class="text-stone-600 mt-2">Shop-bought sleepover treats — we ask about dietary needs and allergies at checkout.</p>
+            <span class="mt-6 font-mono text-[10.5px] uppercase text-[#78716C] pt-3 border-t border-[#E5E2D8]">Allergy-friendly options</span>
           </div>
         </div>
       </div>
 
-      <div class="text-center">
-        <a href="/booking?mode=party" class="inline-block rounded-full bg-[#111111] text-white font-bold text-xs uppercase tracking-widest px-8 py-4 hover:bg-[#7D6E23] transition">
-          Price &amp; book your party →
+      <div class="text-center pt-2">
+        <a href="/booking?mode=party" class="btn-peat text-xs px-8 py-4">
+          <span>Price &amp; book your party</span>
+          <i class="fa-solid fa-arrow-right text-[10px]"></i>
         </a>
       </div>
     </div>

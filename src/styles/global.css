@@ -4,18 +4,64 @@
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Highland Basecamp — Locked Brand Tokens */
+  --color-bg-canvas: #FDFBF7;
+  --color-bg-chalk: #F5F3EC;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-peat: #141613;
+  --color-bg-peat-elevated: #1C1F1A;
+  --color-border-subtle: #E5E2D8;
+  --color-border-dark: #2A2E26;
+  --color-text-primary: #111111;
+  --color-text-muted: #57534E;
+  --color-text-on-dark: #FDFBF7;
+  --color-text-on-dark-muted: #A8A29E;
+  --color-brand-olive: #7D6E23;
+  --color-brand-olive-deep: #4F571A;
+  --color-accent-gold: #F7BA1E;
+  --color-accent-gold-hover: #D4A51E;
+  --color-trust: #1B5E20;
+
+  --radius-control: 0.375rem;
+  --radius-panel: 0.5rem;
+  --radius-card: 0.625rem;
 }
 
-/* Force Contour Lines Background Pattern */
+/* Custom Brand Topographic Contour Surfaces */
 .contour-lines-bg-light {
-  background-color: #FDFBF7 !important;
-  background-image: linear-gradient(rgba(253, 251, 247, 0.78), rgba(253, 251, 247, 0.78)), url("/cosy_canvas_contour_bg.png") !important;
+  background-color: #F5F3EC !important;
+  background-image: linear-gradient(rgba(245, 243, 236, 0.72), rgba(245, 243, 236, 0.72)), url("/cosy_canvas_contour_bg.png") !important;
   background-size: auto, 750px 750px !important;
   background-repeat: repeat !important;
   background-attachment: fixed !important;
 }
 
-/* Cosy Studio — slightly muted contour (less bright than public site) */
+/* Deep Peat chapter surface with whisper-subtle topographic contour relief */
+.contour-peat-bg {
+  position: relative;
+  background-color: #141613;
+  overflow: hidden;
+}
+.contour-peat-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/cosy_canvas_contour_bg.png");
+  background-size: 720px 720px;
+  background-repeat: repeat;
+  opacity: 0.065;
+  filter: invert(1);
+  pointer-events: none;
+  z-index: 0;
+}
+.contour-peat-bg > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Cosy Studio — slightly muted contour (less bright than public site) — DO NOT MODIFY */
 .contour-lines-bg-studio {
   background-color: #EFEBE3 !important;
   background-image: linear-gradient(rgba(239, 235, 227, 0.88), rgba(232, 226, 214, 0.9)), url("/cosy_canvas_contour_bg.png") !important;
@@ -24,7 +70,7 @@
   background-attachment: fixed !important;
 }
 
-/* Cosy Studio — light ops desk surfaces */
+/* Cosy Studio — light ops desk surfaces — DO NOT MODIFY */
 .studio-panel {
   background: rgba(250, 247, 238, 0.92);
   border: 1px solid rgba(125, 110, 35, 0.18);
@@ -43,25 +89,87 @@
   border: 1px solid rgba(125, 110, 35, 0.2);
 }
 
+/* Highland Basecamp — Ordnance Survey & Architectural Utilities */
 .os-grid-badge {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   letter-spacing: 0.08em;
-  background: rgba(125, 110, 35, 0.08);
-  border: 1px dashed #7D6E23;
+  background: rgba(125, 110, 35, 0.09);
+  border: 1px solid rgba(125, 110, 35, 0.35);
   color: #4F571A;
 }
 
+.os-grid-badge-dark {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 0.08em;
+  background: rgba(20, 22, 19, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #F5F3EC;
+  backdrop-filter: blur(8px);
+}
+
 .light-card {
-  background: #FFFFFF;
-  border: 1px solid rgba(125, 110, 35, 0.12);
-  box-shadow: 0 4px 20px -2px rgba(17, 17, 17, 0.04);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #E5E2D8;
+  box-shadow: 0 6px 24px -6px rgba(20, 22, 19, 0.06);
+  backdrop-filter: blur(4px);
 }
 
 .light-card-interactive {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease, box-shadow 0.28s ease;
 }
 .light-card-interactive:hover {
   transform: translateY(-4px);
-  border-color: rgba(247, 186, 30, 0.6);
-  box-shadow: 0 12px 30px -4px rgba(125, 110, 35, 0.12);
+  border-color: rgba(247, 186, 30, 0.85);
+  box-shadow: 0 18px 36px -10px rgba(20, 22, 19, 0.14);
+}
+
+/* Primary Expedition Gold CTA */
+.btn-expedition {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: #F7BA1E;
+  color: #111111;
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-radius: 0.375rem;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.btn-expedition:hover {
+  background-color: #E3A714;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -6px rgba(247, 186, 30, 0.42);
+}
+
+/* Editorial Dark Peat CTA */
+.btn-peat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: #141613;
+  color: #FDFBF7;
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-radius: 0.375rem;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, color 0.2s ease;
+}
+.btn-peat:hover {
+  background-color: #242721;
+  color: #F7BA1E;
+  transform: translateY(-1px);
+}
+
+/* Hide scrollbars on horizontal mobile swipe rails */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

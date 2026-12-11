@@ -44,7 +44,7 @@ const group = RAT_RACE_TENT_META.group;
     { name: 'Rat Race', url: `${siteUrl}/events/rat-race` },
   ]}
 >
-  <div class="bg-[#111111] text-white py-10 md:py-14 border-b border-stone-800 relative z-30 overflow-hidden">
+  <div class="contour-peat-bg text-white py-12 md:py-16 border-b border-[#2A2E26] relative z-30 overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-center">
       <div>
         <a
@@ -59,33 +59,30 @@ const group = RAT_RACE_TENT_META.group;
         <span class="text-[#F7BA1E] font-mono text-xs uppercase tracking-widest block mb-2 font-bold">
           {RAT_RACE_PAYMENTS_ENABLED ? 'Event partner · bookable now' : 'Event partner · preview only'}
         </span>
-        <h1 class="font-display text-3xl md:text-5xl font-black text-white leading-tight">
+        <h1 class="font-display text-3xl sm:text-5xl font-black text-white leading-tight tracking-tight">
           Rat Race Coast to Coast
           <span class="block">Under Canvas</span>
         </h1>
-        <p class="text-stone-300 text-sm md:text-base mt-3 max-w-xl font-light leading-relaxed">
+        <p class="text-[#C6C1B5] text-sm md:text-base mt-3 max-w-xl font-light leading-relaxed">
           Event date: <strong class="text-white font-medium">{RAT_RACE_2027.eventDatesLabel}</strong>.
           You sleep <strong class="text-white font-medium">{RAT_RACE_2027.guestNightLabel}</strong>.
           {RAT_RACE_2027.opsLabel}. 5M Bell tent from £{bell.basePrice} · limited 6M Group £{group.basePrice}.
         </p>
         <div class="flex flex-wrap gap-3 mt-6">
-          <a
-            href="#book-rat-race"
-            class="inline-flex items-center gap-2 rounded-full bg-[#F7BA1E] text-[#111111] font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3"
-          >
+          <a href="#book-rat-race" class="btn-expedition text-xs px-6 py-3">
             {RAT_RACE_PAYMENTS_ENABLED ? 'Book Saturday night' : 'Preview packages & pricing'}
           </a>
           <a
             href={RAT_RACE_EVENT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 rounded-full border border-white/30 text-white font-display font-extrabold text-xs uppercase tracking-wider px-6 py-3 hover:bg-white/10"
+            class="inline-flex items-center gap-2 rounded-md border border-white/25 text-white font-display font-bold text-xs uppercase tracking-wider px-6 py-3 hover:border-[#F7BA1E] hover:text-[#F7BA1E] transition"
           >
             Rat Race event page <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
           </a>
         </div>
       </div>
-      <div class="rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-stone-900">
+      <div class="rounded-xl overflow-hidden border border-white/15 shadow-2xl bg-[#1E211C]">
         <img
           src={RAT_RACE_2027.photos.header}
           alt="Glen Coe wilderness under evening cloud, colour-graded for Rat Race 2027"
@@ -152,32 +149,32 @@ const group = RAT_RACE_TENT_META.group;
     </div>
   </section>
 
-  <section id="rr-layouts" class="py-16 border-b border-stone-200/80 bg-white">
+  <section id="rr-layouts" class="py-16 border-b border-[#E5E2D8] bg-white/85">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
       <p class="text-[#7D6E23] font-mono text-[11px] uppercase tracking-widest font-bold mb-2">Packages</p>
-      <h2 class="font-display text-3xl font-black text-[#111111] mb-3">Choose your tent, then add guests</h2>
-      <p class="text-stone-700 text-base md:text-lg leading-relaxed max-w-3xl mb-8 font-medium">
+      <h2 class="font-display text-3xl font-black text-[#141613] mb-3">Choose your tent, then add guests</h2>
+      <p class="text-[#57534E] text-base md:text-lg leading-relaxed max-w-3xl mb-8 font-medium">
         Pick your tent, then add guests. Up to 4 people? Book a 5M tent. 4 to 6? Book a Group tent. Bigger group? Add another tent. Only {RAT_RACE_TENT_CAP} tents on the field, including up to {RAT_RACE_GROUP_CAP} Group tents.
       </p>
 
       <div class="grid md:grid-cols-2 gap-4">
-        <article class={`rounded-3xl border border-stone-200 bg-[#FAF7EE] p-5 ${inventory.bellSoldOut ? 'opacity-70' : ''}`}>
-          <p class="text-[11px] uppercase tracking-wider font-bold text-stone-500 mb-1">5M</p>
-          <h3 class="font-display text-xl font-black text-[#111111]">Bell tent · £{bell.basePrice}</h3>
-          <p class="text-sm text-stone-600 mt-2">{bell.summary}</p>
-          <p class="text-xs text-stone-500 mt-3">
+        <article class={`rounded-xl border border-[#E5E2D8] bg-[#FDFBF7] p-5 ${inventory.bellSoldOut ? 'opacity-70' : ''}`}>
+          <p class="font-mono text-[11px] uppercase tracking-wider font-bold text-[#78716C] mb-1">5M</p>
+          <h3 class="font-display text-xl font-black text-[#141613]">Bell tent · £{bell.basePrice}</h3>
+          <p class="text-sm text-[#57534E] mt-2">{bell.summary}</p>
+          <p class="text-xs text-[#78716C] mt-3">
             {bell.priceBlurb}
             {inventory.bellSoldOut ? ' Sold out.' : ''}
           </p>
         </article>
-        <article class={`rounded-3xl border p-5 ${inventory.groupSoldOut ? 'border-stone-200 bg-stone-100 opacity-70' : 'border-stone-200 bg-white'}`}>
+        <article class={`rounded-xl border p-5 ${inventory.groupSoldOut ? 'border-[#E5E2D8] bg-stone-100 opacity-70' : 'border-[#E5E2D8] bg-white'}`}>
           <div class="flex items-center justify-between gap-2 mb-1">
-            <p class="text-[11px] uppercase tracking-wider font-bold text-stone-500">6M</p>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Limited</span>
+            <p class="font-mono text-[11px] uppercase tracking-wider font-bold text-[#78716C]">6M</p>
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded">Limited</span>
           </div>
-          <h3 class="font-display text-xl font-black text-[#111111]">Group tent · £{group.basePrice}</h3>
-          <p class="text-sm text-stone-600 mt-2">{group.summary}</p>
-          <p class="text-xs text-stone-500 mt-3">
+          <h3 class="font-display text-xl font-black text-[#141613]">Group tent · £{group.basePrice}</h3>
+          <p class="text-sm text-[#57534E] mt-2">{group.summary}</p>
+          <p class="text-xs text-[#78716C] mt-3">
             {group.priceBlurb}
             {inventory.groupSoldOut ? ' Sold out.' : ` ${inventory.remainingGroup} of ${RAT_RACE_GROUP_CAP} left.`}
           </p>
@@ -186,7 +183,7 @@ const group = RAT_RACE_TENT_META.group;
     </div>
   </section>
 
-  <section id="book-rat-race" class="py-16 bg-[#FAF7EE]">
+  <section id="book-rat-race" class="py-16 bg-transparent">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[0.95fr_1.05fr] gap-8 items-start">
       <div>
         <p class="text-[#7D6E23] font-mono text-[11px] uppercase tracking-widest font-bold mb-2">Booking</p>

@@ -1,0 +1,252 @@
+---
+interface Props {
+  variant?: 'dark' | 'light';
+  idPrefix?: string;
+}
+
+const { variant = 'dark', idPrefix = 'trip-search' } = Astro.props;
+const isDark = variant === 'dark';
+
+const campsiteOptions = [
+  { value: 'Red Squirrel Campsite', label: 'Red Squirrel, Glen Coe (Cosy Holidays)' },
+  { value: 'Cobleland Campsite', label: 'Cobleland, Trossachs (40m · Cosy Holidays)' },
+  { value: 'Fidden Farm Campsite', label: 'Fidden Farm, Isle of Mull (Cosy Holidays)' },
+  { value: 'Durness Coastal Spot', label: 'Durness Wild Coast, NC500 (Concierge)' },
+  { value: 'Loch Chon Campsite', label: 'Loch Chon, National Park (DIY Collect)' },
+  { value: 'Sallochy Campsite', label: 'Sallochy, Loch Lomond (DIY Collect)' },
+  { value: 'Luss Campsite', label: 'Luss, Loch Lomond (DIY Collect)' },
+  { value: '', label: 'My own Scottish campsite or garden pitch' },
+];
+---
+
+<div
+  class="trip-search-bar w-full"
+  data-trip-search
+  data-prefix={idPrefix}
+>
+  <!-- Mode Switcher Tabs -->
+  <div class="inline-flex flex-wrap items-center gap-1.5 mb-2.5" role="tablist" aria-label="Booking experience mode">
+    <button
+      type="button"
+      data-ts-mode="holiday"
+      aria-selected="true"
+      class="ts-mode-btn px-3.5 py-2 rounded-md text-xs font-semibold tracking-wide transition-all cursor-pointer bg-[#F7BA1E] text-[#111111] shadow-sm"
+    >
+      <i class="fa-solid fa-campground mr-1.5 text-[10px]"></i>Holiday — We Pitch
+    </button>
+    <button
+      type="button"
+      data-ts-mode="diy"
+      aria-selected="false"
+      class={`ts-mode-btn px-3.5 py-2 rounded-md text-xs font-medium tracking-wide transition-all cursor-pointer border ${isDark ? 'bg-[#141613]/85 text-[#E5E2D8] border-white/15 hover:border-[#F7BA1E]/60' : 'bg-white text-stone-700 border-[#E5E2D8] hover:border-[#7D6E23]'}`}
+    >
+      <i class="fa-solid fa-warehouse mr-1.5 text-[10px]"></i>DIY Gear Hire (£40 off)
+    </button>
+    <button
+      type="button"
+      data-ts-mode="party"
+      aria-selected="false"
+      class={`ts-mode-btn px-3.5 py-2 rounded-md text-xs font-medium tracking-wide transition-all cursor-pointer border ${isDark ? 'bg-[#141613]/85 text-[#E5E2D8] border-white/15 hover:border-[#F7BA1E]/60' : 'bg-white text-stone-700 border-[#E5E2D8] hover:border-[#7D6E23]'}`}
+    >
+      <i class="fa-solid fa-sparkles mr-1.5 text-[10px]"></i>Kids Garden Party
+    </button>
+  </div>
+
+  <!-- Segmented Search Dock -->
+  <form
+    data-ts-form
+    action="/booking"
+    method="get"
+    class={`grid grid-cols-1 md:grid-cols-12 items-stretch gap-2 md:gap-0 p-2 rounded-xl border shadow-2xl ${isDark ? 'bg-[#141613]/92 backdrop-blur-xl border-white/20 text-white' : 'bg-white border-[#E5E2D8] text-[#111111]'}`}
+  >
+    <input type="hidden" name="mode" value="camping" data-ts-input-mode />
+    <input type="hidden" name="fulfillment" value="delivered" data-ts-input-fulfillment />
+
+    <!-- Where -->
+    <label class={`md:col-span-4 flex flex-col justify-center px-3.5 py-2 rounded-lg transition-colors ${isDark ? 'hover:bg-white/5 md:border-r md:border-white/15 md:rounded-r-none' : 'hover:bg-[#F5F3EC] md:border-r md:border-[#E5E2D8] md:rounded-r-none'}`}>
+      <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#F7BA1E] flex items-center gap-1.5 mb-0.5">
+        <i class="fa-solid fa-location-dot text-[9px]"></i>
+        <span data-ts-where-label>Where in Scotland</span>
+      </span>
+      <select
+        name="campsite"
+        data-ts-campsite
+        class={`w-full text-sm font-semibold bg-transparent focus:outline-none cursor-pointer truncate ${isDark ? 'text-white [&>option]:text-[#111111]' : 'text-[#111111]'}`}
+      >
+        {campsiteOptions.map((opt) => (
+          <option value={opt.value}>{opt.label}</option>
+        ))}
+      </select>
+    </label>
+
+    <!-- Check-in -->
+    <label class={`md:col-span-2 flex flex-col justify-center px-3.5 py-2 rounded-lg transition-colors ${isDark ? 'hover:bg-white/5 md:border-r md:border-white/15 md:rounded-none' : 'hover:bg-[#F5F3EC] md:border-r md:border-[#E5E2D8] md:rounded-none'}`}>
+      <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#F7BA1E] mb-0.5">Check-in</span>
+      <input
+        type="date"
+        name="checkin"
+        data-ts-checkin
+        class={`w-full text-xs sm:text-sm font-semibold bg-transparent focus:outline-none cursor-pointer ${isDark ? 'text-white [color-scheme:dark]' : 'text-[#111111]'}`}
+      />
+    </label>
+
+    <!-- Check-out -->
+    <label class={`md:col-span-2 flex flex-col justify-center px-3.5 py-2 rounded-lg transition-colors ${isDark ? 'hover:bg-white/5 md:border-r md:border-white/15 md:rounded-none' : 'hover:bg-[#F5F3EC] md:border-r md:border-[#E5E2D8] md:rounded-none'}`}>
+      <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#F7BA1E] mb-0.5">Check-out</span>
+      <input
+        type="date"
+        name="checkout"
+        data-ts-checkout
+        class={`w-full text-xs sm:text-sm font-semibold bg-transparent focus:outline-none cursor-pointer ${isDark ? 'text-white [color-scheme:dark]' : 'text-[#111111]'}`}
+      />
+    </label>
+
+    <!-- Guests Stepper -->
+    <div class={`md:col-span-2 flex flex-col justify-center px-3.5 py-2 rounded-lg ${isDark ? 'md:rounded-none' : 'md:rounded-none'}`}>
+      <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#F7BA1E] mb-0.5" data-ts-guests-label>Guests</span>
+      <div class="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          data-ts-minus
+          aria-label="Decrease guests"
+          class={`w-6 h-6 rounded flex items-center justify-center text-xs font-bold border transition cursor-pointer ${isDark ? 'border-white/25 text-white hover:border-[#F7BA1E] hover:text-[#F7BA1E]' : 'border-stone-300 text-stone-700 hover:border-[#111111]'}`}
+        >−</button>
+        <input type="hidden" name="guests" value="2" data-ts-guests-input />
+        <span class="text-sm font-semibold whitespace-nowrap" data-ts-guests-display>2 · 5M</span>
+        <button
+          type="button"
+          data-ts-plus
+          aria-label="Increase guests"
+          class={`w-6 h-6 rounded flex items-center justify-center text-xs font-bold border transition cursor-pointer ${isDark ? 'border-white/25 text-white hover:border-[#F7BA1E] hover:text-[#F7BA1E]' : 'border-stone-300 text-stone-700 hover:border-[#111111]'}`}
+        >+</button>
+      </div>
+    </div>
+
+    <!-- CTA Submit -->
+    <div class="md:col-span-2 flex items-stretch pl-0 md:pl-2">
+      <button
+        type="submit"
+        class="btn-expedition w-full py-3.5 px-4 text-xs cursor-pointer"
+      >
+        <span>Price &amp; Book</span>
+        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+      </button>
+    </div>
+  </form>
+</div>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll('[data-trip-search]').forEach((root) => {
+      if (root.dataset.tsInit === '1') return;
+      root.dataset.tsInit = '1';
+
+      const modeBtns = root.querySelectorAll('[data-ts-mode]');
+      const modeInput = root.querySelector('[data-ts-input-mode]');
+      const fulfillmentInput = root.querySelector('[data-ts-input-fulfillment]');
+      const campsiteSelect = root.querySelector('[data-ts-campsite]');
+      const whereLabel = root.querySelector('[data-ts-where-label]');
+      const guestsLabel = root.querySelector('[data-ts-guests-label]');
+      const checkinInput = root.querySelector('[data-ts-checkin]');
+      const checkoutInput = root.querySelector('[data-ts-checkout]');
+      const guestsInput = root.querySelector('[data-ts-guests-input]');
+      const guestsDisplay = root.querySelector('[data-ts-guests-display]');
+      const minusBtn = root.querySelector('[data-ts-minus]');
+      const plusBtn = root.querySelector('[data-ts-plus]');
+
+      // Smart default weekend dates (next Friday + 2 nights)
+      const fmtDate = (d) => d.toISOString().slice(0, 10);
+      const now = new Date();
+      const daysUntilFri = ((5 - now.getDay() + 7) % 7) || 7;
+      const start = new Date(now);
+      start.setDate(now.getDate() + daysUntilFri + 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 2);
+      if (checkinInput && !checkinInput.value) {
+        checkinInput.min = fmtDate(now);
+        checkinInput.value = fmtDate(start);
+      }
+      if (checkoutInput && !checkoutInput.value) {
+        checkoutInput.min = fmtDate(start);
+        checkoutInput.value = fmtDate(end);
+      }
+
+      let currentTab = 'holiday';
+      let guests = 2;
+
+      const updateGuestsUI = () => {
+        const maxG = currentTab === 'party' ? 12 : 8;
+        guests = Math.max(1, Math.min(maxG, guests));
+        if (guestsInput) guestsInput.value = String(guests);
+        if (guestsDisplay) {
+          if (currentTab === 'party') {
+            guestsDisplay.textContent = `${guests} kids`;
+          } else {
+            const tent = guests >= 5 ? '6M' : '5M';
+            guestsDisplay.textContent = `${guests} · ${tent}`;
+          }
+        }
+      };
+
+      const setTab = (tab) => {
+        currentTab = tab;
+        modeBtns.forEach((btn) => {
+          const active = btn.dataset.tsMode === tab;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active) {
+            btn.className = 'ts-mode-btn px-3.5 py-2 rounded-md text-xs font-semibold tracking-wide transition-all cursor-pointer bg-[#F7BA1E] text-[#111111] shadow-sm';
+          } else {
+            btn.className = 'ts-mode-btn px-3.5 py-2 rounded-md text-xs font-medium tracking-wide transition-all cursor-pointer border bg-[#141613]/85 text-[#E5E2D8] border-white/15 hover:border-[#F7BA1E]/60';
+          }
+        });
+
+        if (tab === 'holiday') {
+          if (modeInput) modeInput.value = 'camping';
+          if (fulfillmentInput) fulfillmentInput.value = 'delivered';
+          if (whereLabel) whereLabel.textContent = 'Where in Scotland';
+          if (guestsLabel) guestsLabel.textContent = 'Guests';
+          if (guests > 8) guests = 4;
+        } else if (tab === 'diy') {
+          if (modeInput) modeInput.value = 'camping';
+          if (fulfillmentInput) fulfillmentInput.value = 'diy';
+          if (whereLabel) whereLabel.textContent = 'DIY Pitch / Collect';
+          if (guestsLabel) guestsLabel.textContent = 'Guests';
+          if (guests > 8) guests = 4;
+        } else {
+          if (modeInput) modeInput.value = 'party';
+          if (fulfillmentInput) fulfillmentInput.value = 'delivered';
+          if (whereLabel) whereLabel.textContent = 'Garden Location';
+          if (guestsLabel) guestsLabel.textContent = 'Kids';
+          if (campsiteSelect) campsiteSelect.value = '';
+          if (guests < 4) guests = 6;
+        }
+        updateGuestsUI();
+      };
+
+      modeBtns.forEach((btn) => btn.addEventListener('click', () => setTab(btn.dataset.tsMode || 'holiday')));
+      minusBtn?.addEventListener('click', () => { guests -= 1; updateGuestsUI(); });
+      plusBtn?.addEventListener('click', () => { guests += 1; updateGuestsUI(); });
+
+      checkinInput?.addEventListener('change', () => {
+        if (!checkinInput.value || !checkoutInput) return;
+        const ci = new Date(checkinInput.value);
+        checkoutInput.min = checkinInput.value;
+        if (!checkoutInput.value || new Date(checkoutInput.value) <= ci) {
+          const next = new Date(ci);
+          next.setDate(ci.getDate() + (currentTab === 'holiday' ? 2 : 1));
+          checkoutInput.value = fmtDate(next);
+        }
+      });
+
+      campsiteSelect?.addEventListener('change', () => {
+        const val = campsiteSelect.value || '';
+        if (/Loch Chon|Sallochy|Luss/i.test(val) && currentTab === 'holiday') {
+          setTab('diy');
+          campsiteSelect.value = val;
+        }
+      });
+
+      updateGuestsUI();
+    });
+  })();
+</script>
