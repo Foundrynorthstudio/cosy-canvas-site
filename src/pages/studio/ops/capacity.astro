@@ -2,155 +2,761 @@
 import OpsShell from '../../../components/OpsShell.astro';
 import { parseMonthParam } from '../../../lib/booking-ops-calendar';
 import { getAllBookings } from '../../../lib/booking-store';
-import { capacityMonth, demandSources, formatDate, todayIso } from '../../../lib/ops-metrics';
+import { capacityMonth, capacityYear, demandSources, formatDate, todayIso } from '../../../lib/ops-metrics';
 import { getOpsStore } from '../../../lib/ops-store';
 import { JOB_STAGES, labelFor } from '../../../lib/ops-types';
 
 const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
-const { year, month } = parseMonthParam(Astro.url.searchParams.get('month'));
-const view = capacityMonth(store, bookings, year, month);
 const today = todayIso();
 
-const allSources = demandSources(store, bookings);
-const strip = Array.from({ length: 12 }, (_, offset) => {
-  const date = new Date();
-  date.setDate(1);
-  date.setMonth(date.getMonth() + offset);
-  const y = date.getFullYear();
-  const m = date.getMonth() + 1;
-  const first = `${y}-${String(m).padStart(2, '0')}-01`;
-  const last = `${y}-${String(m).padStart(2, '0')}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
-  const sources = allSources.filter((source) => source.start <= last && source.end >= first);
-  return {
-    param: `${y}-${String(m).padStart(2, '0')}`,
-    short: date.toLocaleDateString('en-GB', { month: 'short' }),
-    jobs: sources.filter((source) => source.kind === 'job').length,
-    stays: sources.filter((source) => source.kind === 'guest').length,
-    active: y === year && m === month,
-  };
-});
+const viewParam = Astro.url.searchParams.get('view');
+const monthParamRaw = Astro.url.searchParams.get('month');
+const yearParamRaw = Astro.url.searchParams.get('year');
 
-function cellClass(total: number, usable: number | null): string {
+// Always default to Year Heatmap unless Month Detail is explicitly requested via ?view=month
+const isMonthView = viewParam === 'month';
+
+const parsedMonth = parseMonthParam(monthParamRaw);
+const requestedYear = yearParamRaw && /^\d{4}$/.test(yearParamRaw) ? Number(yearParamRaw) : null;
+
+// Pick the requested year, or default to the current year (or next year with bookings if current year is empty)
+const currentYearNum = Number(today.slice(0, 4));
+let activeYear = requestedYear ?? (isMonthView ? parsedMonth.year : currentYearNum);
+let yearData = capacityYear(store, bookings, activeYear, today);
+
+if (!requestedYear && !isMonthView && yearData.series[0]?.activeDays === 0) {
+  const nextBusyYear = yearData.availableYears.find((y) => y >= currentYearNum && y !== activeYear);
+  if (nextBusyYear) {
+    activeYear = nextBusyYear;
+    yearData = capacityYear(store, bookings, activeYear, today);
+  }
+}
+
+const monthView = isMonthView ? capacityMonth(store, bookings, parsedMonth.year, parsedMonth.month) : null;
+
+// Month view 12-month navigation strip
+const allSources = isMonthView ? demandSources(store, bookings) : [];
+const strip = isMonthView
+  ? Array.from({ length: 12 }, (_, offset) => {
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() + offset);
+      const y = date.getFullYear();
+      const m = date.getMonth() + 1;
+      const first = `${y}-${String(m).padStart(2, '0')}-01`;
+      const last = `${y}-${String(m).padStart(2, '0')}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+      const sources = allSources.filter((source) => source.start <= last && source.end >= first);
+      return {
+        param: `${y}-${String(m).padStart(2, '0')}`,
+        short: date.toLocaleDateString('en-GB', { month: 'short' }),
+        jobs: sources.filter((source) => source.kind === 'job').length,
+        stays: sources.filter((source) => source.kind === 'guest').length,
+        active: y === parsedMonth.year && m === parsedMonth.month,
+      };
+    })
+  : [];
+
+// Month view cell shading
+function monthCellClass(total: number, usable: number | null): string {
   if (!total) return 'text-stone-300';
   if (usable == null) return 'bg-stone-200 text-stone-700';
   if (total > usable) return 'bg-red-500 text-white font-bold';
   if (total === usable) return 'bg-amber-300 text-[#111111] font-bold';
   return 'bg-[#F7BA1E]/35 text-[#111111]';
 }
+
+// Year Heatmap 6-step Highland thermal intensity ramp
+function heatTier(total: number, usable: number | null, peak: number): { bg: string; fg: string; level: number } {
+  if (total <= 0) return { bg: '#EFECE3', fg: '#BDB6A5', level: 0 };
+  if (usable != null && total > usable) return { bg: '#DC2626', fg: '#FFFFFF', level: 5 };
+  const denom = usable != null && usable > 0 ? usable : Math.max(peak, 1);
+  const ratio = total / denom;
+  if ((usable != null && total === usable) || ratio >= 0.85) return { bg: '#9A3412', fg: '#FFFFFF', level: 4 };
+  if (ratio >= 0.55) return { bg: '#EA580C', fg: '#FFFFFF', level: 3 };
+  if (ratio >= 0.25) return { bg: '#F7BA1E', fg: '#141613', level: 2 };
+  return { bg: '#FEF3C7', fg: '#7D6E23', level: 1 };
+}
+
+const defaultSeries = yearData.series[0];
+const initialSelectedIso = defaultSeries?.peakIso || (today.startsWith(`${activeYear}-`) ? today : `${activeYear}-06-01`);
+const initialMonthParam = initialSelectedIso.slice(0, 7);
+const monthNamesFull = [
+  '', 'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const daysHeader = Array.from({ length: 31 }, (_, i) => i + 1);
+const serializedYearData = JSON.stringify({
+  ...yearData,
+  today,
+  initialSelectedIso,
+});
+
+const defaultMonthLink = `/studio/ops/capacity?view=month&month=${initialMonthParam}`;
 ---
 
-<OpsShell title="Capacity" tab="capacity" heading="Capacity" intro="Kit needed each day across jobs and guest stays, against what we own. Pencilled demand (enquiries and quotes) shows after the plus sign." wide>
-  <nav class="ops-rise-2 flex gap-2 overflow-x-auto pb-1" aria-label="Months">
-    {
-      strip.map((entry) => (
-        <a
-          href={`/studio/ops/capacity?month=${entry.param}`}
-          class:list={[
-            'min-w-[4.5rem] rounded-2xl border px-3 py-2 text-center',
-            entry.active ? 'bg-[#111111] border-[#111111] text-white' : 'bg-white/80 border-[#7D6E23]/20 hover:border-[#F7BA1E]',
-          ]}
-        >
-          <span class="block text-[11px] font-extrabold uppercase tracking-wider">{entry.short}</span>
-          <span class:list={['block text-[10px]', entry.active ? 'text-white/70' : 'text-stone-500']}>
-            {entry.jobs}j · {entry.stays}s
-          </span>
-        </a>
-      ))
-    }
-  </nav>
+<OpsShell
+  title="Capacity"
+  tab="capacity"
+  heading="Capacity"
+  intro="Year-round gear load heatmap across all jobs and guest stays. Click any day tile to inspect what's out, filter by gear item, or click a month for full item-by-day detail."
+  wide
+>
+  <!-- Top Command Strip -->
+  <section class="ops-rise-2 rounded-3xl bg-[#141613] text-[#FAF7EE] px-4 py-3.5 shadow-lg shadow-stone-950/10 border border-[#7D6E23]/25 flex flex-wrap items-center justify-between gap-3">
+    <!-- View Mode Switcher -->
+    <div class="inline-flex items-center rounded-full bg-white/10 p-1 text-xs font-bold">
+      <a
+        href={`/studio/ops/capacity?view=year&year=${activeYear}`}
+        class:list={[
+          'px-3.5 py-1.5 rounded-full transition-colors',
+          !isMonthView ? 'bg-[#F7BA1E] text-[#141613]' : 'text-white/75 hover:text-white',
+        ]}
+      >
+        <i class="fa-solid fa-table-cells mr-1.5 text-[11px]"></i>Year Heatmap
+      </a>
+      <a
+        href={isMonthView ? `/studio/ops/capacity?view=month&month=${parsedMonth.year}-${String(parsedMonth.month).padStart(2, '0')}` : defaultMonthLink}
+        class:list={[
+          'px-3.5 py-1.5 rounded-full transition-colors',
+          isMonthView ? 'bg-[#F7BA1E] text-[#141613]' : 'text-white/75 hover:text-white',
+        ]}
+      >
+        <i class="fa-solid fa-list-ul mr-1.5 text-[11px]"></i>Month Detail
+      </a>
+    </div>
 
-  <section class="ops-rise-3 studio-panel rounded-3xl overflow-hidden">
-    <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#7D6E23]/15 bg-[#EFE8DA]/70">
-      <a href={`/studio/ops/capacity?month=${view.prev}`} class="w-9 h-9 rounded-full border border-[#7D6E23]/25 flex items-center justify-center bg-white/80 hover:border-[#F7BA1E]" aria-label="Previous month">
-        <i class="fa-solid fa-chevron-left text-xs"></i>
-      </a>
-      <h2 class="font-display text-xl font-black">{view.label}</h2>
-      <a href={`/studio/ops/capacity?month=${view.next}`} class="w-9 h-9 rounded-full border border-[#7D6E23]/25 flex items-center justify-center bg-white/80 hover:border-[#F7BA1E]" aria-label="Next month">
-        <i class="fa-solid fa-chevron-right text-xs"></i>
-      </a>
-    </div>
-    <div class="overflow-x-auto">
-      <table class="text-[11px] border-collapse">
-        <thead>
-          <tr class="bg-[#FAF7EE]">
-            <th class="sticky left-0 z-10 bg-[#FAF7EE] text-left px-4 py-2 min-w-[12rem] text-[10px] uppercase tracking-widest text-stone-500">Item</th>
-            <th class="px-2 py-2 text-[10px] uppercase tracking-widest text-stone-500">Own</th>
-            {
-              view.days.map((iso) => {
-                const date = new Date(`${iso}T12:00:00`);
-                const weekend = date.getDay() === 0 || date.getDay() === 6;
-                return (
-                  <th class:list={['px-0.5 py-1 w-9 text-center font-semibold', weekend ? 'text-[#7D6E23]' : 'text-stone-500', iso === today && 'bg-[#F7BA1E]/40']}>
-                    <span class="block text-[9px] uppercase">{date.toLocaleDateString('en-GB', { weekday: 'narrow' })}</span>
-                    {date.getDate()}
-                  </th>
-                );
-              })
-            }
-          </tr>
-        </thead>
-        <tbody>
-          {
-            view.rows.map((row) => (
-              <tr class="border-t border-stone-200/70">
-                <th class="sticky left-0 z-10 bg-white text-left px-4 py-1.5 font-semibold whitespace-nowrap">{row.item.name}</th>
-                <td class="px-2 text-center tabular-nums">
-                  {row.usable ?? <span class="text-amber-700 font-bold" title="Not counted yet">?</span>}
-                </td>
-                {row.committed.map((committed, index) => {
-                  const pencilled = row.pencilled[index];
-                  const total = committed + pencilled;
-                  return (
-                    <td class="p-0.5">
-                      <span
-                        class:list={['flex items-center justify-center h-7 rounded-md tabular-nums', cellClass(total, row.usable), pencilled > 0 && 'ring-1 ring-inset ring-[#7D6E23]/40']}
-                        title={`${view.days[index]}: ${committed} committed${pencilled ? `, ${pencilled} pencilled` : ''}${row.usable != null ? ` of ${row.usable}` : ''}`}
-                      >
-                        {total ? (pencilled ? `${committed}+${pencilled}` : committed) : '·'}
-                      </span>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))
-          }
-        </tbody>
-      </table>
-    </div>
-    <div class="flex flex-wrap gap-4 px-5 py-3 text-[11px] text-stone-600 border-t border-stone-200/70">
-      <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#F7BA1E]/35"></span> Within stock</span>
-      <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-300"></span> All of it out</span>
-      <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-red-500"></span> Short</span>
-      <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-stone-200"></span> Not counted yet</span>
-    </div>
+    {!isMonthView ? (
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 py-1">
+          <a
+            href={`/studio/ops/capacity?view=year&year=${yearData.prevYear}`}
+            class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/15 transition-colors"
+            aria-label="Previous year"
+          >
+            <i class="fa-solid fa-chevron-left text-[11px]"></i>
+          </a>
+          <span class="px-2.5 font-display text-base font-black tracking-tight tabular-nums">{yearData.year}</span>
+          <a
+            href={`/studio/ops/capacity?view=year&year=${yearData.nextYear}`}
+            class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/15 transition-colors"
+            aria-label="Next year"
+          >
+            <i class="fa-solid fa-chevron-right text-[11px]"></i>
+          </a>
+        </div>
+        <div class="inline-flex items-center gap-1">
+          {yearData.availableYears.map((y) => (
+            <a
+              href={`/studio/ops/capacity?view=year&year=${y}`}
+              class:list={[
+                'px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums transition-colors',
+                y === yearData.year
+                  ? 'bg-white text-[#141613]'
+                  : 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white',
+              ]}
+            >
+              {y}
+            </a>
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div class="flex items-center gap-2 text-xs text-white/75">
+        <a
+          href={`/studio/ops/capacity?view=year&year=${parsedMonth.year}`}
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold"
+        >
+          <i class="fa-solid fa-arrow-left text-[10px]"></i> Back to {parsedMonth.year} Heatmap
+        </a>
+      </div>
+    )}
   </section>
 
-  <section class="studio-panel rounded-3xl p-6">
-    <h2 class="font-display text-lg font-black">What's out in {view.label}</h2>
-    {view.sources.length === 0 && <p class="text-sm text-stone-500 mt-2">Nothing booked this month.</p>}
-    <ul class="mt-3 grid md:grid-cols-2 gap-2">
-      {
-        view.sources.map((source) => (
-          <li>
-            <a href={source.href} class="flex items-center justify-between gap-3 rounded-xl bg-white border border-stone-200 px-3 py-2 hover:border-[#F7BA1E]">
-              <span class="min-w-0">
-                <span class="block text-sm font-semibold truncate">{source.label}</span>
-                <span class="block text-[11px] text-stone-500">
-                  {formatDate(source.start, false)} → {formatDate(source.end, false)}
-                </span>
-              </span>
+  {!isMonthView ? (
+    <>
+      <!-- Gear-Item Filter Pills -->
+      <section class="ops-rise-2 flex flex-wrap items-center gap-1.5" aria-label="Filter heatmap by gear item" id="cap-series-pills">
+        {yearData.series.map((s, idx) => (
+          <button
+            type="button"
+            data-series-id={s.id}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+            class:list={[
+              'cap-series-pill px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5',
+              idx === 0
+                ? 'bg-[#141613] text-[#FAF7EE] border-[#141613] shadow-sm'
+                : 'bg-white/85 text-[#4A463E] border-[#7D6E23]/20 hover:border-[#F7BA1E] hover:text-[#141613]',
+            ]}
+          >
+            <span>{s.shortLabel}</span>
+            {s.peak > 0 && (
               <span
                 class:list={[
-                  'shrink-0 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full',
-                  source.kind === 'guest' ? 'bg-sky-100 text-sky-900' : source.stage === 'confirmed' || source.stage === 'agreement_sent' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-600',
+                  'text-[10px] px-1.5 py-0.2 rounded-full tabular-nums',
+                  idx === 0 ? 'bg-[#F7BA1E] text-[#141613]' : 'bg-stone-100 text-stone-600',
                 ]}
               >
-                {source.kind === 'guest' ? 'Guest stay' : labelFor(JOB_STAGES, source.stage || '')}
+                {s.peak}
+              </span>
+            )}
+          </button>
+        ))}
+      </section>
+
+      <!-- Floating Telemetry KPI Cards Above Grid -->
+      <section class="ops-rise-3 grid grid-cols-2 lg:grid-cols-4 gap-3.5" aria-label="Year capacity telemetry">
+        <div class="rounded-3xl bg-white border border-[#7D6E23]/15 p-4 shadow-lg shadow-stone-900/5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7D6E23]">Peak Day Load</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#EA580C]"></span>
+          </div>
+          <p id="cap-kpi-peak" class="mt-1.5 font-display text-3xl font-black tracking-tight tabular-nums text-[#141613]">
+            {defaultSeries.peak}
+          </p>
+          <p id="cap-kpi-peak-sub" class="mt-0.5 text-xs text-stone-500 truncate">
+            {defaultSeries.peakIso ? `${formatDate(defaultSeries.peakIso, false)} · ${defaultSeries.shortLabel}` : 'No demand yet'}
+          </p>
+        </div>
+
+        <div class="rounded-3xl bg-white border border-[#7D6E23]/15 p-4 shadow-lg shadow-stone-900/5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7D6E23]">Busiest Month</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#F7BA1E]"></span>
+          </div>
+          <p id="cap-kpi-month" class="mt-1.5 font-display text-3xl font-black tracking-tight text-[#141613]">
+            {defaultSeries.busiestMonth ? monthNamesFull[defaultSeries.busiestMonth] : '—'}
+          </p>
+          <p id="cap-kpi-month-sub" class="mt-0.5 text-xs text-stone-500 truncate">
+            {defaultSeries.busiestMonth
+              ? `${defaultSeries.busiestMonthPeak} peak · ${defaultSeries.activeDays} active days`
+              : 'No bookings scheduled'}
+          </p>
+        </div>
+
+        <div class="rounded-3xl bg-white border border-[#7D6E23]/15 p-4 shadow-lg shadow-stone-900/5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7D6E23]">Shortage Days</span>
+            <span
+              id="cap-kpi-short-dot"
+              class:list={['w-2.5 h-2.5 rounded-full', defaultSeries.shortageDays > 0 ? 'bg-red-600' : 'bg-emerald-500']}
+            ></span>
+          </div>
+          <p
+            id="cap-kpi-short"
+            class:list={[
+              'mt-1.5 font-display text-3xl font-black tracking-tight tabular-nums',
+              defaultSeries.shortageDays > 0 ? 'text-red-600' : 'text-[#141613]',
+            ]}
+          >
+            {defaultSeries.shortageDays}
+          </p>
+          <p id="cap-kpi-short-sub" class="mt-0.5 text-xs text-stone-500 truncate">
+            {defaultSeries.usable == null
+              ? 'Stock counts not entered yet'
+              : defaultSeries.shortageDays > 0
+                ? 'Days exceeding usable stock'
+                : 'All within usable stock'}
+          </p>
+        </div>
+
+        <div class="rounded-3xl bg-white border border-[#7D6E23]/15 p-4 shadow-lg shadow-stone-900/5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#7D6E23]">Stock Coverage</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#141613]"></span>
+          </div>
+          <p id="cap-kpi-stock" class="mt-1.5 font-display text-3xl font-black tracking-tight tabular-nums text-[#141613]">
+            {defaultSeries.usable != null ? defaultSeries.usable : '?'}
+          </p>
+          <p id="cap-kpi-stock-sub" class="mt-0.5 text-xs text-stone-500 truncate">
+            {defaultSeries.usable != null
+              ? `Usable ${defaultSeries.shortLabel.toLowerCase()} owned`
+              : 'Count stock in Inventory tab'}
+          </p>
+        </div>
+      </section>
+
+      <!-- Floating Selected-Day Inspector Box Pinned Directly Above Grid -->
+      <section
+        id="cap-day-inspector"
+        class="ops-rise-3 rounded-3xl bg-[#141613] text-[#FAF7EE] px-5 py-4 shadow-xl shadow-stone-950/15 border border-[#7D6E23]/30 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+        aria-live="polite"
+      >
+        <div class="min-w-0 space-y-2">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F7BA1E]">Selected Day</span>
+            <h2 id="cap-insp-date" class="font-display text-lg font-black tracking-tight">
+              {formatDate(initialSelectedIso, true)}
+            </h2>
+            <span
+              id="cap-insp-badge"
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-[#F7BA1E] text-[#141613]"
+            >
+              —
+            </span>
+            <span id="cap-insp-status" class="text-xs text-white/65"></span>
+          </div>
+          <div id="cap-insp-items" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+          <div id="cap-insp-sources" class="flex flex-wrap items-center gap-2 text-xs"></div>
+        </div>
+        <div class="shrink-0 flex items-center gap-2">
+          <a
+            id="cap-insp-month-link"
+            href={defaultMonthLink}
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F7BA1E] text-[#141613] font-extrabold text-xs hover:bg-[#f9c94e] transition-colors whitespace-nowrap"
+          >
+            <span id="cap-insp-month-label">Open Month Detail</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </a>
+        </div>
+      </section>
+
+      <!-- 12-Month x 31-Day Thermal Gradient Heatmap Grid -->
+      <section class="ops-rise-4 studio-panel rounded-3xl overflow-hidden shadow-lg shadow-stone-900/5">
+        <div class="overflow-x-auto">
+          <div class="min-w-[980px] px-4 py-4">
+            <!-- Day Number Header -->
+            <div class="grid items-center gap-1 pb-2 border-b border-stone-200/80" style="grid-template-columns: 7.5rem repeat(31, minmax(1.65rem, 1fr));">
+              <div class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-500 pl-1">
+                Month · Peak
+              </div>
+              {daysHeader.map((d) => (
+                <div class="text-center text-[10px] font-bold text-stone-400 tabular-nums">{d}</div>
+              ))}
+            </div>
+
+            <!-- 12 Month Rows -->
+            <div class="divide-y divide-stone-200/50" id="cap-heatmap-grid">
+              {yearData.months.map((m) => {
+                // Compute initial monthly peak for default series
+                let mPeak = 0;
+                for (let d = 1; d <= m.daysInMonth; d++) {
+                  const iso = `${yearData.year}-${String(m.month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                  const cell = defaultSeries.days[iso];
+                  if (cell) mPeak = Math.max(mPeak, cell.c + cell.p);
+                }
+                return (
+                  <div
+                    class="grid items-center gap-1 py-1.5"
+                    style="grid-template-columns: 7.5rem repeat(31, minmax(1.65rem, 1fr));"
+                    data-month-row={m.month}
+                  >
+                    <a
+                      href={`/studio/ops/capacity?view=month&month=${m.param}`}
+                      class="group flex items-center justify-between pr-2 pl-1 py-1 rounded-lg hover:bg-[#FAF7EE] transition-colors"
+                      title={`Open ${m.label} ${yearData.year} item-by-day detail`}
+                    >
+                      <span class="text-xs font-extrabold uppercase tracking-wider text-[#141613] group-hover:text-[#7D6E23]">
+                        {m.short}
+                      </span>
+                      <span
+                        data-month-peak={m.month}
+                        class:list={[
+                          'text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full',
+                          mPeak > 0 ? 'bg-[#EFE8DA] text-[#141613]' : 'text-stone-300',
+                        ]}
+                      >
+                        {mPeak > 0 ? mPeak : '—'}
+                      </span>
+                    </a>
+
+                    {daysHeader.map((d) => {
+                      if (d > m.daysInMonth) {
+                        return <div class="h-8 rounded-lg bg-stone-100/50" aria-hidden="true"></div>;
+                      }
+                      const iso = `${yearData.year}-${String(m.month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                      const val = defaultSeries.days[iso] || { c: 0, p: 0 };
+                      const total = val.c + val.p;
+                      const tier = heatTier(total, defaultSeries.usable, defaultSeries.peak);
+                      const isSelected = iso === initialSelectedIso;
+                      const isToday = iso === today;
+                      const display = total === 0 ? '·' : val.p > 0 ? `${val.c}+${val.p}` : String(val.c);
+                      return (
+                        <button
+                          type="button"
+                          data-iso={iso}
+                          data-month={m.month}
+                          style={`background-color:${tier.bg};color:${tier.fg};`}
+                          class:list={[
+                            'cap-tile relative h-8 rounded-lg text-[10px] font-extrabold tabular-nums flex items-center justify-center transition-transform cursor-pointer hover:scale-110 hover:z-10 focus:outline-none',
+                            val.p > 0 && 'ring-1 ring-inset ring-[#141613]/45',
+                            isSelected && 'cap-tile-selected ring-2 ring-[#141613] ring-offset-1 scale-105 z-10',
+                            isToday && !isSelected && 'ring-2 ring-[#7D6E23]/70',
+                          ]}
+                          title={`${iso}: ${val.c} committed${val.p ? ` + ${val.p} pencilled` : ''}`}
+                        >
+                          {display}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <!-- Thermal Intensity Legend Footer -->
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#FAF7EE] border-t border-stone-200/80 text-[11px] text-stone-600">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="font-bold uppercase tracking-wider text-[10px] text-stone-500">Gear Load</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#F5F3EC] border border-stone-200"></span>Clear</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#FEF3C7]"></span>Light</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#F7BA1E]"></span>Moderate</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#EA580C]"></span>Heavy</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#9A3412]"></span>Full / Peak</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#DC2626]"></span>Short</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#FEF3C7] ring-1 ring-inset ring-[#141613]/45"></span>c+p Pencilled</span>
+          </div>
+          <span class="text-[11px] text-stone-500">Click any tile to inspect · Click a month for item-by-day detail</span>
+        </div>
+      </section>
+
+      <script id="cap-year-data" type="application/json" set:html={serializedYearData} />
+      <script is:inline>
+        (() => {
+          const dataEl = document.getElementById('cap-year-data');
+          if (!dataEl) return;
+          const DATA = JSON.parse(dataEl.textContent || '{}');
+          const SERIES_BY_ID = new Map(DATA.series.map((s) => [s.id, s]));
+          const MONTH_NAMES = [
+            '', 'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December',
+          ];
+
+          let activeSeriesId = DATA.series[0]?.id || 'all_tents';
+          let selectedIso = DATA.initialSelectedIso;
+
+          const tiles = Array.from(document.querySelectorAll('.cap-tile'));
+          const pills = Array.from(document.querySelectorAll('.cap-series-pill'));
+
+          function heatTier(total, usable, peak) {
+            if (total <= 0) return { bg: '#EFECE3', fg: '#BDB6A5' };
+            if (usable != null && total > usable) return { bg: '#DC2626', fg: '#FFFFFF' };
+            const denom = usable != null && usable > 0 ? usable : Math.max(peak, 1);
+            const ratio = total / denom;
+            if ((usable != null && total === usable) || ratio >= 0.85) return { bg: '#9A3412', fg: '#FFFFFF' };
+            if (ratio >= 0.55) return { bg: '#EA580C', fg: '#FFFFFF' };
+            if (ratio >= 0.25) return { bg: '#F7BA1E', fg: '#141613' };
+            return { bg: '#FEF3C7', fg: '#7D6E23' };
+          }
+
+          function formatNiceDate(iso) {
+            const d = new Date(iso + 'T12:00:00');
+            return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+          }
+
+          function formatShortDate(iso) {
+            const d = new Date(iso + 'T12:00:00');
+            return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+          }
+
+          function renderSeries() {
+            const s = SERIES_BY_ID.get(activeSeriesId);
+            if (!s) return;
+
+            // Update pills
+            for (const pill of pills) {
+              const isAct = pill.dataset.seriesId === activeSeriesId;
+              pill.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+              pill.className = isAct
+                ? 'cap-series-pill px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 bg-[#141613] text-[#FAF7EE] border-[#141613] shadow-sm'
+                : 'cap-series-pill px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 bg-white/85 text-[#4A463E] border-[#7D6E23]/20 hover:border-[#F7BA1E] hover:text-[#141613]';
+              const badge = pill.querySelector('span:nth-child(2)');
+              if (badge) {
+                badge.className = isAct
+                  ? 'text-[10px] px-1.5 py-0.2 rounded-full tabular-nums bg-[#F7BA1E] text-[#141613]'
+                  : 'text-[10px] px-1.5 py-0.2 rounded-full tabular-nums bg-stone-100 text-stone-600';
+              }
+            }
+
+            // Update 4 Floating KPI Cards
+            document.getElementById('cap-kpi-peak').textContent = String(s.peak);
+            document.getElementById('cap-kpi-peak-sub').textContent = s.peakIso
+              ? `${formatShortDate(s.peakIso)} · ${s.shortLabel}`
+              : 'No demand yet';
+
+            document.getElementById('cap-kpi-month').textContent = s.busiestMonth ? MONTH_NAMES[s.busiestMonth] : '—';
+            document.getElementById('cap-kpi-month-sub').textContent = s.busiestMonth
+              ? `${s.busiestMonthPeak} peak · ${s.activeDays} active days`
+              : 'No bookings scheduled';
+
+            const shortEl = document.getElementById('cap-kpi-short');
+            shortEl.textContent = String(s.shortageDays);
+            shortEl.className = `mt-1.5 font-display text-3xl font-black tracking-tight tabular-nums ${s.shortageDays > 0 ? 'text-red-600' : 'text-[#141613]'}`;
+            document.getElementById('cap-kpi-short-dot').className = `w-2.5 h-2.5 rounded-full ${s.shortageDays > 0 ? 'bg-red-600' : 'bg-emerald-500'}`;
+            document.getElementById('cap-kpi-short-sub').textContent =
+              s.usable == null
+                ? 'Stock counts not entered yet'
+                : s.shortageDays > 0
+                  ? 'Days exceeding usable stock'
+                  : 'All within usable stock';
+
+            document.getElementById('cap-kpi-stock').textContent = s.usable != null ? String(s.usable) : '?';
+            document.getElementById('cap-kpi-stock-sub').textContent =
+              s.usable != null ? `Usable ${s.shortLabel.toLowerCase()} owned` : 'Count stock in Inventory tab';
+
+            // Update 12x31 tiles + monthly peaks
+            const monthPeaks = new Array(13).fill(0);
+            for (const tile of tiles) {
+              const iso = tile.dataset.iso;
+              const m = Number(tile.dataset.month);
+              const val = s.days[iso] || { c: 0, p: 0 };
+              const total = val.c + val.p;
+              if (total > monthPeaks[m]) monthPeaks[m] = total;
+
+              const tier = heatTier(total, s.usable, s.peak);
+              tile.style.backgroundColor = tier.bg;
+              tile.style.color = tier.fg;
+              tile.textContent = total === 0 ? '·' : val.p > 0 ? `${val.c}+${val.p}` : String(val.c);
+              tile.title = `${iso}: ${val.c} committed${val.p ? ` + ${val.p} pencilled` : ''}${s.usable != null ? ` of ${s.usable}` : ''}`;
+
+              tile.classList.toggle('ring-1', val.p > 0);
+              tile.classList.toggle('ring-inset', val.p > 0);
+              tile.classList.toggle('ring-[#141613]/45', val.p > 0);
+            }
+
+            for (let m = 1; m <= 12; m++) {
+              const peakBadge = document.querySelector(`[data-month-peak="${m}"]`);
+              if (!peakBadge) continue;
+              const p = monthPeaks[m];
+              peakBadge.textContent = p > 0 ? String(p) : '—';
+              peakBadge.className = p > 0
+                ? 'text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full bg-[#EFE8DA] text-[#141613]'
+                : 'text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full text-stone-300';
+            }
+
+            renderInspector();
+          }
+
+          function renderInspector() {
+            const s = SERIES_BY_ID.get(activeSeriesId);
+            if (!s) return;
+
+            for (const tile of tiles) {
+              const isSel = tile.dataset.iso === selectedIso;
+              tile.classList.toggle('cap-tile-selected', isSel);
+              tile.classList.toggle('ring-2', isSel || tile.dataset.iso === DATA.today);
+              tile.classList.toggle('ring-[#141613]', isSel);
+              tile.classList.toggle('ring-offset-1', isSel);
+              tile.classList.toggle('scale-105', isSel);
+              tile.classList.toggle('z-10', isSel);
+            }
+
+            const val = s.days[selectedIso] || { c: 0, p: 0 };
+            const total = val.c + val.p;
+            const detail = DATA.dayDetails[selectedIso];
+
+            document.getElementById('cap-insp-date').textContent = formatNiceDate(selectedIso);
+
+            const badge = document.getElementById('cap-insp-badge');
+            badge.textContent = total === 0
+              ? `0 ${s.shortLabel.toLowerCase()} out`
+              : `${val.c}${val.p ? `+${val.p}` : ''} ${s.shortLabel.toLowerCase()} out`;
+
+            const statusEl = document.getElementById('cap-insp-status');
+            if (total === 0) {
+              badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-white/15 text-white/80';
+              statusEl.textContent = 'Clear day — full fleet available';
+            } else if (s.usable != null && total > s.usable) {
+              badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-red-600 text-white';
+              statusEl.textContent = `Short by ${total - s.usable} (usable stock: ${s.usable})`;
+            } else if (s.usable != null && total === s.usable) {
+              badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-[#EA580C] text-white';
+              statusEl.textContent = `Full stock committed (${total} of ${s.usable})`;
+            } else {
+              badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-[#F7BA1E] text-[#141613]';
+              statusEl.textContent = s.usable != null
+                ? `${s.usable - total} spare of ${s.usable} usable`
+                : `${val.c} committed${val.p ? `, ${val.p} pencilled` : ''}`;
+            }
+
+            // Itemized gear chips for this day
+            const itemsWrap = document.getElementById('cap-insp-items');
+            itemsWrap.innerHTML = '';
+            if (detail && detail.items.length > 0) {
+              for (const item of detail.items) {
+                const chip = document.createElement('span');
+                const isShort = item.usable != null && item.c + item.p > item.usable;
+                chip.className = isShort
+                  ? 'px-2 py-0.5 rounded-full bg-red-500/25 border border-red-400/50 text-red-200 font-semibold tabular-nums'
+                  : 'px-2 py-0.5 rounded-full bg-white/10 text-white/80 font-medium tabular-nums';
+                const shortName = item.name
+                  .replace(/^Bell tent /i, '')
+                  .replace(/^Raised air-frame mattress$/i, 'Beds')
+                  .replace(/^Hotel linen and duvet set$/i, 'Linen')
+                  .replace(/^Pillow$/i, 'Pillows');
+                chip.textContent = `${shortName}: ${item.c}${item.p ? `+${item.p}` : ''}${item.usable != null ? `/${item.usable}` : ''}`;
+                itemsWrap.appendChild(chip);
+              }
+            }
+
+            // Active Jobs & Guest Stays driving this day
+            const sourcesWrap = document.getElementById('cap-insp-sources');
+            sourcesWrap.innerHTML = '';
+            if (detail && detail.sources.length > 0) {
+              for (const src of detail.sources) {
+                const a = document.createElement('a');
+                a.href = src.href;
+                a.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF7EE] font-semibold transition-colors';
+                const dot = document.createElement('span');
+                dot.className = src.kind === 'guest' ? 'w-2 h-2 rounded-full bg-sky-400' : 'w-2 h-2 rounded-full bg-[#F7BA1E]';
+                a.appendChild(dot);
+                a.appendChild(document.createTextNode(src.label));
+                sourcesWrap.appendChild(a);
+              }
+            } else {
+              const empty = document.createElement('span');
+              empty.className = 'text-white/45 text-xs';
+              empty.textContent = 'No jobs or guest stays out on this date.';
+              sourcesWrap.appendChild(empty);
+            }
+
+            // Month drill-down link
+            const mNum = Number(selectedIso.slice(5, 7));
+            const mParam = selectedIso.slice(0, 7);
+            document.getElementById('cap-insp-month-link').href = `/studio/ops/capacity?view=month&month=${mParam}`;
+            document.getElementById('cap-insp-month-label').textContent = `Open ${MONTH_NAMES[mNum]} Detail`;
+          }
+
+          for (const pill of pills) {
+            pill.addEventListener('click', () => {
+              activeSeriesId = pill.dataset.seriesId || 'all_tents';
+              const s = SERIES_BY_ID.get(activeSeriesId);
+              // If currently selected day has 0 for the newly picked item, jump to its peak day
+              if (s && s.peakIso && (!s.days[selectedIso] || s.days[selectedIso].c + s.days[selectedIso].p === 0)) {
+                selectedIso = s.peakIso;
+              }
+              renderSeries();
+            });
+          }
+
+          for (const tile of tiles) {
+            tile.addEventListener('click', () => {
+              selectedIso = tile.dataset.iso;
+              renderInspector();
+            });
+          }
+
+          renderInspector();
+        })();
+      </script>
+    </>
+  ) : monthView && (
+    <>
+      <nav class="ops-rise-2 flex gap-2 overflow-x-auto pb-1" aria-label="Months">
+        {
+          strip.map((entry) => (
+            <a
+              href={`/studio/ops/capacity?view=month&month=${entry.param}`}
+              class:list={[
+                'min-w-[4.5rem] rounded-2xl border px-3 py-2 text-center',
+                entry.active ? 'bg-[#111111] border-[#111111] text-white' : 'bg-white/80 border-[#7D6E23]/20 hover:border-[#F7BA1E]',
+              ]}
+            >
+              <span class="block text-[11px] font-extrabold uppercase tracking-wider">{entry.short}</span>
+              <span class:list={['block text-[10px]', entry.active ? 'text-white/70' : 'text-stone-500']}>
+                {entry.jobs}j · {entry.stays}s
               </span>
             </a>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
+          ))
+        }
+      </nav>
+
+      <section class="ops-rise-3 studio-panel rounded-3xl overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#7D6E23]/15 bg-[#EFE8DA]/70">
+          <a href={`/studio/ops/capacity?view=month&month=${monthView.prev}`} class="w-9 h-9 rounded-full border border-[#7D6E23]/25 flex items-center justify-center bg-white/80 hover:border-[#F7BA1E]" aria-label="Previous month">
+            <i class="fa-solid fa-chevron-left text-xs"></i>
+          </a>
+          <h2 class="font-display text-xl font-black">{monthView.label}</h2>
+          <a href={`/studio/ops/capacity?view=month&month=${monthView.next}`} class="w-9 h-9 rounded-full border border-[#7D6E23]/25 flex items-center justify-center bg-white/80 hover:border-[#F7BA1E]" aria-label="Next month">
+            <i class="fa-solid fa-chevron-right text-xs"></i>
+          </a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="text-[11px] border-collapse">
+            <thead>
+              <tr class="bg-[#FAF7EE]">
+                <th class="sticky left-0 z-10 bg-[#FAF7EE] text-left px-4 py-2 min-w-[12rem] text-[10px] uppercase tracking-widest text-stone-500">Item</th>
+                <th class="px-2 py-2 text-[10px] uppercase tracking-widest text-stone-500">Own</th>
+                {
+                  monthView.days.map((iso) => {
+                    const date = new Date(`${iso}T12:00:00`);
+                    const weekend = date.getDay() === 0 || date.getDay() === 6;
+                    return (
+                      <th class:list={['px-0.5 py-1 w-9 text-center font-semibold', weekend ? 'text-[#7D6E23]' : 'text-stone-500', iso === today && 'bg-[#F7BA1E]/40']}>
+                        <span class="block text-[9px] uppercase">{date.toLocaleDateString('en-GB', { weekday: 'narrow' })}</span>
+                        {date.getDate()}
+                      </th>
+                    );
+                  })
+                }
+              </tr>
+            </thead>
+            <tbody>
+              {
+                monthView.rows.map((row) => (
+                  <tr class="border-t border-stone-200/70">
+                    <th class="sticky left-0 z-10 bg-white text-left px-4 py-1.5 font-semibold whitespace-nowrap">{row.item.name}</th>
+                    <td class="px-2 text-center tabular-nums">
+                      {row.usable ?? <span class="text-amber-700 font-bold" title="Not counted yet">?</span>}
+                    </td>
+                    {row.committed.map((committed, index) => {
+                      const pencilled = row.pencilled[index];
+                      const total = committed + pencilled;
+                      return (
+                        <td class="p-0.5">
+                          <span
+                            class:list={['flex items-center justify-center h-7 rounded-md tabular-nums', monthCellClass(total, row.usable), pencilled > 0 && 'ring-1 ring-inset ring-[#7D6E23]/40']}
+                            title={`${monthView.days[index]}: ${committed} committed${pencilled ? `, ${pencilled} pencilled` : ''}${row.usable != null ? ` of ${row.usable}` : ''}`}
+                          >
+                            {total ? (pencilled ? `${committed}+${pencilled}` : committed) : '·'}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="flex flex-wrap gap-4 px-5 py-3 text-[11px] text-stone-600 border-t border-stone-200/70">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#F7BA1E]/35"></span> Within stock</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-300"></span> All of it out</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-red-500"></span> Short</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-stone-200"></span> Not counted yet</span>
+        </div>
+      </section>
+
+      <section class="studio-panel rounded-3xl p-6">
+        <h2 class="font-display text-lg font-black">What's out in {monthView.label}</h2>
+        {monthView.sources.length === 0 && <p class="text-sm text-stone-500 mt-2">Nothing booked this month.</p>}
+        <ul class="mt-3 grid md:grid-cols-2 gap-2">
+          {
+            monthView.sources.map((source) => (
+              <li>
+                <a href={source.href} class="flex items-center justify-between gap-3 rounded-xl bg-white border border-stone-200 px-3 py-2 hover:border-[#F7BA1E]">
+                  <span class="min-w-0">
+                    <span class="block text-sm font-semibold truncate">{source.label}</span>
+                    <span class="block text-[11px] text-stone-500">
+                      {formatDate(source.start, false)} → {formatDate(source.end, false)}
+                    </span>
+                  </span>
+                  <span
+                    class:list={[
+                      'shrink-0 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full',
+                      source.kind === 'guest' ? 'bg-sky-100 text-sky-900' : source.stage === 'confirmed' || source.stage === 'agreement_sent' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-600',
+                    ]}
+                  >
+                    {source.kind === 'guest' ? 'Guest stay' : labelFor(JOB_STAGES, source.stage || '')}
+                  </span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+    </>
+  )}
 </OpsShell>

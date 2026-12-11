@@ -954,6 +954,242 @@ export function capacityMonth(store: OpsStore, bookings: BookingRecord[], year: 
   };
 }
 
+export interface CapacityYearSeries {
+  id: string;
+  label: string;
+  shortLabel: string;
+  usable: number | null;
+  peak: number;
+  peakIso: string;
+  busiestMonth: number; // 1-12 or 0 if clear
+  busiestMonthPeak: number;
+  shortageDays: number;
+  activeDays: number;
+  /** Non-zero dates only (YYYY-MM-DD -> committed + pencilled) */
+  days: Record<string, { c: number; p: number }>;
+}
+
+export interface CapacityYearDayDetail {
+  items: Array<{ id: string; name: string; c: number; p: number; usable: number | null }>;
+  sources: Array<{
+    label: string;
+    kind: 'job' | 'guest';
+    stage?: string;
+    href: string;
+    start: string;
+    end: string;
+  }>;
+}
+
+export interface CapacityYearMonthMeta {
+  month: number; // 1-12
+  short: string;
+  label: string;
+  param: string; // YYYY-MM
+  daysInMonth: number;
+}
+
+export interface CapacityYear {
+  year: number;
+  prevYear: number;
+  nextYear: number;
+  availableYears: number[];
+  months: CapacityYearMonthMeta[];
+  series: CapacityYearSeries[];
+  dayDetails: Record<string, CapacityYearDayDetail>;
+}
+
+export function capacityYear(
+  store: OpsStore,
+  bookings: BookingRecord[],
+  year: number,
+  today = todayIso(),
+): CapacityYear {
+  const first = `${year}-01-01`;
+  const last = `${year}-12-31`;
+
+  const committedSources = demandSources(store, bookings, COMMITTED_STAGES, today);
+  const allSources = demandSources(store, bookings, LIVE_STAGES, today);
+  const committed = demandByDay(committedSources, first, last);
+  const all = demandByDay(allSources, first, last);
+
+  // Collect available years across all live demand sources
+  const yearSet = new Set<number>([year, Number(today.slice(0, 4))]);
+  for (const src of allSources) {
+    const sy = Number(src.start.slice(0, 4));
+    const ey = Number(src.end.slice(0, 4));
+    if (sy >= 2024 && sy <= 2035) yearSet.add(sy);
+    if (ey >= 2024 && ey <= 2035) yearSet.add(ey);
+  }
+  const availableYears = [...yearSet].sort((a, b) => a - b);
+
+  const tentKeys = new Set<FleetKey>(['tents4', 'tents5', 'tents6']);
+  const trackedItems = store.inventory.filter(
+    (item) => (item.fleetKey && tentKeys.has(item.fleetKey)) || all.has(item.id),
+  );
+  const tentItems = trackedItems.filter((item) => item.fleetKey && tentKeys.has(item.fleetKey));
+
+  const summarizeSeries = (
+    id: string,
+    label: string,
+    shortLabel: string,
+    usable: number | null,
+    daysMap: Record<string, { c: number; p: number }>,
+  ): CapacityYearSeries => {
+    let peak = 0;
+    let peakIso = '';
+    let shortageDays = 0;
+    let activeDays = 0;
+    const monthPeaks = new Array<number>(13).fill(0);
+
+    for (const [iso, { c, p }] of Object.entries(daysMap)) {
+      const total = c + p;
+      if (total <= 0) continue;
+      activeDays += 1;
+      const m = Number(iso.slice(5, 7));
+      if (total > monthPeaks[m]) monthPeaks[m] = total;
+      if (total > peak || (total === peak && (!peakIso || iso < peakIso))) {
+        peak = total;
+        peakIso = iso;
+      }
+      if (usable != null && total > usable) shortageDays += 1;
+    }
+
+    let busiestMonth = 0;
+    let busiestMonthPeak = 0;
+    for (let m = 1; m <= 12; m++) {
+      if (monthPeaks[m] > busiestMonthPeak) {
+        busiestMonthPeak = monthPeaks[m];
+        busiestMonth = m;
+      }
+    }
+
+    return {
+      id,
+      label,
+      shortLabel,
+      usable,
+      peak,
+      peakIso,
+      busiestMonth,
+      busiestMonthPeak,
+      shortageDays,
+      activeDays,
+      days: daysMap,
+    };
+  };
+
+  const allTentsDays: Record<string, { c: number; p: number }> = {};
+  const allGearDays: Record<string, { c: number; p: number }> = {};
+  const itemSeries: CapacityYearSeries[] = [];
+  const activeDates = new Set<string>();
+
+  for (const item of trackedItems) {
+    const cMap = committed.get(item.id);
+    const aMap = all.get(item.id);
+    const itemDays: Record<string, { c: number; p: number }> = {};
+    const isTent = Boolean(item.fleetKey && tentKeys.has(item.fleetKey));
+
+    if (aMap) {
+      for (const [iso, total] of aMap.entries()) {
+        if (total <= 0) continue;
+        const c = cMap?.get(iso) || 0;
+        const p = Math.max(0, total - c);
+        itemDays[iso] = { c, p };
+        activeDates.add(iso);
+
+        const prevGear = allGearDays[iso] || { c: 0, p: 0 };
+        allGearDays[iso] = { c: prevGear.c + c, p: prevGear.p + p };
+
+        if (isTent) {
+          const prevTent = allTentsDays[iso] || { c: 0, p: 0 };
+          allTentsDays[iso] = { c: prevTent.c + c, p: prevTent.p + p };
+        }
+      }
+    }
+
+    const shortLabel = item.name
+      .replace(/^Bell tent /i, '')
+      .replace(/^Raised air-frame mattress$/i, 'Beds')
+      .replace(/^Hotel linen and duvet set$/i, 'Linen')
+      .replace(/^Pillow$/i, 'Pillows');
+
+    itemSeries.push(summarizeSeries(item.id, item.name, shortLabel, usableQty(item, store), itemDays));
+  }
+
+  // Sum usable stock only when every item in the group has been counted (avoid misleading partial totals)
+  const tentUsables = tentItems.map((i) => usableQty(i, store)).filter((q): q is number => q != null);
+  const allTentsUsable =
+    tentItems.length > 0 && tentUsables.length === tentItems.length
+      ? tentUsables.reduce((s, n) => s + n, 0)
+      : null;
+  const gearUsables = trackedItems.map((i) => usableQty(i, store)).filter((q): q is number => q != null);
+  const allGearUsable =
+    trackedItems.length > 0 && gearUsables.length === trackedItems.length
+      ? gearUsables.reduce((s, n) => s + n, 0)
+      : null;
+
+  const series: CapacityYearSeries[] = [
+    summarizeSeries('all_tents', 'All Bell Tents', 'All Tents', allTentsUsable, allTentsDays),
+    summarizeSeries('all_gear', 'All Tracked Gear', 'All Gear', allGearUsable, allGearDays),
+    ...itemSeries,
+  ];
+
+  // Per-day detailed breakdown for clickable tile Floating Inspector
+  const dayDetails: Record<string, CapacityYearDayDetail> = {};
+  const yearSources = allSources.filter((s) => s.end >= first && s.start <= last);
+
+  for (const iso of activeDates) {
+    const items: CapacityYearDayDetail['items'] = [];
+    for (const item of trackedItems) {
+      const total = all.get(item.id)?.get(iso) || 0;
+      if (total <= 0) continue;
+      const c = committed.get(item.id)?.get(iso) || 0;
+      items.push({
+        id: item.id,
+        name: item.name,
+        c,
+        p: Math.max(0, total - c),
+        usable: usableQty(item, store),
+      });
+    }
+    const sources = yearSources
+      .filter((src) => src.start <= iso && src.end >= iso)
+      .map((src) => ({
+        label: src.label,
+        kind: src.kind,
+        stage: src.stage,
+        href: src.href,
+        start: src.start,
+        end: src.end,
+      }));
+    dayDetails[iso] = { items, sources };
+  }
+
+  const monthLabels = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const monthShorts = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months: CapacityYearMonthMeta[] = monthLabels.map((label, idx) => ({
+    month: idx + 1,
+    short: monthShorts[idx],
+    label,
+    param: `${year}-${String(idx + 1).padStart(2, '0')}`,
+    daysInMonth: new Date(year, idx + 1, 0).getDate(),
+  }));
+
+  return {
+    year,
+    prevYear: year - 1,
+    nextYear: year + 1,
+    availableYears,
+    months,
+    series,
+    dayDetails,
+  };
+}
+
 // ---------- site visits ----------
 
 /** Share of checks in their good state. A `good: false` flag counts as good when it is not ticked. */
