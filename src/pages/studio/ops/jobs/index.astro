@@ -1,29 +1,160 @@
 ---
 import OpsShell from '../../../../components/OpsShell.astro';
 import { getAllBookings } from '../../../../lib/booking-store';
-import { formatDate, formatGbp, jobFinancials } from '../../../../lib/ops-metrics';
+import {
+  formatDate,
+  formatGbp,
+  isTaskOverdue,
+  jobFinancials,
+  nextStep,
+  taskDueDate,
+  todayIso,
+  vanLoad,
+} from '../../../../lib/ops-metrics';
 import { getOpsStore } from '../../../../lib/ops-store';
-import { JOB_STAGES, JOB_TYPES, labelFor, LIVE_STAGES } from '../../../../lib/ops-types';
+import {
+  JOB_STAGES,
+  JOB_TYPES,
+  labelFor,
+  LIVE_STAGES,
+  type JobStage,
+  type OpsJob,
+} from '../../../../lib/ops-types';
 
 const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
-const view = Astro.url.searchParams.get('view') || 'live';
-const views = [
-  { id: 'live', label: 'Live' },
-  { id: 'closed', label: 'Closed' },
-  { id: 'lost', label: 'Lost' },
-  { id: 'all', label: 'All' },
-];
+const today = todayIso();
+const initialLayout = Astro.url.searchParams.get('layout') === 'table' ? 'table' : 'board';
 const clients = [...store.clients].sort((a, b) => a.name.localeCompare(b.name));
-const clientName = (id: string) => store.clients.find((client) => client.id === id)?.name || '—';
+const clientById = new Map(store.clients.map((c) => [c.id, c]));
+const clientName = (id: string) => clientById.get(id)?.name || 'Unassigned client';
 
-const rows = store.jobs
-  .filter((job) =>
-    view === 'all' ? true : view === 'live' ? LIVE_STAGES.includes(job.stage) : job.stage === view,
-  )
-  .map((job) => ({ job, fin: jobFinancials(store, job, bookings) }))
+interface EnrichedJob {
+  job: OpsJob;
+  client: string;
+  fin: ReturnType<typeof jobFinancials>;
+  van: ReturnType<typeof vanLoad>;
+  next: ReturnType<typeof nextStep>;
+  tasks: Array<{
+    id: string;
+    title: string;
+    status: string;
+    owner: string;
+    dueDate: string;
+    overdue: boolean;
+  }>;
+  tasksTotal: number;
+  tasksDone: number;
+  tasksOverdue: number;
+  payPct: number;
+  searchBlob: string;
+}
+
+const enrichedJobs: EnrichedJob[] = store.jobs
+  .map((job) => {
+    const fin = jobFinancials(store, job, bookings);
+    const van = vanLoad(job, fin);
+    const next = nextStep(store, job, fin);
+    const client = clientName(job.clientId);
+    const rawTasks = store.tasks.filter((t) => t.jobId === job.id);
+    const tasks = rawTasks
+      .map((t) => {
+        const dueDate = taskDueDate(t, job);
+        return {
+          id: t.id,
+          title: t.title,
+          status: t.status,
+          owner: t.owner,
+          dueDate,
+          overdue: isTaskOverdue(t, job, today),
+        };
+      })
+      .sort((a, b) => {
+        if (a.status === 'done' && b.status !== 'done') return 1;
+        if (a.status !== 'done' && b.status === 'done') return -1;
+        return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+      });
+
+    const tasksTotal = tasks.length;
+    const tasksDone = tasks.filter((t) => t.status === 'done').length;
+    const tasksOverdue = tasks.filter((t) => t.overdue).length;
+    const payPct =
+      fin.quoteTotal > 0 ? Math.min(100, Math.round((fin.paidToDate / fin.quoteTotal) * 100)) : 0;
+
+    return {
+      job,
+      client,
+      fin,
+      van,
+      next,
+      tasks,
+      tasksTotal,
+      tasksDone,
+      tasksOverdue,
+      payPct,
+      searchBlob: [job.title, client, job.venue, job.type, job.id, job.nextStepNote]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase(),
+    };
+  })
   .sort((a, b) => (a.job.arrivalDate || '9999').localeCompare(b.job.arrivalDate || '9999'));
 
-const totals = rows.reduce(
+const liveJobs = enrichedJobs.filter((item) => LIVE_STAGES.includes(item.job.stage));
+const kpis = {
+  liveCount: liveJobs.length,
+  pipelineValue: liveJobs.reduce((sum, x) => sum + x.fin.quoteTotal, 0),
+  stillToCollect: liveJobs.reduce((sum, x) => sum + x.fin.stillToCollect, 0),
+  tentsInPlay: liveJobs.reduce((sum, x) => sum + x.fin.tents, 0),
+  overdueTasks: liveJobs.reduce((sum, x) => sum + x.tasksOverdue, 0),
+};
+
+const activeStageIds: JobStage[] = ['enquiry', 'quote', 'agreement_sent', 'confirmed'];
+const archiveStageIds: JobStage[] = ['closed', 'lost'];
+
+const stageDotClass: Record<JobStage, string> = {
+  enquiry: 'bg-stone-400',
+  quote: 'bg-[#F7BA1E]',
+  agreement_sent: 'bg-[#7D6E23]',
+  confirmed: 'bg-[#4F571A]',
+  closed: 'bg-stone-500',
+  lost: 'bg-red-500',
+};
+
+const stageBadgeClass: Record<JobStage, string> = {
+  enquiry: 'bg-stone-100 text-stone-700',
+  quote: 'bg-amber-100 text-amber-900',
+  agreement_sent: 'bg-[#7D6E23]/15 text-[#5c5118]',
+  confirmed: 'bg-emerald-100 text-emerald-800',
+  closed: 'bg-stone-200 text-stone-700',
+  lost: 'bg-red-100 text-red-800',
+};
+
+const typePillClass: Record<string, string> = {
+  wedding: 'bg-rose-50 text-rose-800 border-rose-200/80',
+  event: 'bg-amber-50 text-amber-900 border-amber-200/80',
+  festival: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+  corporate: 'bg-sky-50 text-sky-800 border-sky-200/80',
+  party: 'bg-stone-100 text-stone-700 border-stone-200',
+};
+
+const makeColumnData = (stageId: JobStage) => {
+  const stageMeta = JOB_STAGES.find((s) => s.id === stageId)!;
+  const items = enrichedJobs.filter((x) => x.job.stage === stageId);
+  const totalQuote = items.reduce((s, x) => s + x.fin.quoteTotal, 0);
+  const totalTents = items.reduce((s, x) => s + x.fin.tents, 0);
+  return {
+    id: stageId,
+    label: stageMeta.label,
+    items,
+    totalQuote,
+    totalTents,
+  };
+};
+
+const activeColumns = activeStageIds.map(makeColumnData);
+const archiveColumns = archiveStageIds.map(makeColumnData);
+
+const tableTotals = enrichedJobs.reduce(
   (sum, { fin }) => ({
     quote: sum.quote + fin.quoteTotal,
     paid: sum.paid + fin.paidToDate,
@@ -32,34 +163,541 @@ const totals = rows.reduce(
   }),
   { quote: 0, paid: 0, collect: 0, tents: 0 },
 );
-const stageClass: Record<string, string> = {
-  enquiry: 'bg-stone-100 text-stone-700',
-  quote: 'bg-sky-100 text-sky-900',
-  agreement_sent: 'bg-amber-100 text-amber-900',
-  confirmed: 'bg-emerald-100 text-emerald-800',
-  closed: 'bg-stone-200 text-stone-700',
-  lost: 'bg-red-100 text-red-800',
-};
+
+// Lightweight embedded JSON for zero-latency Quick-Inspect Slide-Over Drawer
+const drawerPayload = enrichedJobs.map((item) => ({
+  id: item.job.id,
+  title: item.job.title,
+  client: item.client,
+  type: item.job.type,
+  typeLabel: labelFor(JOB_TYPES, item.job.type),
+  stage: item.job.stage,
+  stageLabel: labelFor(JOB_STAGES, item.job.stage),
+  venue: item.job.venue || '',
+  arrivalDate: item.job.arrivalDate || '',
+  arrivalFormatted: item.job.arrivalDate ? formatDate(item.job.arrivalDate) : 'Dates TBC',
+  departureFormatted: item.job.departureDate ? formatDate(item.job.departureDate) : '',
+  daysToGo: item.fin.daysToGo,
+  guests: item.job.guests || 0,
+  tents: item.fin.tents,
+  tentsAreEstimate: item.fin.tentsAreEstimate,
+  quoteTotal: item.fin.quoteTotal,
+  paidToDate: item.fin.paidToDate,
+  stillToCollect: item.fin.stillToCollect,
+  payPct: item.payPct,
+  vanSummary: item.van.summary,
+  siteVisitNeeded: item.job.siteVisitNeeded,
+  siteVisitDate: item.job.siteVisitDate || '',
+  agreementSigned: item.job.agreementSigned,
+  nextStepNote: item.job.nextStepNote || '',
+  computedNextStep: item.next.text,
+  tasks: item.tasks,
+}));
 ---
 
-<OpsShell title="Jobs" tab="jobs" heading="Jobs" intro="Weddings, events, festivals and corporate work. Each job holds its quote, payments, kit, tasks and site visit.">
-  <section class="ops-rise-2 flex flex-wrap gap-2">
-    {
-      views.map((item) => (
-        <a
-          href={`/studio/ops/jobs?view=${item.id}`}
-          class:list={[
-            'rounded-full px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider border',
-            item.id === view ? 'bg-[#111111] border-[#111111] text-white' : 'bg-white/80 border-[#7D6E23]/25 text-stone-600 hover:text-[#111111]',
-          ]}
+<OpsShell
+  title="Jobs Kanban Board"
+  tab="jobs"
+  heading="Jobs Kanban Board"
+  intro="Drag jobs across pipeline stages, inspect financials & tasks in the slide-over drawer, or switch to spreadsheet view."
+>
+  <!-- =========================================================
+       TOP MISSION CONTROL COMMAND STRIP
+       ========================================================= -->
+  <section
+    class="ops-rise-1 rounded-3xl bg-[#141613] text-[#FDFBF7] p-5 sm:p-6 shadow-lg border border-white/10 space-y-4"
+    data-jobs-workspace
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#F7BA1E]">
+          Cosy Ops · Project Pipeline
+        </p>
+        <h2 class="font-display text-xl sm:text-2xl font-black tracking-tight text-white mt-0.5">
+          Interactive Job Board
+        </h2>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Board / Table Segmented Switch -->
+        <div
+          class="inline-flex items-center rounded-full bg-[#1E221C] p-1 border border-white/10"
+          role="tablist"
+          aria-label="Jobs view mode"
         >
-          {item.label}
-        </a>
-      ))
-    }
+          <button
+            type="button"
+            role="tab"
+            data-jobs-view-btn="board"
+            aria-selected={initialLayout === 'board' ? 'true' : 'false'}
+            class:list={[
+              'rounded-full px-3.5 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider transition flex items-center gap-1.5',
+              initialLayout === 'board'
+                ? 'bg-[#F7BA1E] text-[#141613] shadow-sm'
+                : 'text-stone-300 hover:text-white',
+            ]}
+          >
+            <i class="fa-solid fa-table-columns text-[11px]"></i>
+            Board
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-jobs-view-btn="table"
+            aria-selected={initialLayout === 'table' ? 'true' : 'false'}
+            class:list={[
+              'rounded-full px-3.5 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider transition flex items-center gap-1.5',
+              initialLayout === 'table'
+                ? 'bg-[#F7BA1E] text-[#141613] shadow-sm'
+                : 'text-stone-300 hover:text-white',
+            ]}
+          >
+            <i class="fa-solid fa-table-list text-[11px]"></i>
+            Table
+          </button>
+        </div>
+
+        <!-- Show Closed & Lost Toggle -->
+        <button
+          type="button"
+          data-toggle-archive-cols
+          aria-pressed="false"
+          class="rounded-full bg-[#1E221C] hover:bg-white/15 border border-white/10 px-3.5 py-2 font-mono text-[11px] font-semibold text-stone-300 hover:text-white transition flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-box-archive text-[11px] text-stone-400"></i>
+          <span>Closed &amp; Lost ({archiveColumns.reduce((s, c) => s + c.items.length, 0)})</span>
+        </button>
+
+        <!-- + New Job Modal Trigger -->
+        <button
+          type="button"
+          data-open-new-job-modal
+          class="rounded-full bg-[#F7BA1E] hover:brightness-105 text-[#141613] px-4 py-2 font-display text-[11px] font-black uppercase tracking-wider transition shadow-sm flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-plus"></i>
+          New Job
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Telemetry Strip -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+      <div class="rounded-2xl bg-[#1E221C] border border-white/8 px-3.5 py-2.5">
+        <p class="font-mono text-[9px] uppercase tracking-widest text-stone-400">Live Jobs</p>
+        <p class="font-display text-xl font-black text-white tabular-nums mt-0.5" data-kpi-live>
+          {kpis.liveCount}
+        </p>
+      </div>
+      <div class="rounded-2xl bg-[#1E221C] border border-white/8 px-3.5 py-2.5">
+        <p class="font-mono text-[9px] uppercase tracking-widest text-stone-400">Pipeline Value</p>
+        <p class="font-display text-xl font-black text-white tabular-nums mt-0.5" data-kpi-pipeline>
+          {formatGbp(kpis.pipelineValue)}
+        </p>
+      </div>
+      <div class="rounded-2xl bg-[#1E221C] border border-white/8 px-3.5 py-2.5">
+        <p class="font-mono text-[9px] uppercase tracking-widest text-stone-400">Still to Collect</p>
+        <p class="font-display text-xl font-black text-[#F7BA1E] tabular-nums mt-0.5" data-kpi-collect>
+          {formatGbp(kpis.stillToCollect)}
+        </p>
+      </div>
+      <div class="rounded-2xl bg-[#1E221C] border border-white/8 px-3.5 py-2.5">
+        <p class="font-mono text-[9px] uppercase tracking-widest text-stone-400">Tents in Play</p>
+        <p class="font-display text-xl font-black text-white tabular-nums mt-0.5" data-kpi-tents>
+          {kpis.tentsInPlay}
+        </p>
+      </div>
+      <div class="rounded-2xl bg-[#1E221C] border border-white/8 px-3.5 py-2.5 col-span-2 sm:col-span-1">
+        <p class="font-mono text-[9px] uppercase tracking-widest text-stone-400">Overdue Tasks</p>
+        <p
+          class:list={[
+            'font-display text-xl font-black tabular-nums mt-0.5',
+            kpis.overdueTasks > 0 ? 'text-red-400' : 'text-emerald-400',
+          ]}
+          data-kpi-overdue
+        >
+          {kpis.overdueTasks}
+        </p>
+      </div>
+    </div>
+
+    <!-- Filter Chips + Search + Sort Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by job type">
+        <button
+          type="button"
+          data-job-type-filter="all"
+          class="rounded-full px-3 py-1.5 text-xs font-semibold bg-[#F7BA1E] text-[#141613] transition"
+        >
+          All ({enrichedJobs.length})
+        </button>
+        {
+          JOB_TYPES.map((t) => {
+            const count = enrichedJobs.filter((x) => x.job.type === t.id).length;
+            return (
+              <button
+                type="button"
+                data-job-type-filter={t.id}
+                class="rounded-full px-3 py-1.5 text-xs font-semibold bg-[#1E221C] text-stone-300 hover:text-white border border-white/10 transition"
+              >
+                {t.label}
+                {count > 0 && <span class="ml-1 opacity-65 font-mono text-[10px]">{count}</span>}
+              </button>
+            );
+          })
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <label class="relative flex-1 sm:flex-initial">
+          <span class="sr-only">Filter jobs</span>
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
+          <input
+            type="search"
+            data-jobs-search
+            placeholder="Filter jobs, client, venue…"
+            class="w-full sm:w-56 rounded-full bg-[#1E221C] border border-white/12 pl-8 pr-3.5 py-1.5 text-xs text-white placeholder:text-stone-400 focus:outline-none focus:border-[#F7BA1E]"
+          />
+        </label>
+        <label class="inline-flex items-center gap-1.5">
+          <span class="sr-only">Sort jobs</span>
+          <select
+            data-jobs-sort
+            class="rounded-full bg-[#1E221C] border border-white/12 px-3 py-1.5 font-mono text-[11px] text-stone-200 focus:outline-none focus:border-[#F7BA1E]"
+          >
+            <option value="arrival">Sort: Arrival date</option>
+            <option value="value">Sort: Value high → low</option>
+            <option value="days">Sort: Days to go</option>
+          </select>
+        </label>
+      </div>
+    </div>
   </section>
 
-  <section class="ops-rise-2 studio-panel rounded-3xl overflow-hidden">
+  <!-- =========================================================
+       KANBAN BOARD VIEW
+       ========================================================= -->
+  <section
+    id="jobs-board-view"
+    class:list={['ops-rise-2', initialLayout === 'table' && 'hidden']}
+    aria-label="Jobs Kanban Board"
+  >
+    <div class="flex flex-col lg:flex-row gap-3.5 items-stretch overflow-x-auto pb-2">
+      <!-- 4 Primary Active Columns -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 flex-1 min-w-0">
+        {
+          activeColumns.map((col) => (
+            <div
+              data-kanban-column
+              data-stage={col.id}
+              data-label={col.label}
+              class="rounded-3xl bg-[#F5F3EC] border border-[#7D6E23]/18 p-3.5 flex flex-col min-h-[420px] transition-all"
+            >
+              <!-- Column Header with Count + Live £ + Live Tents Rollups -->
+              <div class="px-1 pb-3 mb-2 border-b border-[#7D6E23]/12">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class={`w-2.5 h-2.5 rounded-full shrink-0 ${stageDotClass[col.id]}`}></span>
+                    <h3 class="font-display text-xs font-black uppercase tracking-wider text-[#141613] truncate">
+                      {col.label}
+                    </h3>
+                  </div>
+                  <span
+                    data-kanban-count
+                    class="rounded-full bg-white border border-stone-200/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#141613] tabular-nums"
+                  >
+                    {col.items.length}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between mt-1.5 font-mono text-[11px]">
+                  <span data-kanban-value class="font-bold text-[#7D6E23] tabular-nums">
+                    {formatGbp(col.totalQuote)}
+                  </span>
+                  <span data-kanban-tents class="text-stone-500 tabular-nums">
+                    {col.totalTents} {col.totalTents === 1 ? 'tent' : 'tents'}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Cards Stack -->
+              <div data-kanban-list class="space-y-2.5 flex-1">
+                {col.items.map((item) => (
+                  <article
+                    data-kanban-card
+                    data-id={item.job.id}
+                    data-stage={item.job.stage}
+                    data-type={item.job.type}
+                    data-quote={item.fin.quoteTotal}
+                    data-paid={item.fin.paidToDate}
+                    data-collect={item.fin.stillToCollect}
+                    data-tents={item.fin.tents}
+                    data-arrival={item.job.arrivalDate || '9999-99-99'}
+                    data-days={item.fin.daysToGo ?? 99999}
+                    data-overdue={item.tasksOverdue}
+                    data-search={item.searchBlob}
+                    draggable="true"
+                    tabindex="0"
+                    class="group rounded-2xl bg-white border border-stone-200/90 p-3.5 shadow-sm hover:border-[#F7BA1E] hover:shadow-md transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F7BA1E]"
+                  >
+                    <!-- Top Meta Row: Type Pill + Countdown -->
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        class={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${typePillClass[item.job.type] || typePillClass.party}`}
+                      >
+                        {labelFor(JOB_TYPES, item.job.type)}
+                      </span>
+                      <span
+                        class:list={[
+                          'font-mono text-[10px] font-semibold tabular-nums',
+                          item.fin.daysToGo !== null && item.fin.daysToGo < 0
+                            ? 'text-red-600'
+                            : item.fin.daysToGo !== null && item.fin.daysToGo <= 21
+                              ? 'text-amber-700 font-bold'
+                              : 'text-stone-400',
+                        ]}
+                      >
+                        {item.fin.daysToGo === null
+                          ? 'Dates TBC'
+                          : item.fin.daysToGo < 0
+                            ? `${Math.abs(item.fin.daysToGo)}d ago`
+                            : `${item.fin.daysToGo}d`}
+                      </span>
+                    </div>
+
+                    <!-- Title & Client/Venue -->
+                    <div class="mt-2">
+                      <h4 class="font-display font-extrabold text-[13.5px] leading-snug text-[#141613] group-hover:text-[#7D6E23] transition-colors">
+                        {item.job.title}
+                      </h4>
+                      <p class="text-[11.5px] text-stone-500 mt-0.5 truncate">
+                        {item.client}
+                        {item.job.venue && <> · {item.job.venue}</>}
+                      </p>
+                    </div>
+
+                    <!-- Financials + Tents/Date Chip -->
+                    <div class="flex items-center justify-between gap-2 mt-3">
+                      <span class="font-display font-black text-base text-[#141613] tabular-nums">
+                        {formatGbp(item.fin.quoteTotal)}
+                      </span>
+                      <span class="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7]/80 text-[#92400E] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap">
+                        {item.fin.tents}
+                        {item.fin.tentsAreEstimate && '~'}t ·{' '}
+                        {item.job.arrivalDate ? formatDate(item.job.arrivalDate).replace(/^[A-Za-z]+ /, '').replace(/ \d{4}$/, '') : 'TBC'}
+                      </span>
+                    </div>
+
+                    <!-- Payment Progress Bar -->
+                    <div
+                      class="mt-2 h-1.5 w-full rounded-full bg-[#F5F3EC] overflow-hidden"
+                      title={`Paid ${formatGbp(item.fin.paidToDate)} of ${formatGbp(item.fin.quoteTotal)} (${item.payPct}%)`}
+                    >
+                      <div
+                        class="h-full rounded-full bg-[#4F571A] transition-all"
+                        style={`width: ${item.payPct}%`}
+                      />
+                    </div>
+
+                    <!-- Tasks + Next Step Footer -->
+                    <div class="mt-2.5 pt-2 border-t border-stone-100 flex items-center justify-between gap-2 text-[11px]">
+                      <span
+                        class:list={[
+                          'font-mono text-[10px] font-semibold inline-flex items-center gap-1 shrink-0',
+                          item.tasksOverdue > 0
+                            ? 'text-red-600'
+                            : item.tasksTotal > 0 && item.tasksDone === item.tasksTotal
+                              ? 'text-emerald-700'
+                              : 'text-stone-500',
+                        ]}
+                      >
+                        <i class="fa-regular fa-square-check text-[10px]"></i>
+                        {item.tasksDone}/{item.tasksTotal}
+                        {item.tasksOverdue > 0 && (
+                          <span class="rounded bg-red-100 text-red-700 px-1 py-0.2 text-[9px] font-bold">
+                            {item.tasksOverdue}!
+                          </span>
+                        )}
+                      </span>
+                      <span class="text-stone-500 truncate text-right" data-card-next-step>
+                        {item.next.text}
+                      </span>
+                    </div>
+
+                    <!-- Accessible stage quick-move + open workspace link -->
+                    <div
+                      class="mt-2 flex items-center justify-between gap-2 opacity-80 group-hover:opacity-100 transition-opacity"
+                      data-no-drawer
+                    >
+                      <label class="sr-only" for={`move-${item.job.id}`}>
+                        Move {item.job.title}
+                      </label>
+                      <select
+                        id={`move-${item.job.id}`}
+                        data-kanban-move
+                        class="flex-1 rounded-lg border border-stone-200 bg-stone-50 text-[10.5px] text-stone-600 px-2 py-1 focus:outline-none focus:border-[#F7BA1E]"
+                      >
+                        {JOB_STAGES.map((stage) => (
+                          <option value={stage.id} selected={stage.id === item.job.stage}>
+                            {stage.label}
+                          </option>
+                        ))}
+                      </select>
+                      <a
+                        href={`/studio/ops/jobs/${encodeURIComponent(item.job.id)}`}
+                        class="rounded-lg border border-stone-200 bg-stone-50 hover:bg-[#141613] hover:text-[#F7BA1E] hover:border-[#141613] px-2 py-1 text-[10.5px] font-semibold text-stone-600 transition"
+                        title="Open full job workspace"
+                      >
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <!-- Empty State Dropzone -->
+              <div
+                data-kanban-empty
+                class:list={[
+                  'mt-2 rounded-2xl border border-dashed border-[#7D6E23]/25 bg-white/50 px-3 py-8 text-center text-xs text-stone-400',
+                  col.items.length > 0 && 'hidden',
+                ]}
+              >
+                Drop a job here
+              </div>
+            </div>
+          ))
+        }
+      </div>
+
+      <!-- 2 Collapsible Archive Columns (Closed & Lost — Hello Ivy Rail Pattern) -->
+      <div class="flex lg:flex-row gap-2.5 shrink-0" data-archive-rails>
+        {
+          archiveColumns.map((col) => (
+            <div
+              data-kanban-column
+              data-archive-column
+              data-collapsed="true"
+              data-stage={col.id}
+              data-label={col.label}
+              class="rounded-3xl bg-[#F5F3EC]/85 border border-stone-200 p-3 flex flex-col transition-all lg:w-[58px] min-h-[120px] lg:min-h-[420px]"
+            >
+              <!-- Collapsed Rail Trigger -->
+              <button
+                type="button"
+                data-archive-rail-btn
+                class="flex lg:flex-col items-center justify-between lg:justify-start gap-2.5 w-full text-stone-500 hover:text-[#141613] transition"
+                title={`Expand ${col.label} column`}
+              >
+                <span
+                  data-kanban-count
+                  class="rounded-full bg-white border border-stone-200 px-2 py-0.5 font-mono text-[10px] font-bold text-stone-600 tabular-nums"
+                >
+                  {col.items.length}
+                </span>
+                <span class="font-mono text-[10px] font-bold uppercase tracking-widest lg:[writing-mode:vertical-rl] lg:rotate-180">
+                  {col.label}
+                </span>
+                <i class="fa-solid fa-chevron-left text-[10px] opacity-60 hidden lg:inline" data-rail-chevron></i>
+              </button>
+
+              <!-- Expanded Header (shown when expanded) -->
+              <div data-archive-expanded-header class="hidden px-1 pb-3 mb-2 border-b border-stone-200/80">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class={`w-2.5 h-2.5 rounded-full ${stageDotClass[col.id]}`}></span>
+                    <h3 class="font-display text-xs font-black uppercase tracking-wider text-[#141613]">
+                      {col.label}
+                    </h3>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span
+                      data-kanban-count-mirror
+                      class="rounded-full bg-white border border-stone-200 px-2 py-0.5 font-mono text-[11px] font-bold text-stone-700"
+                    >
+                      {col.items.length}
+                    </span>
+                    <button
+                      type="button"
+                      data-archive-collapse-btn
+                      class="rounded-full w-6 h-6 hover:bg-stone-200/80 text-stone-500 flex items-center justify-center"
+                      title={`Collapse ${col.label}`}
+                    >
+                      <i class="fa-solid fa-xmark text-[10px]"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between mt-1.5 font-mono text-[11px]">
+                  <span data-kanban-value class="font-bold text-stone-600 tabular-nums">
+                    {formatGbp(col.totalQuote)}
+                  </span>
+                  <span data-kanban-tents class="text-stone-400 tabular-nums">
+                    {col.totalTents} {col.totalTents === 1 ? 'tent' : 'tents'}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Archive Cards List (hidden while collapsed, still valid drop target) -->
+              <div data-kanban-list data-archive-body class="hidden space-y-2.5 flex-1">
+                {col.items.map((item) => (
+                  <article
+                    data-kanban-card
+                    data-id={item.job.id}
+                    data-stage={item.job.stage}
+                    data-type={item.job.type}
+                    data-quote={item.fin.quoteTotal}
+                    data-paid={item.fin.paidToDate}
+                    data-collect={item.fin.stillToCollect}
+                    data-tents={item.fin.tents}
+                    data-arrival={item.job.arrivalDate || '9999-99-99'}
+                    data-days={item.fin.daysToGo ?? 99999}
+                    data-overdue={item.tasksOverdue}
+                    data-search={item.searchBlob}
+                    draggable="true"
+                    tabindex="0"
+                    class="group rounded-2xl bg-white border border-stone-200/90 p-3.5 shadow-sm hover:border-[#F7BA1E] transition-all cursor-pointer"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="rounded-full bg-stone-100 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-stone-600">
+                        {labelFor(JOB_TYPES, item.job.type)}
+                      </span>
+                      <span class="font-mono text-[10px] text-stone-400">
+                        {item.job.arrivalDate ? formatDate(item.job.arrivalDate) : 'TBC'}
+                      </span>
+                    </div>
+                    <h4 class="font-display font-extrabold text-[13px] text-[#141613] mt-2">
+                      {item.job.title}
+                    </h4>
+                    <p class="text-[11px] text-stone-500 mt-0.5 truncate">{item.client}</p>
+                    <div class="flex items-center justify-between mt-2.5">
+                      <span class="font-display font-black text-sm tabular-nums">
+                        {formatGbp(item.fin.quoteTotal)}
+                      </span>
+                      <span class="font-mono text-[10px] text-stone-500">{item.fin.tents}t</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div
+                data-kanban-empty
+                data-archive-empty
+                class="hidden mt-2 rounded-2xl border border-dashed border-stone-300 bg-white/50 px-3 py-8 text-center text-xs text-stone-400"
+              >
+                Drop here to mark {col.label.toLowerCase()}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       FINANCIAL SUMMARY TABLE VIEW (Preserved Behind Toggle)
+       ========================================================= -->
+  <section
+    id="jobs-table-view"
+    class:list={['ops-rise-2 studio-panel rounded-3xl overflow-hidden', initialLayout !== 'table' && 'hidden']}
+    aria-label="Jobs Financial Summary Table"
+  >
     <div class="overflow-x-auto">
       <table class="w-full text-sm">
         <thead class="bg-[#EFE8DA]/80 text-[10px] uppercase tracking-widest text-stone-600">
@@ -70,59 +708,94 @@ const stageClass: Record<string, string> = {
             <th class="text-right px-3 py-3">Tents</th>
             <th class="text-right px-3 py-3">Total</th>
             <th class="text-right px-3 py-3">Paid</th>
-            <th class="text-right px-4 py-3">To collect</th>
+            <th class="text-right px-3 py-3">To collect</th>
+            <th class="text-right px-4 py-3">Inspect</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-stone-200/70">
+        <tbody class="divide-y divide-stone-200/70" data-jobs-table-body>
           {
-            rows.length === 0 && (
+            enrichedJobs.length === 0 && (
               <tr>
-                <td colspan="7" class="px-4 py-10 text-center text-stone-500">
-                  No jobs in this view.
+                <td colspan="8" class="px-4 py-10 text-center text-stone-500">
+                  No jobs yet. Create your first job using "+ New Job".
                 </td>
               </tr>
             )
           }
           {
-            rows.map(({ job, fin }) => (
-              <tr class="hover:bg-[#F7BA1E]/5">
+            enrichedJobs.map((item) => (
+              <tr
+                data-table-row
+                data-id={item.job.id}
+                data-stage={item.job.stage}
+                data-type={item.job.type}
+                data-quote={item.fin.quoteTotal}
+                data-arrival={item.job.arrivalDate || '9999-99-99'}
+                data-days={item.fin.daysToGo ?? 99999}
+                data-search={item.searchBlob}
+                class="hover:bg-[#F7BA1E]/8 transition-colors"
+              >
                 <td class="px-4 py-3">
-                  <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="font-semibold text-[#111111] hover:text-[#7D6E23]">
-                    {job.title}
+                  <a
+                    href={`/studio/ops/jobs/${encodeURIComponent(item.job.id)}`}
+                    class="font-semibold text-[#111111] hover:text-[#7D6E23]"
+                  >
+                    {item.job.title}
                   </a>
                   <p class="text-[11px] text-stone-500">
-                    {clientName(job.clientId)} · {labelFor(JOB_TYPES, job.type)}
-                    {job.venue && <> · {job.venue}</>}
+                    {item.client} · {labelFor(JOB_TYPES, item.job.type)}
+                    {item.job.venue && <> · {item.job.venue}</>}
                   </p>
                 </td>
                 <td class="px-3 py-3">
-                  <span class={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${stageClass[job.stage]}`}>
-                    {labelFor(JOB_STAGES, job.stage)}
+                  <span
+                    data-row-stage-badge
+                    class={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full ${stageBadgeClass[item.job.stage]}`}
+                  >
+                    {labelFor(JOB_STAGES, item.job.stage)}
                   </span>
                 </td>
-                <td class="px-3 py-3 whitespace-nowrap text-stone-600">{formatDate(job.arrivalDate)}</td>
-                <td class="px-3 py-3 text-right tabular-nums">
-                  {fin.tents}
-                  {fin.tentsAreEstimate && <span class="text-stone-400">~</span>}
+                <td class="px-3 py-3 whitespace-nowrap text-stone-600">
+                  {formatDate(item.job.arrivalDate)}
                 </td>
-                <td class="px-3 py-3 text-right tabular-nums font-semibold">{formatGbp(fin.quoteTotal)}</td>
-                <td class="px-3 py-3 text-right tabular-nums text-emerald-700">{formatGbp(fin.paidToDate)}</td>
-                <td class="px-4 py-3 text-right tabular-nums">{formatGbp(fin.stillToCollect)}</td>
+                <td class="px-3 py-3 text-right tabular-nums">
+                  {item.fin.tents}
+                  {item.fin.tentsAreEstimate && <span class="text-stone-400">~</span>}
+                </td>
+                <td class="px-3 py-3 text-right tabular-nums font-semibold">
+                  {formatGbp(item.fin.quoteTotal)}
+                </td>
+                <td class="px-3 py-3 text-right tabular-nums text-emerald-700">
+                  {formatGbp(item.fin.paidToDate)}
+                </td>
+                <td class="px-3 py-3 text-right tabular-nums">
+                  {formatGbp(item.fin.stillToCollect)}
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    data-open-job-drawer={item.job.id}
+                    class="rounded-full border border-stone-200 bg-white hover:bg-[#141613] hover:text-[#F7BA1E] hover:border-[#141613] px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition"
+                  >
+                    Quick inspect
+                  </button>
+                </td>
               </tr>
             ))
           }
         </tbody>
         {
-          rows.length > 0 && (
+          enrichedJobs.length > 0 && (
             <tfoot class="bg-[#FAF7EE] text-xs font-bold">
               <tr>
-                <td class="px-4 py-3" colspan="3">
-                  {rows.length} job{rows.length === 1 ? '' : 's'}
+                <td class="px-4 py-3" colspan="3" data-table-total-count>
+                  {enrichedJobs.length} job{enrichedJobs.length === 1 ? '' : 's'}
                 </td>
-                <td class="px-3 py-3 text-right tabular-nums">{totals.tents}</td>
-                <td class="px-3 py-3 text-right tabular-nums">{formatGbp(totals.quote)}</td>
-                <td class="px-3 py-3 text-right tabular-nums">{formatGbp(totals.paid)}</td>
-                <td class="px-4 py-3 text-right tabular-nums">{formatGbp(totals.collect)}</td>
+                <td class="px-3 py-3 text-right tabular-nums">{tableTotals.tents}</td>
+                <td class="px-3 py-3 text-right tabular-nums">{formatGbp(tableTotals.quote)}</td>
+                <td class="px-3 py-3 text-right tabular-nums">{formatGbp(tableTotals.paid)}</td>
+                <td class="px-3 py-3 text-right tabular-nums">{formatGbp(tableTotals.collect)}</td>
+                <td class="px-4 py-3"></td>
               </tr>
             </tfoot>
           )
@@ -131,58 +804,272 @@ const stageClass: Record<string, string> = {
     </div>
   </section>
 
-  <section id="new-job" class="ops-rise-3 studio-panel rounded-3xl p-6 scroll-mt-24">
-    <h2 class="font-display text-lg font-black">New job</h2>
-    <p class="text-sm text-stone-500 mt-1">Start with the basics. Quote, payments and kit live on the job page.</p>
-    <form data-ops-save data-endpoint="/api/studio/ops/jobs/new" data-message="Job created" class="mt-5 grid md:grid-cols-4 gap-4">
-      <label class="md:col-span-2">
-        <span class="ops-label">Job title</span>
-        <input name="title" required class="ops-input" placeholder="Sarah & Tom wedding" />
-      </label>
-      <label>
-        <span class="ops-label">Type</span>
-        <select name="type" class="ops-input">
-          {JOB_TYPES.map((type) => <option value={type.id}>{type.label}</option>)}
-        </select>
-      </label>
-      <label>
-        <span class="ops-label">Arrival date</span>
-        <input type="date" name="arrivalDate" class="ops-input" />
-      </label>
-      <label class="md:col-span-2">
-        <span class="ops-label">Existing client</span>
-        <select name="clientId" class="ops-input">
-          <option value="">— None, or add a new one —</option>
-          {clients.map((client) => <option value={client.id}>{client.name}{client.organisation && ` · ${client.organisation}`}</option>)}
-        </select>
-      </label>
-      <label>
-        <span class="ops-label">Or new client name</span>
-        <input name="newClientName" class="ops-input" />
-      </label>
-      <label>
-        <span class="ops-label">New client email</span>
-        <input type="email" name="newClientEmail" class="ops-input" />
-      </label>
-      <label>
-        <span class="ops-label">Venue</span>
-        <input name="venue" class="ops-input" />
-      </label>
-      <label>
-        <span class="ops-label">Guests</span>
-        <input type="number" min="0" name="guests" class="ops-input" />
-      </label>
-      <label>
-        <span class="ops-label">Tents (estimate)</span>
-        <input type="number" min="0" name="tentsEstimate" class="ops-input" />
-      </label>
-      <label>
-        <span class="ops-label">Where they found us</span>
-        <input name="newClientSource" class="ops-input" placeholder="Instagram, referral…" />
-      </label>
-      <div class="md:col-span-4">
-        <button type="submit" class="ops-btn"><i class="fa-solid fa-plus"></i> Create job</button>
+  <!-- =========================================================
+       SLIDE-OVER QUICK-INSPECT DRAWER (K2)
+       ========================================================= -->
+  <div
+    id="job-drawer-backdrop"
+    class="fixed inset-0 z-50 hidden bg-[#141613]/45 backdrop-blur-[2px] transition-opacity"
+    aria-hidden="true"
+  ></div>
+
+  <aside
+    id="job-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-labelledby="drawer-job-title"
+    class="fixed inset-y-0 right-0 z-50 hidden w-full max-w-[490px] translate-x-full bg-[#FDFBF7] shadow-2xl border-l border-stone-200 flex-col transition-transform duration-200 ease-out"
+  >
+    <!-- Deep Peat Drawer Header -->
+    <div class="bg-[#141613] text-[#FDFBF7] px-6 py-5 space-y-3 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <p id="drawer-job-meta" class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#F7BA1E]">
+          JOB · —
+        </p>
+        <button
+          type="button"
+          data-close-job-drawer
+          class="rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 font-mono text-[10px] font-bold text-stone-300 hover:text-white transition"
+        >
+          ESC ✕
+        </button>
       </div>
-    </form>
-  </section>
+      <div>
+        <h2 id="drawer-job-title" class="font-display text-xl font-black text-white leading-tight">
+          Select a job
+        </h2>
+        <p id="drawer-job-sub" class="text-xs text-stone-400 mt-1"></p>
+      </div>
+
+      <!-- 1-Click Stage Switcher Pills -->
+      <div class="flex flex-wrap gap-1.5 pt-1" data-drawer-stages>
+        {
+          JOB_STAGES.map((stage) => (
+            <button
+              type="button"
+              data-drawer-stage-btn={stage.id}
+              class="rounded-full px-2.5 py-1 font-display text-[10px] font-extrabold uppercase tracking-wider bg-[#1E221C] text-stone-300 hover:text-white border border-white/10 transition"
+            >
+              {stage.label}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <!-- Drawer Scrollable Body -->
+    <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+      <!-- Financials 3-up -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="rounded-2xl bg-[#F5F3EC] p-3 border border-stone-200/70">
+          <p class="font-mono text-[9px] uppercase tracking-wider text-stone-500">Quote</p>
+          <p id="drawer-quote" class="font-display text-base font-black text-[#141613] tabular-nums mt-0.5">
+            £0
+          </p>
+        </div>
+        <div class="rounded-2xl bg-emerald-50 p-3 border border-emerald-200/70">
+          <p class="font-mono text-[9px] uppercase tracking-wider text-emerald-700">Paid</p>
+          <p id="drawer-paid" class="font-display text-base font-black text-emerald-800 tabular-nums mt-0.5">
+            £0
+          </p>
+        </div>
+        <div class="rounded-2xl bg-amber-50 p-3 border border-amber-200/70">
+          <p class="font-mono text-[9px] uppercase tracking-wider text-amber-800">To Collect</p>
+          <p id="drawer-collect" class="font-display text-base font-black text-amber-900 tabular-nums mt-0.5">
+            £0
+          </p>
+        </div>
+      </div>
+
+      <!-- Logistics Badges -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span
+          id="drawer-van-badge"
+          class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F3EC] border border-[#7D6E23]/20 px-3 py-1 font-mono text-[11px] font-semibold text-stone-700"
+        >
+          <i class="fa-solid fa-truck text-[#7D6E23]"></i>
+          <span>—</span>
+        </span>
+        <span
+          id="drawer-site-badge"
+          class="inline-flex items-center gap-1.5 rounded-full bg-stone-100 border border-stone-200 px-3 py-1 font-mono text-[11px] font-semibold text-stone-600"
+        >
+          <i class="fa-solid fa-location-dot text-[#4F571A]"></i>
+          <span>—</span>
+        </span>
+      </div>
+
+      <!-- Inline Next Step & Agreement Signed (Autosaves) -->
+      <div class="rounded-2xl bg-white border border-stone-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <label for="drawer-next-step" class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">
+            Next Step Note (Autosaves)
+          </label>
+          <span id="drawer-save-status" class="font-mono text-[10px] text-emerald-700 opacity-0 transition-opacity">
+            Saved ✓
+          </span>
+        </div>
+        <textarea
+          id="drawer-next-step"
+          rows="2"
+          placeholder="Add or override the next action for this job…"
+          class="w-full rounded-xl border border-stone-200 bg-[#FDFBF7] px-3 py-2 text-sm text-[#141613] focus:outline-none focus:border-[#F7BA1E]"
+        ></textarea>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer">
+          <input
+            id="drawer-agreement-signed"
+            type="checkbox"
+            class="rounded border-stone-300 text-[#4F571A] focus:ring-[#F7BA1E]"
+          />
+          <span>Written agreement signed</span>
+        </label>
+      </div>
+
+      <!-- Interactive Job Tasks Checklist -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">
+            Job Tasks <span id="drawer-tasks-ratio" class="text-stone-500"></span>
+          </h3>
+        </div>
+        <div id="drawer-tasks-list" class="space-y-2"></div>
+
+        <!-- Inline + Add Task Form -->
+        <form id="drawer-add-task-form" class="flex items-center gap-2 pt-1">
+          <input
+            id="drawer-new-task-input"
+            type="text"
+            required
+            placeholder="Add a quick job task…"
+            class="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-[#141613] focus:outline-none focus:border-[#F7BA1E]"
+          />
+          <button
+            type="submit"
+            class="rounded-xl bg-[#F7BA1E] hover:brightness-105 text-[#141613] px-3.5 py-2 font-display text-[11px] font-black uppercase tracking-wider transition shrink-0"
+          >
+            + Add
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Drawer Sticky Footer -->
+    <div class="px-6 py-4 border-t border-stone-200 bg-white shrink-0">
+      <a
+        id="drawer-full-link"
+        href="/studio/ops/jobs"
+        class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#141613] hover:bg-[#1E221C] text-[#F7BA1E] py-3 px-5 font-display text-xs font-black uppercase tracking-wider transition shadow-sm"
+      >
+        <span>Open Full Job Workspace</span>
+        <i class="fa-solid fa-arrow-right"></i>
+      </a>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       NEW JOB MODAL (Replaces bottom-of-page form so board sits above fold)
+       ========================================================= -->
+  <div
+    id="new-job-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="new-job-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-[#141613]/60 backdrop-blur-[2px] p-4"
+  >
+    <div class="w-full max-w-2xl rounded-3xl bg-[#FDFBF7] border border-stone-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-[#141613] text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <p class="font-mono text-[10px] uppercase tracking-widest text-[#F7BA1E]">New Pipeline Job</p>
+          <h2 id="new-job-modal-title" class="font-display text-lg font-black">Create Job</h2>
+        </div>
+        <button
+          type="button"
+          data-close-new-job-modal
+          class="rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 font-mono text-[10px] font-bold text-stone-300 hover:text-white"
+        >
+          ESC ✕
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto">
+        <p class="text-xs text-stone-500 mb-4">
+          Start with the basics — quote items, payments, kit and site visits live on the full job workspace.
+        </p>
+        <form
+          data-ops-save
+          data-endpoint="/api/studio/ops/jobs/new"
+          data-message="Job created"
+          class="grid sm:grid-cols-2 gap-4"
+        >
+          <label class="sm:col-span-2">
+            <span class="ops-label">Job title</span>
+            <input name="title" required class="ops-input" placeholder="Sarah & Tom wedding" />
+          </label>
+          <label>
+            <span class="ops-label">Type</span>
+            <select name="type" class="ops-input">
+              {JOB_TYPES.map((type) => <option value={type.id}>{type.label}</option>)}
+            </select>
+          </label>
+          <label>
+            <span class="ops-label">Arrival date</span>
+            <input type="date" name="arrivalDate" class="ops-input" />
+          </label>
+          <label class="sm:col-span-2">
+            <span class="ops-label">Existing client</span>
+            <select name="clientId" class="ops-input">
+              <option value="">— None, or add a new one —</option>
+              {
+                clients.map((client) => (
+                  <option value={client.id}>
+                    {client.name}
+                    {client.organisation && ` · ${client.organisation}`}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+          <label>
+            <span class="ops-label">Or new client name</span>
+            <input name="newClientName" class="ops-input" />
+          </label>
+          <label>
+            <span class="ops-label">New client email</span>
+            <input type="email" name="newClientEmail" class="ops-input" />
+          </label>
+          <label>
+            <span class="ops-label">Venue</span>
+            <input name="venue" class="ops-input" />
+          </label>
+          <label>
+            <span class="ops-label">Guests</span>
+            <input type="number" min="0" name="guests" class="ops-input" />
+          </label>
+          <label>
+            <span class="ops-label">Tents (estimate)</span>
+            <input type="number" min="0" name="tentsEstimate" class="ops-input" />
+          </label>
+          <label>
+            <span class="ops-label">Where they found us</span>
+            <input name="newClientSource" class="ops-input" placeholder="Instagram, referral…" />
+          </label>
+          <div class="sm:col-span-2 flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              data-close-new-job-modal
+              class="rounded-full border border-stone-300 px-4 py-2 text-xs font-bold text-stone-600 hover:text-[#141613]"
+            >
+              Cancel
+            </button>
+            <button type="submit" class="ops-btn">
+              <i class="fa-solid fa-plus"></i> Create job
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded Jobs Payload for Zero-Latency Quick-Inspect Drawer -->
+  <script type="application/json" id="ops-jobs-data" set:html={JSON.stringify(drawerPayload)}></script>
 </OpsShell>
