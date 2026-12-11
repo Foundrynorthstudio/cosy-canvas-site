@@ -18,6 +18,7 @@ const SECRET_KEYS = [
   'PUBLIC_DEPOT_W3W',
   'PUBLIC_GA4_MEASUREMENT_ID',
   'PUBLIC_META_PIXEL_ID',
+  'DEV_DASHBOARD_SYNC_KEY',
 ] as const;
 
 async function hydrateProcessEnvFromCloudflare() {

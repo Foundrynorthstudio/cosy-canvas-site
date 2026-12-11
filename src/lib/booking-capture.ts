@@ -75,6 +75,27 @@ export async function capturePaidBooking(session: Stripe.Checkout.Session, origi
     });
   }
 
+  if (meta.type === 'addon' && meta.bookingRef && meta.addonTitle) {
+    const existing = await getBookingByRef(meta.bookingRef);
+    if (!existing) return null;
+    const seen = existing.paidInvoiceIds || [];
+    if (session.id && seen.includes(session.id)) return existing;
+    const paid = session.amount_total
+      ? Number((session.amount_total / 100).toFixed(2))
+      : Number(meta.addonPrice) || 0;
+    const stamp = new Date().toISOString().slice(0, 10);
+    return upsertBooking({
+      ...existing,
+      addons: [...existing.addons, { title: meta.addonTitle, price: paid }],
+      totalRentalPrice: Number((existing.totalRentalPrice + paid).toFixed(2)),
+      totalPaidToday: Number((existing.totalPaidToday + paid).toFixed(2)),
+      paidInvoiceIds: session.id ? [...seen, session.id] : seen,
+      internalNotes: [existing.internalNotes, `Trip portal add-on paid: ${meta.addonTitle} (£${paid.toFixed(2)}) on ${stamp}.`]
+        .filter(Boolean)
+        .join('\n'),
+    });
+  }
+
   const existing = meta.bookingRef ? await getBookingByRef(meta.bookingRef) : undefined;
   const record = bookingFromStripeSession(session, existing);
   if (!record) return null;

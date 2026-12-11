@@ -78,6 +78,33 @@ export interface BookingRecord {
   nextStep?: string;
   /** Payments taken outside Stripe (Revolut, bank transfer, cash). */
   manualPayments?: ManualBookingPayment[];
+  /** Live pitch / kit preparation stage synced between Ops Mission Control & Customer Trip Portal. */
+  setupStage?: BookingSetupStage;
+  setupUpdatedAt?: string;
+  /** Short crew update shown on the customer's Trip Control Deck (e.g. "Pitched on #14 facing Ben Lomond"). */
+  crewNote?: string;
+  /** Optional photo URL of the pitched tent shown to the guest once pitched. */
+  pitchPhotoUrl?: string;
+  /** Self-service Online Check-In progress completed by the guest on /trip/[ref]. */
+  checkin?: GuestCheckinState;
+}
+
+export type BookingSetupStage =
+  | 'confirmed'
+  | 'checkin_done'
+  | 'packed'
+  | 'en_route'
+  | 'pitched'
+  | 'depot_ready';
+
+export interface GuestCheckinState {
+  guestNames?: string[];
+  guestsConfirmed?: boolean;
+  dietaryConfirmed?: boolean;
+  eta?: string;
+  vehicleReg?: string;
+  termsSignedAt?: string;
+  updatedAt?: string;
 }
 
 export interface AutoMailHold {

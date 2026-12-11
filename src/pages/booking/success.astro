@@ -16,6 +16,7 @@ import {
   depotWhat3Words,
 } from "../../lib/depot";
 import { getStripe } from "../../lib/stripe-client";
+import { guestPortalPath } from "../../lib/guest-portal";
 import type { BookingDetails } from "../../lib/email";
 
 const sessionId = Astro.url.searchParams.get("session_id");
@@ -102,6 +103,10 @@ if (isPreview) {
     };
   }
 }
+const tripControlHref =
+  booking && booking.bookingRef && booking.customerEmail && !isPreview
+    ? await guestPortalPath({ bookingRef: booking.bookingRef, customerEmail: booking.customerEmail })
+    : "/my-booking";
 ---
 
 <Layout
@@ -149,10 +154,16 @@ if (isPreview) {
               <span class="text-xs uppercase tracking-wider font-bold text-stone-400 block mb-1">Booking Reference</span>
               <span class="text-2xl md:text-3xl font-display font-black text-[#111111] font-mono tracking-wide">{booking.bookingRef}</span>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-display font-bold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 uppercase tracking-wider">
                 <i class="fa-solid fa-circle-check text-emerald-600"></i> Deposit Confirmed
               </span>
+              <a
+                href={tripControlHref}
+                class="inline-flex items-center gap-1.5 text-xs font-display font-black uppercase tracking-wider text-[#141613] bg-[#F7BA1E] hover:brightness-105 px-4 py-2 rounded-full transition shadow-sm"
+              >
+                <i class="fa-solid fa-compass"></i> Open Trip Control Deck →
+              </a>
               <button
                 type="button"
                 onclick="window.print()"

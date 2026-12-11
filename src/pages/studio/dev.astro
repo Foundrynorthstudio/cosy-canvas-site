@@ -1,0 +1,654 @@
+---
+import StudioNav from '../../components/StudioNav.astro';
+import StudioLayout from '../../layouts/StudioLayout.astro';
+import { loadDevRequests } from '../../lib/dev-sync';
+import {
+  buildCursorWorkPlanPrompt,
+  type FeatureRequest,
+  type FeatureRequestStatus,
+} from '../../lib/feature-request-store';
+import { parseStudioSession, STUDIO_COOKIE } from '../../lib/journal-auth';
+
+export const prerender = false;
+
+const session = parseStudioSession(Astro.cookies.get(STUDIO_COOKIE)?.value);
+const { requests: rawRequests, sync } = await loadDevRequests();
+const requests = [...rawRequests].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+const selectedId = Astro.url.searchParams.get('id') || requests[0]?.id || '';
+const activeFilter = Astro.url.searchParams.get('stage') || 'open';
+
+const counts = {
+  new: requests.filter((r) => r.status === 'new' || r.status === 'triaged').length,
+  planned: requests.filter((r) => r.status === 'planned').length,
+  in_progress: requests.filter((r) => r.status === 'in_progress').length,
+  done: requests.filter((r) => r.status === 'done').length,
+};
+
+function matchesStage(r: FeatureRequest, stage: string): boolean {
+  if (stage === 'all') return true;
+  if (stage === 'open') return r.status !== 'done' && r.status !== 'declined';
+  if (stage === 'new') return r.status === 'new' || r.status === 'triaged';
+  return r.status === stage;
+}
+
+const filtered = requests.filter((r) => matchesStage(r, activeFilter));
+const activeRequest =
+  requests.find((r) => r.id === selectedId) || filtered[0] || requests[0] || null;
+
+const cursorPrompt = activeRequest ? buildCursorWorkPlanPrompt(activeRequest) : '';
+
+const statusBadge: Record<FeatureRequestStatus, string> = {
+  new: 'bg-[#F7BA1E] text-[#141613]',
+  triaged: 'bg-sky-500/20 text-sky-300',
+  planned: 'bg-indigo-500/20 text-indigo-200',
+  in_progress: 'bg-amber-400/25 text-amber-200',
+  done: 'bg-[#4F571A] text-white',
+  declined: 'bg-stone-700 text-stone-300',
+};
+---
+
+<StudioLayout title="Dev Console · Cosy Studio Mission Control">
+  <StudioNav active="dev" />
+
+  <main class="max-w-[96rem] mx-auto px-4 py-7 space-y-6">
+    <!-- Top Live Telemetry Deck -->
+    <section class="rounded-3xl bg-[#141613] text-white p-6 shadow-xl border border-white/10">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="font-mono text-[11px] uppercase tracking-[0.26em] text-[#F7BA1E]">
+              Live Local Dev Console
+            </span>
+            <span
+              class:list={[
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase',
+                sync.mode === 'prod_full'
+                  ? 'bg-[#4F571A]/40 text-[#d8e878] border border-[#4F571A]'
+                  : sync.mode === 'prod_read_api'
+                    ? 'bg-[#F7BA1E]/20 text-[#F7BA1E] border border-[#F7BA1E]/40'
+                    : 'bg-white/10 text-stone-300 border border-white/15',
+              ]}
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+              {sync.label}
+            </span>
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl font-black mt-1.5">
+            Trystan Requests → Work Plans → Cursor → Deploy
+          </h1>
+          {
+            sync.error && (
+              <p class="font-mono text-xs text-amber-300 mt-1">
+                Prod proxy note: {sync.error} (showing local store fallback).
+              </p>
+            )
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/studio/requests"
+            class="inline-flex items-center gap-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 px-4 py-2 text-xs font-display font-bold uppercase tracking-wider text-white transition"
+          >
+            <i class="fa-solid fa-plus text-[#F7BA1E]"></i>
+            Trystan Capture View
+          </a>
+          <button
+            type="button"
+            onclick="window.location.reload()"
+            class="inline-flex items-center gap-2 rounded-full bg-[#F7BA1E] hover:brightness-105 text-[#141613] px-4 py-2 text-xs font-display font-black uppercase tracking-wider transition"
+          >
+            <i class="fa-solid fa-rotate"></i>
+            Sync Live
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Stage Command Counters -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+        <a
+          href="/studio/dev?stage=new"
+          class:list={[
+            'rounded-2xl p-4 border transition flex items-center justify-between',
+            activeFilter === 'new'
+              ? 'bg-[#F7BA1E] text-[#141613] border-[#F7BA1E]'
+              : 'bg-white/6 hover:bg-white/10 text-white border-white/10',
+          ]}
+        >
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-widest opacity-75">Inbox (New)</p>
+            <p class="font-display text-3xl font-black mt-0.5">{counts.new}</p>
+          </div>
+          <i class="fa-solid fa-inbox text-xl opacity-60"></i>
+        </a>
+
+        <a
+          href="/studio/dev?stage=planned"
+          class:list={[
+            'rounded-2xl p-4 border transition flex items-center justify-between',
+            activeFilter === 'planned'
+              ? 'bg-[#F7BA1E] text-[#141613] border-[#F7BA1E]'
+              : 'bg-white/6 hover:bg-white/10 text-white border-white/10',
+          ]}
+        >
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-widest opacity-75">Work Planned</p>
+            <p class="font-display text-3xl font-black mt-0.5">{counts.planned}</p>
+          </div>
+          <i class="fa-solid fa-list-check text-xl opacity-60"></i>
+        </a>
+
+        <a
+          href="/studio/dev?stage=in_progress"
+          class:list={[
+            'rounded-2xl p-4 border transition flex items-center justify-between',
+            activeFilter === 'in_progress'
+              ? 'bg-[#F7BA1E] text-[#141613] border-[#F7BA1E]'
+              : 'bg-white/6 hover:bg-white/10 text-white border-white/10',
+          ]}
+        >
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-widest opacity-75">In Cursor</p>
+            <p class="font-display text-3xl font-black mt-0.5">{counts.in_progress}</p>
+          </div>
+          <i class="fa-solid fa-code text-xl opacity-60"></i>
+        </a>
+
+        <a
+          href="/studio/dev?stage=done"
+          class:list={[
+            'rounded-2xl p-4 border transition flex items-center justify-between',
+            activeFilter === 'done'
+              ? 'bg-[#4F571A] text-white border-[#4F571A]'
+              : 'bg-white/6 hover:bg-white/10 text-white border-white/10',
+          ]}
+        >
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-widest opacity-75">Shipped Live</p>
+            <p class="font-display text-3xl font-black mt-0.5">{counts.done}</p>
+          </div>
+          <i class="fa-solid fa-rocket text-xl opacity-60"></i>
+        </a>
+      </div>
+    </section>
+
+    <!-- Main Workbench: Left Request Queue + Right Active Work Plan Console -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <!-- Left: Queue -->
+      <section class="xl:col-span-5 space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <a
+              href="/studio/dev?stage=open"
+              class:list={[
+                'rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider',
+                activeFilter === 'open' ? 'bg-[#141613] text-[#F7BA1E]' : 'bg-white border border-stone-200 text-stone-600',
+              ]}
+            >
+              Active ({requests.filter((r) => r.status !== 'done' && r.status !== 'declined').length})
+            </a>
+            <a
+              href="/studio/dev?stage=all"
+              class:list={[
+                'rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider',
+                activeFilter === 'all' ? 'bg-[#141613] text-[#F7BA1E]' : 'bg-white border border-stone-200 text-stone-600',
+              ]}
+            >
+              All ({requests.length})
+            </a>
+          </div>
+          <span class="font-mono text-[11px] text-stone-400">{filtered.length} shown</span>
+        </div>
+
+        {
+          filtered.length === 0 ? (
+            <div class="rounded-3xl bg-white border border-stone-200 p-8 text-center space-y-3">
+              <p class="font-display font-black text-base text-[#111111]">Queue is clear</p>
+              <p class="text-xs text-stone-500">
+                Use <strong>Send Dev Request</strong> above or Trystan’s Claude MCP to drop the next request in.
+              </p>
+            </div>
+          ) : (
+            <div class="space-y-2.5">
+              {filtered.map((item) => {
+                const selected = activeRequest?.id === item.id;
+                const steps = item.workPlan || [];
+                const doneCount = steps.filter((s) => s.done).length;
+                return (
+                  <a
+                    href={`/studio/dev?stage=${encodeURIComponent(activeFilter)}&id=${encodeURIComponent(item.id)}`}
+                    class:list={[
+                      'block rounded-2xl p-4 border transition',
+                      selected
+                        ? 'bg-[#141613] text-white border-[#141613] shadow-lg'
+                        : 'bg-white hover:border-[#F7BA1E] text-[#111111] border-[#7D6E23]/15',
+                    ]}
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class:list={['font-mono text-xs font-bold', selected ? 'text-[#F7BA1E]' : 'text-[#7D6E23]']}>
+                          {item.id}
+                        </span>
+                        <span
+                          class:list={[
+                            'rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase',
+                            item.source === 'studio_ui'
+                              ? selected
+                                ? 'bg-[#4F571A] text-white'
+                                : 'bg-[#4F571A]/15 text-[#4F571A]'
+                              : selected
+                                ? 'bg-[#F7BA1E]/20 text-[#F7BA1E]'
+                                : 'bg-[#F7BA1E]/20 text-[#7D6E23]',
+                          ]}
+                        >
+                          {item.source === 'studio_ui' ? 'Studio' : 'Claude MCP'}
+                        </span>
+                        {item.priority === 'urgent' && (
+                          <span class="rounded-full bg-red-500 text-white px-2 py-0.5 font-mono text-[9px] font-black uppercase">
+                            Urgent
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        class:list={[
+                          'rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase',
+                          selected ? statusBadge[item.status] : 'bg-[#F5F3EC] text-stone-700',
+                        ]}
+                      >
+                        {item.status.replace('_', ' ')}
+                      </span>
+                    </div>
+
+                    <p class="font-display font-black text-sm mt-2 leading-snug">{item.title}</p>
+                    <div class:list={['flex items-center justify-between text-[11px] mt-2.5', selected ? 'text-stone-400' : 'text-stone-500']}>
+                      <span>{item.submittedBy} · {item.area}</span>
+                      {steps.length > 0 && (
+                        <span class="font-mono">{doneCount}/{steps.length} tasks</span>
+                      )}
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          )
+        }
+
+        <!-- Local .env Prod Sync Helper Card -->
+        {
+          sync.mode === 'local' && import.meta.env.DEV && (
+            <div class="rounded-2xl bg-[#F5F3EC] border border-[#7D6E23]/20 p-4 text-xs space-y-1.5">
+              <p class="font-display font-extrabold text-[#141613] uppercase tracking-wider text-[11px]">
+                <i class="fa-solid fa-plug text-[#7D6E23] mr-1"></i> Connect Local Dev Console to Live Production
+              </p>
+              <p class="text-stone-600 leading-relaxed">
+                Add <code class="font-mono bg-white px-1.5 py-0.5 rounded">COSY_PROD_URL</code> and{' '}
+                <code class="font-mono bg-white px-1.5 py-0.5 rounded">COSY_DEV_SYNC_KEY</code> (or{' '}
+                <code class="font-mono bg-white px-1.5 py-0.5 rounded">COSY_PROD_API_KEY</code>) to your local{' '}
+                <code class="font-mono bg-white px-1.5 py-0.5 rounded">.env</code> to read & update live production requests straight from localhost.
+              </p>
+            </div>
+          )
+        }
+      </section>
+
+      <!-- Right: Active Work Plan Workbench -->
+      <section class="xl:col-span-7">
+        {
+          !activeRequest ? (
+            <div class="rounded-3xl bg-white border border-stone-200 p-12 text-center space-y-2">
+              <p class="font-display text-xl font-black text-[#111111]">Select a request to build its Work Plan</p>
+              <p class="text-sm text-stone-500">
+                Or click <strong>Send Dev Request</strong> in the top bar to drop one in right now.
+              </p>
+            </div>
+          ) : (
+            <div
+              id="dev-workbench"
+              data-request-id={activeRequest.id}
+              data-actor={session?.name || 'Jeremie'}
+              class="rounded-3xl bg-white border border-[#7D6E23]/15 shadow-sm overflow-hidden"
+            >
+              <!-- Workbench Header -->
+              <div class="bg-[#141613] text-white p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-sm font-bold text-[#F7BA1E]">{activeRequest.id}</span>
+                    <span class="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10px] uppercase">
+                      {activeRequest.area} · {activeRequest.kind}
+                    </span>
+                    <span class="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10px] uppercase">
+                      From {activeRequest.submittedBy} ({activeRequest.source === 'studio_ui' ? 'Studio UI' : 'Claude MCP'})
+                    </span>
+                    {activeRequest.pageUrl && (
+                      <span class="rounded-full bg-[#F7BA1E]/20 text-[#F7BA1E] px-2.5 py-0.5 font-mono text-[10px]">
+                        {activeRequest.pageUrl}
+                      </span>
+                    )}
+                  </div>
+                  <span id="dev-save-pill" class="font-mono text-[11px] text-stone-300"></span>
+                </div>
+
+                <h2 class="font-display text-xl sm:text-2xl font-black leading-tight">{activeRequest.title}</h2>
+
+                <!-- 1-Click Stage Pipeline Buttons -->
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  {(['new', 'planned', 'in_progress', 'done', 'declined'] as FeatureRequestStatus[]).map((st) => (
+                    <button
+                      type="button"
+                      data-set-status={st}
+                      class:list={[
+                        'rounded-full px-3.5 py-1.5 text-[11px] font-display font-extrabold uppercase tracking-wider border transition',
+                        activeRequest.status === st
+                          ? st === 'done'
+                            ? 'bg-[#4F571A] border-[#4F571A] text-white'
+                            : 'bg-[#F7BA1E] border-[#F7BA1E] text-[#141613]'
+                          : 'bg-white/8 border-white/15 text-stone-300 hover:bg-white/15 hover:text-white',
+                      ]}
+                    >
+                      {st === 'in_progress' ? 'In Cursor' : st === 'done' ? 'Shipped ✓' : st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <!-- Body -->
+              <div class="p-6 space-y-6">
+                <!-- Problem & Proposal -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200/80 p-4">
+                    <p class="font-mono text-[10px] uppercase tracking-widest text-[#7D6E23] font-bold">Problem / Raw Note</p>
+                    <p class="text-sm text-stone-700 mt-1.5 whitespace-pre-line">{activeRequest.problem}</p>
+                  </div>
+                  <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200/80 p-4">
+                    <p class="font-mono text-[10px] uppercase tracking-widest text-[#7D6E23] font-bold">Requested Outcome</p>
+                    <p class="text-sm text-stone-700 mt-1.5 whitespace-pre-line">{activeRequest.proposal}</p>
+                  </div>
+                </div>
+
+                <!-- Interactive Work Plan Builder -->
+                <div class="rounded-2xl border border-[#7D6E23]/20 bg-[#FDFBF7] p-5 space-y-3.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7D6E23] font-bold">
+                        Implementation Work Plan
+                      </p>
+                      <h3 class="font-display font-black text-base text-[#111111]">
+                        Break into Cursor steps
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      id="copy-cursor-prompt"
+                      class="inline-flex items-center gap-2 rounded-full bg-[#141613] hover:bg-[#1E221C] text-[#F7BA1E] font-display font-extrabold text-xs uppercase tracking-wider px-4 py-2 transition shadow-xs"
+                    >
+                      <i class="fa-solid fa-copy"></i>
+                      Copy Cursor Work Plan Prompt
+                    </button>
+                  </div>
+
+                  <ul id="workplan-list" class="space-y-2">
+                    {(activeRequest.workPlan || []).map((step) => (
+                      <li
+                        data-step-id={step.id}
+                        class="flex items-center justify-between gap-3 rounded-xl bg-white border border-stone-200 px-3.5 py-2.5"
+                      >
+                        <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={step.done}
+                            class="workplan-toggle w-4 h-4 accent-[#4F571A] rounded"
+                          />
+                          <span class:list={['text-sm', step.done ? 'line-through text-stone-400' : 'text-[#111111] font-medium']}>
+                            {step.text}
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          class="workplan-delete text-stone-400 hover:text-red-600 text-xs px-1.5"
+                          title="Remove step"
+                        >
+                          <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <form id="add-step-form" class="flex gap-2">
+                    <input
+                      id="new-step-input"
+                      type="text"
+                      placeholder="Add work plan step (e.g. Update BookingRecord schema & add Stripe webhook handler)…"
+                      class="flex-1 rounded-xl bg-white border border-stone-200 px-3.5 py-2 text-sm focus:outline-none focus:border-[#F7BA1E]"
+                    />
+                    <button
+                      type="submit"
+                      class="rounded-xl bg-[#F7BA1E] hover:brightness-105 text-[#141613] font-display font-extrabold text-xs uppercase tracking-wider px-4 py-2"
+                    >
+                      + Step
+                    </button>
+                  </form>
+
+                  <textarea id="cursor-prompt-source" class="sr-only" readonly>{cursorPrompt}</textarea>
+                </div>
+
+                <!-- Ship & Reply to Trystan / Claude MCP -->
+                <div class="rounded-2xl bg-[#F5F3EC] border border-[#7D6E23]/20 p-5 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7D6E23] font-bold">
+                      Push, Deploy & Close Loop with Trystan
+                    </p>
+                    {activeRequest.commitSha && (
+                      <span class="font-mono text-xs font-bold bg-[#141613] text-[#F7BA1E] px-2.5 py-0.5 rounded-full">
+                        {activeRequest.commitSha}
+                      </span>
+                    )}
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input
+                      id="ship-commit-input"
+                      type="text"
+                      value={activeRequest.commitSha || ''}
+                      placeholder="Commit SHA or deploy tag (e.g. 8c2f41a)"
+                      class="rounded-xl bg-white border border-stone-200 px-3 py-2 font-mono text-xs"
+                    />
+                    <input
+                      id="reply-comment-input"
+                      type="text"
+                      placeholder="Note for Trystan (visible in Studio & Claude MCP)…"
+                      class="sm:col-span-2 rounded-xl bg-white border border-stone-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      id="send-reply-btn"
+                      class="rounded-full bg-white border border-[#7D6E23]/30 hover:bg-stone-50 text-[#7D6E23] font-display font-extrabold text-xs uppercase tracking-wider px-4 py-2 transition"
+                    >
+                      Post Comment
+                    </button>
+                    <button
+                      type="button"
+                      id="mark-shipped-btn"
+                      class="inline-flex items-center gap-2 rounded-full bg-[#4F571A] hover:brightness-110 text-white font-display font-extrabold text-xs uppercase tracking-wider px-5 py-2 transition shadow-sm"
+                    >
+                      <i class="fa-solid fa-rocket"></i>
+                      Mark Shipped & Sync to Claude MCP
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Thread / Comments -->
+                {activeRequest.comments.length > 0 && (
+                  <div class="space-y-2">
+                    <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 font-bold">
+                      Conversation ({activeRequest.comments.length})
+                    </p>
+                    {activeRequest.comments.map((c) => (
+                      <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200/80 px-4 py-3 text-sm">
+                        <div class="flex items-center justify-between text-xs text-stone-400 mb-1">
+                          <span class="font-bold text-[#141613]">{c.author}</span>
+                          <span class="font-mono">{new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        <p class="text-stone-700 whitespace-pre-line">{c.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        }
+      </section>
+    </div>
+  </main>
+</StudioLayout>
+
+<script is:inline>
+  (() => {
+    const workbench = document.getElementById('dev-workbench');
+    if (!workbench) return;
+
+    const reqId = workbench.getAttribute('data-request-id');
+    const actor = workbench.getAttribute('data-actor') || 'Jeremie';
+    const savePill = document.getElementById('dev-save-pill');
+    const listEl = document.getElementById('workplan-list');
+    const addForm = document.getElementById('add-step-form');
+    const newStepInput = document.getElementById('new-step-input');
+    const copyPromptBtn = document.getElementById('copy-cursor-prompt');
+    const promptSource = document.getElementById('cursor-prompt-source');
+    const commitInput = document.getElementById('ship-commit-input');
+    const replyInput = document.getElementById('reply-comment-input');
+    const sendReplyBtn = document.getElementById('send-reply-btn');
+    const markShippedBtn = document.getElementById('mark-shipped-btn');
+
+    function setPill(text) {
+      if (savePill) savePill.textContent = text;
+    }
+
+    async function patchRequest(payload, reload = false) {
+      setPill('Syncing…');
+      try {
+        const res = await fetch('/api/studio/feature-requests/' + encodeURIComponent(reqId), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ by: actor, ...payload }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setPill(data.error || 'Error saving');
+          return null;
+        }
+        setPill('Saved ✓');
+        if (reload) setTimeout(() => window.location.reload(), 300);
+        return data.request;
+      } catch {
+        setPill('Network error');
+        return null;
+      }
+    }
+
+    function readStepsFromDom() {
+      if (!listEl) return [];
+      return Array.from(listEl.querySelectorAll('li[data-step-id]')).map((li, idx) => {
+        const cb = li.querySelector('input[type="checkbox"]');
+        const span = li.querySelector('span');
+        return {
+          id: li.getAttribute('data-step-id') || 'step-' + (idx + 1),
+          text: (span && span.textContent ? span.textContent : '').trim(),
+          done: Boolean(cb && cb.checked),
+        };
+      });
+    }
+
+    function bindListEvents() {
+      if (!listEl) return;
+      listEl.querySelectorAll('.workplan-toggle').forEach((cb) => {
+        cb.onchange = () => {
+          const span = cb.parentElement && cb.parentElement.querySelector('span');
+          if (span) {
+            span.classList.toggle('line-through', cb.checked);
+            span.classList.toggle('text-stone-400', cb.checked);
+          }
+          patchRequest({ workPlan: readStepsFromDom() });
+        };
+      });
+      listEl.querySelectorAll('.workplan-delete').forEach((btn) => {
+        btn.onclick = () => {
+          const li = btn.closest('li');
+          if (li) li.remove();
+          patchRequest({ workPlan: readStepsFromDom() });
+        };
+      });
+    }
+    bindListEvents();
+
+    if (addForm && newStepInput && listEl) {
+      addForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = newStepInput.value.trim();
+        if (!text) return;
+        const stepId = 'step-' + Date.now().toString(36);
+        const li = document.createElement('li');
+        li.setAttribute('data-step-id', stepId);
+        li.className = 'flex items-center justify-between gap-3 rounded-xl bg-white border border-stone-200 px-3.5 py-2.5';
+        li.innerHTML =
+          '<label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">' +
+          '<input type="checkbox" class="workplan-toggle w-4 h-4 accent-[#4F571A] rounded" />' +
+          '<span class="text-sm text-[#111111] font-medium"></span>' +
+          '</label>' +
+          '<button type="button" class="workplan-delete text-stone-400 hover:text-red-600 text-xs px-1.5" title="Remove step"><i class="fa-solid fa-trash-can"></i></button>';
+        li.querySelector('span').textContent = text;
+        listEl.appendChild(li);
+        newStepInput.value = '';
+        bindListEvents();
+        await patchRequest({ workPlan: readStepsFromDom() });
+      });
+    }
+
+    document.querySelectorAll('[data-set-status]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const status = btn.getAttribute('data-set-status');
+        patchRequest({ status }, true);
+      });
+    });
+
+    if (copyPromptBtn && promptSource) {
+      copyPromptBtn.addEventListener('click', async () => {
+        const steps = readStepsFromDom();
+        let prompt = promptSource.value;
+        if (steps.length > 0 && !prompt.includes('## Work Plan Checklist')) {
+          prompt += '\n\n## Work Plan Checklist\n' + steps.map((s) => `- [${s.done ? 'x' : ' '}] ${s.text}`).join('\n');
+        }
+        try {
+          await navigator.clipboard.writeText(prompt);
+          copyPromptBtn.innerHTML = '<i class="fa-solid fa-check"></i> Copied for Cursor ✓';
+          setTimeout(() => {
+            copyPromptBtn.innerHTML = '<i class="fa-solid fa-copy"></i> Copy Cursor Work Plan Prompt';
+          }, 2000);
+        } catch {
+          setPill('Clipboard blocked — select text manually');
+        }
+      });
+    }
+
+    if (sendReplyBtn && replyInput) {
+      sendReplyBtn.addEventListener('click', async () => {
+        const text = replyInput.value.trim();
+        if (!text) return;
+        await patchRequest({ comment: text }, true);
+      });
+    }
+
+    if (markShippedBtn) {
+      markShippedBtn.addEventListener('click', async () => {
+        const sha = commitInput ? commitInput.value.trim() : '';
+        const reply = replyInput ? replyInput.value.trim() : '';
+        const comment = reply || (sha ? 'Shipped and deployed live (' + sha + ').' : 'Shipped and deployed live!');
+        await patchRequest({ status: 'done', commitSha: sha, comment, note: sha ? 'Deployed ' + sha : 'Deployed live' }, true);
+      });
+    }
+  })();
+</script>

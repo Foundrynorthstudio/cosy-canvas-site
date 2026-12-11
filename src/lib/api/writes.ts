@@ -490,6 +490,8 @@ export async function createFeatureRequest(principal: ApiPrincipal, body: Create
       kind: body.kind,
       priority: body.priority,
       submittedBy: principal.keyId,
+      source: 'claude_mcp',
+      workPlan: [],
       status: 'new',
       comments: [],
       statusHistory: [],

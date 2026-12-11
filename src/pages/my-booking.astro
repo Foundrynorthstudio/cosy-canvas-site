@@ -1,0 +1,162 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getWebsiteSettings, whatsappUrl } from '../lib/website-settings';
+
+export const prerender = false;
+
+const settings = await getWebsiteSettings();
+const whatsappHref =
+  whatsappUrl(settings, 'Hi Cosy Canvas team! Could you resend my Trip Control Deck link please?') ||
+  'https://wa.me/447359472606?text=Hi%20Cosy%20Canvas%20team!%20Could%20you%20resend%20my%20Trip%20Control%20Deck%20link%20please%3F';
+const errorParam = Astro.url.searchParams.get('error');
+---
+
+<Layout
+  title="Manage My Booking | Cosy Canvas Co."
+  description="Access your Cosy Canvas Trip Control Deck — complete online check-in, track your tent setup live, add wood burners or Starlink, and message our Scottish crew."
+>
+  <main class="min-h-[82vh] bg-[#FDFBF7] py-16 px-4 flex items-center justify-center">
+    <div class="w-full max-w-xl space-y-6">
+      <div class="text-center space-y-2">
+        <p class="font-mono text-xs font-bold uppercase tracking-[0.26em] text-[#7D6E23]">
+          Customer Trip Control Deck
+        </p>
+        <h1 class="font-display text-3xl sm:text-4xl font-black text-[#141613]">
+          Manage Your Scottish Stay
+        </h1>
+        <p class="text-stone-600 text-sm sm:text-base max-w-md mx-auto">
+          Complete online check-in, see live tent setup confirmations, add cosy extras, or chat straight with our Falkirk crew.
+        </p>
+      </div>
+
+      {
+        errorParam === 'expired' && (
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900 text-center">
+            That private trip link has expired or needs refreshing. Enter your reference and email below to unlock a fresh link.
+          </div>
+        )
+      }
+
+      <section class="rounded-3xl bg-[#141613] text-white p-6 sm:p-8 shadow-2xl border border-white/10 space-y-6">
+        <form id="trip-lookup-form" class="space-y-4">
+          <div>
+            <label for="bookingRef" class="block font-mono text-[11px] uppercase tracking-wider text-[#F7BA1E] font-bold mb-1.5">
+              Booking Reference
+            </label>
+            <input
+              id="bookingRef"
+              name="bookingRef"
+              type="text"
+              required
+              placeholder="e.g. CC-2026-014"
+              autocomplete="off"
+              class="w-full rounded-2xl bg-white/10 border border-white/15 px-4 py-3.5 font-mono text-base text-white placeholder:text-stone-400 focus:outline-none focus:border-[#F7BA1E] focus:bg-white/15"
+            />
+          </div>
+
+          <div>
+            <label for="email" class="block font-mono text-[11px] uppercase tracking-wider text-[#F7BA1E] font-bold mb-1.5">
+              Email Used at Checkout
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              placeholder="you@example.com"
+              class="w-full rounded-2xl bg-white/10 border border-white/15 px-4 py-3.5 text-base text-white placeholder:text-stone-400 focus:outline-none focus:border-[#F7BA1E] focus:bg-white/15"
+            />
+          </div>
+
+          <p id="lookup-error" class="hidden rounded-xl bg-red-500/20 border border-red-400/40 px-3.5 py-2.5 text-xs text-red-100"></p>
+
+          <button
+            type="submit"
+            id="lookup-submit"
+            class="w-full rounded-full bg-[#F7BA1E] hover:brightness-105 text-[#141613] font-display font-black text-sm uppercase tracking-wider py-4 transition shadow-lg"
+          >
+            Open My Trip Control Deck →
+          </button>
+        </form>
+
+        <div class="grid grid-cols-3 gap-2 pt-4 border-t border-white/10 text-center">
+          <div class="rounded-2xl bg-white/5 px-2 py-2.5">
+            <i class="fa-solid fa-clipboard-check text-[#F7BA1E] text-sm"></i>
+            <p class="text-[11px] font-bold mt-1">Online Check-In</p>
+          </div>
+          <div class="rounded-2xl bg-white/5 px-2 py-2.5">
+            <i class="fa-solid fa-campground text-[#F7BA1E] text-sm"></i>
+            <p class="text-[11px] font-bold mt-1">Live Pitch Status</p>
+          </div>
+          <div class="rounded-2xl bg-white/5 px-2 py-2.5">
+            <i class="fa-solid fa-fire-flame-curved text-[#F7BA1E] text-sm"></i>
+            <p class="text-[11px] font-bold mt-1">1-Tap Upgrades</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="text-center text-xs text-stone-500 space-y-1">
+        <p>Can’t find your confirmation email or reference?</p>
+        <a
+          href={whatsappHref}
+          target="_blank"
+          rel="noopener"
+          class="inline-flex items-center gap-1.5 font-display font-extrabold uppercase tracking-wider text-[#4F571A] hover:underline"
+        >
+          <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp Our Falkirk Crew
+        </a>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<script is:inline>
+  (() => {
+    const form = document.getElementById('trip-lookup-form');
+    const errorEl = document.getElementById('lookup-error');
+    const submitBtn = document.getElementById('lookup-submit');
+    if (!form) return;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (errorEl) errorEl.classList.add('hidden');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Finding your stay…';
+      }
+      const fd = new FormData(form);
+      try {
+        const res = await fetch('/api/trip/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bookingRef: fd.get('bookingRef'),
+            email: fd.get('email'),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.url) {
+          if (errorEl) {
+            errorEl.textContent = data.error || 'Could not find that booking.';
+            errorEl.classList.remove('hidden');
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Open My Trip Control Deck →';
+          }
+          return;
+        }
+        window.location.href = data.url;
+      } catch {
+        if (errorEl) {
+          errorEl.textContent = 'Connection error — please try again.';
+          errorEl.classList.remove('hidden');
+        }
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Open My Trip Control Deck →';
+        }
+      }
+    });
+  })();
+</script>

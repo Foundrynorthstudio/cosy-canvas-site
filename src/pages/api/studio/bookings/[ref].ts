@@ -23,9 +23,17 @@ export const PUT: APIRoute = async ({ params, request }) => {
     'beddingTier',
     'fulfillment',
     'balanceDueDate',
+    'dietaryNotes',
+    'crewNote',
+    'pitchPhotoUrl',
   ] as const;
   for (const key of textKeys) {
     if (key in data) patch[key] = String(data[key] ?? '');
+  }
+  const VALID_STAGES = new Set(['confirmed', 'checkin_done', 'packed', 'en_route', 'pitched', 'depot_ready']);
+  if (typeof data.setupStage === 'string' && VALID_STAGES.has(data.setupStage)) {
+    patch.setupStage = data.setupStage as BookingRecord['setupStage'];
+    patch.setupUpdatedAt = new Date().toISOString();
   }
   if ('nights' in data) patch.nights = Number(data.nights) || undefined;
   if ('guests' in data) patch.guests = Number(data.guests) || undefined;

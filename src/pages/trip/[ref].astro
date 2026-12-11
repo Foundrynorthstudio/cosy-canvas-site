@@ -1,0 +1,925 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { deriveBookingStatus, resolveBookingConcierge } from '../../lib/booking';
+import { capturePaidBooking } from '../../lib/booking-capture';
+import { getBookingByRef } from '../../lib/booking-store';
+import {
+  availableTripAddons,
+  checkinCompletionCount,
+  guestPortalToken,
+  isSelfCollectBooking,
+  resolveCampsiteGuide,
+  resolveSetupTracker,
+  verifyGuestPortalToken,
+} from '../../lib/guest-portal';
+import { sessionFromCookies } from '../../lib/studio-access';
+import { getPricingSettings } from '../../lib/pricing-settings';
+import { getWebsiteSettings, whatsappUrl } from '../../lib/website-settings';
+import { getStripeAsync } from '../../lib/stripe-client';
+
+export const prerender = false;
+
+const ref = (Astro.params.ref || '').trim();
+const suppliedToken = Astro.url.searchParams.get('token') || '';
+const addonAddedParam = Astro.url.searchParams.get('addon_added') || '';
+const stripeSessionId = Astro.url.searchParams.get('session_id') || '';
+
+let booking = ref ? await getBookingByRef(ref) : undefined;
+if (!booking) {
+  return Astro.redirect('/my-booking?error=expired');
+}
+
+const studioSession = await sessionFromCookies(Astro.cookies);
+const isStudioPreview = Boolean(studioSession && studioSession.role === 'admin');
+const tokenValid = await verifyGuestPortalToken(booking.bookingRef, booking.customerEmail, suppliedToken);
+
+if (!tokenValid && !isStudioPreview) {
+  return Astro.redirect('/my-booking?error=expired');
+}
+
+// If returning from a Stripe top-up add-on checkout, capture it immediately so UI updates right away
+if (stripeSessionId && addonAddedParam) {
+  try {
+    const stripe = await getStripeAsync();
+    if (stripe) {
+      const checkoutSession = await stripe.checkout.sessions.retrieve(stripeSessionId);
+      if (checkoutSession.payment_status === 'paid') {
+        const updated = await capturePaidBooking(checkoutSession, Astro.url.origin);
+        if (updated) booking = updated;
+      }
+    }
+  } catch (err) {
+    console.error('[Trip Portal] Addon capture check failed', err);
+  }
+}
+
+const [pricing, websiteSettings, activeToken] = await Promise.all([
+  getPricingSettings(),
+  getWebsiteSettings(),
+  tokenValid ? Promise.resolve(suppliedToken) : guestPortalToken(booking.bookingRef, booking.customerEmail),
+]);
+
+const status = deriveBookingStatus(booking);
+const isDiy = isSelfCollectBooking(booking);
+const tracker = resolveSetupTracker(booking);
+const checkinProgress = checkinCompletionCount(booking);
+const concierge = resolveBookingConcierge(booking);
+const guide = resolveCampsiteGuide(booking.campsiteLocation);
+const upgrades = availableTripAddons(booking, pricing);
+
+const waMessage = `Hi Cosy Canvas team! Quick question about booking ${booking.bookingRef} (${booking.campsiteLocation || booking.fulfillment}): `;
+const whatsappHref =
+  whatsappUrl(websiteSettings, waMessage) ||
+  `https://wa.me/447359472606?text=${encodeURIComponent(waMessage)}`;
+
+const w3w = booking.logistics?.pitchW3w?.trim() || guide.defaultW3w || '';
+const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+  booking.logistics?.pitchDetail ? `${booking.campsiteLocation} ${booking.logistics.pitchDetail}` : guide.mapsQuery,
+)}`;
+
+// Days countdown
+const todayMs = new Date(new Date().toISOString().slice(0, 10)).getTime();
+const checkinMs = booking.checkinDate ? new Date(booking.checkinDate).getTime() : NaN;
+const checkoutMs = booking.checkoutDate ? new Date(booking.checkoutDate).getTime() : NaN;
+const daysUntil = Number.isFinite(checkinMs) ? Math.round((checkinMs - todayMs) / 86_400_000) : null;
+const isLiveNow = Number.isFinite(checkinMs) && Number.isFinite(checkoutMs) && todayMs >= checkinMs && todayMs <= checkoutMs;
+
+const countdownLabel = isLiveNow
+  ? 'Your stay is live!'
+  : daysUntil === null
+    ? 'Upcoming Stay'
+    : daysUntil === 0
+      ? 'Arriving Today!'
+      : daysUntil > 0
+        ? `${daysUntil} day${daysUntil === 1 ? '' : 's'} to go`
+        : 'Stay completed';
+
+const fmtDate = (iso: string) => {
+  if (!iso) return 'TBC';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+};
+---
+
+<Layout
+  title={`${booking.campsiteLocation || 'Your Stay'} · ${booking.bookingRef} | Cosy Canvas Co.`}
+  description="Your live Cosy Canvas Trip Control Deck — track campsite setup, complete online check-in, add upgrades, and message our Falkirk crew."
+>
+  <main
+    id="trip-control-deck"
+    data-ref={booking.bookingRef}
+    data-token={activeToken}
+    class="min-h-screen bg-[#FDFBF7] pb-20"
+  >
+    {
+      isStudioPreview && (
+        <div class="bg-[#141613] border-b border-[#F7BA1E]/30 text-[#F7BA1E] px-4 py-2 text-center font-mono text-xs">
+          <i class="fa-solid fa-eye mr-1.5"></i>
+          Studio Staff Preview of Guest Trip Control Deck ({booking.bookingRef}) ·{' '}
+          <a href={`/studio/bookings/${encodeURIComponent(booking.bookingRef)}`} class="underline font-bold">
+            Back to Studio Booking →
+          </a>
+        </div>
+      )
+    }
+
+    <div class="max-w-6xl mx-auto px-4 pt-6 sm:pt-10 space-y-6">
+      {
+        addonAddedParam && (
+          <div class="rounded-2xl bg-[#4F571A] text-white px-5 py-3.5 flex items-center justify-between gap-3 shadow-md">
+            <p class="text-sm font-bold">
+              <i class="fa-solid fa-circle-check text-[#F7BA1E] mr-2"></i>
+              Upgrade confirmed! We’ve added it to your tent’s Falkirk pack list automatically.
+            </p>
+            <span class="font-mono text-xs uppercase bg-white/15 px-2.5 py-1 rounded-full">Paid ✓</span>
+          </div>
+        )
+      }
+
+      <!-- 1. Deep Peat Hero Command Card -->
+      <section class="rounded-[2rem] bg-[#141613] text-white p-6 sm:p-8 shadow-2xl border border-white/10 space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F7BA1E] text-[#141613] font-display font-black text-[11px] uppercase tracking-wider px-3 py-1">
+                <i class="fa-solid fa-compass"></i>
+                {countdownLabel}
+              </span>
+              <span class="rounded-full bg-white/10 px-3 py-1 font-mono text-xs text-stone-200">
+                {booking.bookingRef}
+              </span>
+              <span class="rounded-full bg-white/10 px-3 py-1 font-mono text-[11px] uppercase text-[#c9d872]">
+                {isDiy ? 'DIY Self-Collect · Falkirk' : 'Full Pitch & Set-Up'}
+              </span>
+            </div>
+
+            <h1 class="font-display text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+              {booking.campsiteLocation || 'Scottish Bell Tent Adventure'}
+            </h1>
+            <p class="text-stone-300 text-sm sm:text-base">
+              Welcome, <strong class="text-white">{booking.customerName.split(' ')[0]}</strong> ·{' '}
+              {fmtDate(booking.checkinDate)} → {fmtDate(booking.checkoutDate)} · {booking.tentType} ·{' '}
+              {booking.guests} guest{booking.guests === 1 ? '' : 's'}
+            </p>
+            {
+              (booking.logistics?.pitchDetail || w3w) && (
+                <p class="inline-flex flex-wrap items-center gap-2 text-xs font-mono text-[#F7BA1E] bg-white/6 border border-white/10 rounded-xl px-3 py-1.5">
+                  <i class="fa-solid fa-location-dot"></i>
+                  {booking.logistics?.pitchDetail && <span>{booking.logistics.pitchDetail}</span>}
+                  {w3w && <span class="text-stone-300">{w3w}</span>}
+                </p>
+              )
+            }
+          </div>
+
+          <!-- Stay Payment Summary Chip -->
+          <div class="rounded-2xl bg-white/6 border border-white/10 p-4 min-w-[240px] space-y-2">
+            <div class="flex items-center justify-between text-xs text-stone-400">
+              <span>Stay Total</span>
+              <span class="font-mono text-white font-bold">£{booking.totalRentalPrice.toFixed(0)}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-stone-400">
+              <span>Paid to Date</span>
+              <span class="font-mono text-[#c9d872] font-bold">£{booking.totalPaidToday.toFixed(0)}</span>
+            </div>
+            {
+              booking.remainingBalance > 0 && status !== 'cancelled' ? (
+                <div class="pt-2 border-t border-white/10 space-y-2">
+                  <div class="flex items-center justify-between text-sm">
+                    <span class="font-bold text-[#F7BA1E]">Balance Due</span>
+                    <span class="font-display font-black text-lg text-[#F7BA1E]">£{booking.remainingBalance.toFixed(0)}</span>
+                  </div>
+                  <button
+                    type="button"
+                    id="pay-balance-btn"
+                    class="w-full rounded-full bg-[#F7BA1E] hover:brightness-105 text-[#141613] font-display font-black text-xs uppercase tracking-wider py-2.5 transition"
+                  >
+                    Pay Balance Now →
+                  </button>
+                  {booking.balanceDueDate && (
+                    <p class="font-mono text-[10px] text-stone-400 text-center">
+                      Due by {fmtDate(booking.balanceDueDate)}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div class="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+                  <span class="text-stone-300">Payment Status</span>
+                  <span class="rounded-full bg-[#4F571A] text-white px-2.5 py-0.5 font-mono font-bold uppercase text-[10px]">
+                    Paid in Full ✓
+                  </span>
+                </div>
+              )
+            }
+          </div>
+        </div>
+
+        <!-- 4 Tactile 1-Click Guest Command Buttons -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener"
+            class="rounded-2xl bg-[#F7BA1E] hover:brightness-105 text-[#141613] p-4 flex flex-col justify-between gap-2 transition shadow-md"
+          >
+            <div class="flex items-center justify-between">
+              <i class="fa-solid fa-location-arrow text-lg"></i>
+              <span class="font-mono text-[10px] font-black uppercase bg-[#141613]/15 px-2 py-0.5 rounded-full">Maps</span>
+            </div>
+            <div>
+              <p class="font-display font-black text-sm">Navigate to {isDiy ? 'Falkirk Depot' : 'Pitch'}</p>
+              <p class="text-xs opacity-80 mt-0.5 truncate">{w3w || guide.region}</p>
+            </div>
+          </a>
+
+          <a
+            href="#online-checkin"
+            class="rounded-2xl bg-white/8 hover:bg-white/14 border border-white/12 p-4 flex flex-col justify-between gap-2 transition"
+          >
+            <div class="flex items-center justify-between">
+              <i class="fa-solid fa-clipboard-check text-lg text-[#F7BA1E]"></i>
+              <span
+                id="hero-checkin-badge"
+                class:list={[
+                  'font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-full',
+                  checkinProgress.done === checkinProgress.total
+                    ? 'bg-[#4F571A] text-white'
+                    : 'bg-[#F7BA1E]/20 text-[#F7BA1E]',
+                ]}
+              >
+                {checkinProgress.done}/{checkinProgress.total} Done
+              </span>
+            </div>
+            <div>
+              <p class="font-display font-black text-sm">Online Check-In</p>
+              <p class="text-xs text-stone-400 mt-0.5">Guests, diet, ETA & care</p>
+            </div>
+          </a>
+
+          <button
+            type="button"
+            id="open-guide-modal"
+            class="rounded-2xl bg-white/8 hover:bg-white/14 border border-white/12 p-4 flex flex-col justify-between gap-2 text-left transition"
+          >
+            <div class="flex items-center justify-between w-full">
+              <i class="fa-solid fa-fire-flame-curved text-lg text-[#F7BA1E]"></i>
+              <span class="font-mono text-[10px] uppercase text-stone-300">60s Guide</span>
+            </div>
+            <div>
+              <p class="font-display font-black text-sm">Tent & Stove Briefing</p>
+              <p class="text-xs text-stone-400 mt-0.5">Lighting, zipping & safety</p>
+            </div>
+          </button>
+
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noopener"
+            class="rounded-2xl bg-[#4F571A]/50 hover:bg-[#4F571A]/75 border border-[#4F571A] p-4 flex flex-col justify-between gap-2 transition"
+          >
+            <div class="flex items-center justify-between">
+              <i class="fa-brands fa-whatsapp text-xl text-[#d8e878]"></i>
+              <span class="font-mono text-[10px] font-bold uppercase text-[#d8e878]">Direct Crew</span>
+            </div>
+            <div>
+              <p class="font-display font-black text-sm">WhatsApp Cosy Crew</p>
+              <p class="text-xs text-stone-200/80 mt-0.5">Instant Scottish support</p>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- 2. Live Campsite Setup & Kit Confirmation Tracker (synced from Ops Mission Control) -->
+      <section class="rounded-3xl bg-white border border-[#7D6E23]/15 p-6 shadow-xs space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#7D6E23]">
+              Live Crew Telemetry
+            </p>
+            <h2 class="font-display text-xl sm:text-2xl font-black text-[#141613]">
+              {isDiy ? 'Falkirk Depot Kit Readiness' : 'Campsite Setup Confirmation'}
+            </h2>
+          </div>
+          {
+            booking.setupUpdatedAt && (
+              <span class="font-mono text-[11px] text-stone-400">
+                Updated {new Date(booking.setupUpdatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+              </span>
+            )
+          }
+        </div>
+
+        <div class:list={['grid gap-3', isDiy ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5']}>
+          {
+            tracker.steps.map((step, idx) => (
+              <div
+                class:list={[
+                  'rounded-2xl p-4 border transition',
+                  step.state === 'done'
+                    ? 'bg-[#4F571A]/10 border-[#4F571A]/30'
+                    : step.state === 'active'
+                      ? 'bg-[#141613] text-white border-[#141613] shadow-md'
+                      : 'bg-[#FDFBF7] border-stone-200/80 opacity-75',
+                ]}
+              >
+                <div class="flex items-center justify-between">
+                  <span
+                    class:list={[
+                      'w-6 h-6 rounded-full text-[11px] font-mono font-bold flex items-center justify-center',
+                      step.state === 'done'
+                        ? 'bg-[#4F571A] text-white'
+                        : step.state === 'active'
+                          ? 'bg-[#F7BA1E] text-[#141613]'
+                          : 'bg-stone-200 text-stone-600',
+                    ]}
+                  >
+                    {step.state === 'done' ? '✓' : idx + 1}
+                  </span>
+                  <span
+                    class:list={[
+                      'font-mono text-[9px] font-bold uppercase tracking-wider',
+                      step.state === 'active' ? 'text-[#F7BA1E]' : 'text-stone-400',
+                    ]}
+                  >
+                    {step.state}
+                  </span>
+                </div>
+                <p class:list={['font-display font-black text-sm mt-3', step.state === 'active' ? 'text-white' : 'text-[#141613]']}>
+                  {step.label}
+                </p>
+                <p class:list={['text-xs mt-1 leading-relaxed', step.state === 'active' ? 'text-stone-300' : 'text-stone-500']}>
+                  {step.detail}
+                </p>
+              </div>
+            ))
+          }
+        </div>
+
+        {
+          (booking.crewNote || booking.pitchPhotoUrl) && (
+            <div class="rounded-2xl bg-[#F5F3EC] border border-[#7D6E23]/20 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <p class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#7D6E23]">
+                  <i class="fa-solid fa-walkie-talkie mr-1"></i> Latest Message from Your Pitch Crew
+                </p>
+                <p class="text-sm font-semibold text-[#141613]">
+                  {booking.crewNote || 'Your tent is pitched, dressed, and waiting for you!'}
+                </p>
+              </div>
+              {booking.pitchPhotoUrl && (
+                <a
+                  href={booking.pitchPhotoUrl}
+                  target="_blank"
+                  rel="noopener"
+                  class="shrink-0 inline-flex items-center gap-2 rounded-full bg-[#141613] text-[#F7BA1E] font-display font-extrabold text-xs uppercase tracking-wider px-4 py-2"
+                >
+                  <i class="fa-solid fa-camera"></i> View Pitch Photo ↗
+                </a>
+              )}
+            </div>
+          )
+        }
+      </section>
+
+      <!-- 3. Interactive 2×2 Online Check-In Deck -->
+      <section id="online-checkin" class="rounded-3xl bg-white border border-[#7D6E23]/15 p-6 shadow-xs space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#7D6E23]">
+              2-Minute Pre-Arrival Prep
+            </p>
+            <h2 class="font-display text-xl sm:text-2xl font-black text-[#141613]">
+              Online Check-In
+            </h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="checkin-save-toast" class="font-mono text-xs font-bold text-[#4F571A]"></span>
+            <span
+              id="checkin-counter-pill"
+              class="rounded-full bg-[#F5F3EC] border border-[#7D6E23]/20 px-3.5 py-1.5 font-mono text-xs font-bold text-[#141613]"
+            >
+              {checkinProgress.done} / {checkinProgress.total} Complete
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Tile 1: Guest Roster -->
+          <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-[#141613] text-[#F7BA1E] flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-users"></i>
+                </span>
+                <div>
+                  <h3 class="font-display font-black text-sm text-[#141613]">1. Guest Roster</h3>
+                  <p class="text-[11px] text-stone-500">Booked for {booking.guests} guest{booking.guests === 1 ? '' : 's'}</p>
+                </div>
+              </div>
+              <span class:list={['font-mono text-[10px] font-bold uppercase px-2.5 py-1 rounded-full', booking.checkin?.guestsConfirmed ? 'bg-[#4F571A] text-white' : 'bg-stone-200 text-stone-600']}>
+                {booking.checkin?.guestsConfirmed ? 'Confirmed ✓' : 'Pending'}
+              </span>
+            </div>
+            <input
+              id="ci-guests"
+              type="text"
+              value={(booking.checkin?.guestNames || []).join(', ')}
+              placeholder="First names of everyone staying (e.g. Sarah, Jamie, Isla)"
+              class="w-full rounded-xl bg-white border border-stone-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F7BA1E]"
+            />
+            <button
+              type="button"
+              id="save-guests-btn"
+              class="rounded-full bg-[#141613] hover:bg-[#1E221C] text-[#F7BA1E] font-display font-extrabold text-[11px] uppercase tracking-wider px-4 py-2 transition"
+            >
+              Confirm Guest List ✓
+            </button>
+          </div>
+
+          <!-- Tile 2: Dietary, Allergies & Welcome Treats -->
+          <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-[#141613] text-[#F7BA1E] flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-utensils"></i>
+                </span>
+                <div>
+                  <h3 class="font-display font-black text-sm text-[#141613]">2. Dietary & Treat Notes</h3>
+                  <p class="text-[11px] text-stone-500">Synced directly onto your Falkirk pack list</p>
+                </div>
+              </div>
+              <span class:list={['font-mono text-[10px] font-bold uppercase px-2.5 py-1 rounded-full', booking.checkin?.dietaryConfirmed || booking.dietaryNotes ? 'bg-[#4F571A] text-white' : 'bg-stone-200 text-stone-600']}>
+                {booking.checkin?.dietaryConfirmed || booking.dietaryNotes ? 'Saved ✓' : 'Pending'}
+              </span>
+            </div>
+            <input
+              id="ci-dietary"
+              type="text"
+              value={booking.dietaryNotes || ''}
+              placeholder="Allergies, gluten-free, vegan, nut-free, or 'None'"
+              class="w-full rounded-xl bg-white border border-stone-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#F7BA1E]"
+            />
+            <button
+              type="button"
+              id="save-dietary-btn"
+              class="rounded-full bg-[#141613] hover:bg-[#1E221C] text-[#F7BA1E] font-display font-extrabold text-[11px] uppercase tracking-wider px-4 py-2 transition"
+            >
+              Save to Pack List ✓
+            </button>
+          </div>
+
+          <!-- Tile 3: Arrival ETA & Vehicle Reg -->
+          <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-[#141613] text-[#F7BA1E] flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-car-side"></i>
+                </span>
+                <div>
+                  <h3 class="font-display font-black text-sm text-[#141613]">3. Arrival ETA & Vehicle Reg</h3>
+                  <p class="text-[11px] text-stone-500">Helps campsite barriers & our crew time setup</p>
+                </div>
+              </div>
+              <span class:list={['font-mono text-[10px] font-bold uppercase px-2.5 py-1 rounded-full', booking.checkin?.eta || booking.checkin?.vehicleReg ? 'bg-[#4F571A] text-white' : 'bg-stone-200 text-stone-600']}>
+                {booking.checkin?.eta || booking.checkin?.vehicleReg ? 'Saved ✓' : 'Pending'}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input
+                id="ci-eta"
+                type="text"
+                value={booking.checkin?.eta || ''}
+                placeholder="ETA (e.g. 4:30pm)"
+                class="rounded-xl bg-white border border-stone-200 px-3 py-2.5 text-sm focus:outline-none focus:border-[#F7BA1E]"
+              />
+              <input
+                id="ci-reg"
+                type="text"
+                value={booking.checkin?.vehicleReg || ''}
+                placeholder="Reg (e.g. SK24 COS)"
+                class="rounded-xl bg-white border border-stone-200 px-3 py-2.5 font-mono text-sm uppercase focus:outline-none focus:border-[#F7BA1E]"
+              />
+            </div>
+            <button
+              type="button"
+              id="save-eta-btn"
+              class="rounded-full bg-[#141613] hover:bg-[#1E221C] text-[#F7BA1E] font-display font-extrabold text-[11px] uppercase tracking-wider px-4 py-2 transition"
+            >
+              Save Arrival Details ✓
+            </button>
+          </div>
+
+          <!-- Tile 4: Kit Care & £200 Damage Hold Sign-Off -->
+          <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-[#141613] text-[#F7BA1E] flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-file-signature"></i>
+                </span>
+                <div>
+                  <h3 class="font-display font-black text-sm text-[#141613]">4. Kit Care & Damage Sign-Off</h3>
+                  <p class="text-[11px] text-stone-500">No shoes/naked flames inside canvas · £{booking.securityDeposit || 200} refundable hold</p>
+                </div>
+              </div>
+              <span class:list={['font-mono text-[10px] font-bold uppercase px-2.5 py-1 rounded-full', booking.checkin?.termsSignedAt || booking.agreementSigned ? 'bg-[#4F571A] text-white' : 'bg-stone-200 text-stone-600']}>
+                {booking.checkin?.termsSignedAt || booking.agreementSigned ? 'Signed ✓' : 'Action Needed'}
+              </span>
+            </div>
+            <p class="text-xs text-stone-600 leading-relaxed">
+              I confirm our group will keep canvas zipped in rain, use only the supplied stove safely, and leave the tent tidy at check-out.
+            </p>
+            {
+              booking.checkin?.termsSignedAt || booking.agreementSigned ? (
+                <p class="font-mono text-xs font-bold text-[#4F571A]">
+                  <i class="fa-solid fa-shield-check mr-1"></i>
+                  Signed digitally {booking.checkin?.termsSignedAt ? new Date(booking.checkin.termsSignedAt).toLocaleDateString('en-GB') : '✓'}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  id="sign-terms-btn"
+                  class="rounded-full bg-[#F7BA1E] hover:brightness-105 text-[#141613] font-display font-black text-[11px] uppercase tracking-wider px-4 py-2.5 transition"
+                >
+                  Accept & Sign Kit Care →
+                </button>
+              )
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 1-Tap Stay Upgrades (Add-Ons) + Included Kit -->
+      <section class="space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#7D6E23]">
+              Make It Extra Cosy
+            </p>
+            <h2 class="font-display text-xl sm:text-2xl font-black text-[#141613]">
+              1-Tap Stay Upgrades
+            </h2>
+          </div>
+          {
+            booking.addons.length > 0 && (
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs text-stone-500 mr-1">Already in your tent:</span>
+                {booking.addons.map((a) => (
+                  <span class="rounded-full bg-[#4F571A]/15 text-[#4F571A] px-2.5 py-1 text-[11px] font-bold">
+                    {a.title} ✓
+                  </span>
+                ))}
+              </div>
+            )
+          }
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {
+            upgrades.map((up) => (
+              <article class="rounded-3xl bg-white border border-[#7D6E23]/15 p-5 shadow-xs flex flex-col justify-between gap-4 hover:border-[#F7BA1E] transition">
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="w-10 h-10 rounded-2xl bg-[#F5F3EC] text-[#7D6E23] flex items-center justify-center text-base">
+                      <i class={`fa-solid ${up.icon}`}></i>
+                    </span>
+                    <span class="rounded-full bg-[#F5F3EC] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#7D6E23]">
+                      {up.badge}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 class="font-display font-black text-base text-[#141613]">{up.title}</h3>
+                    <p class="text-xs text-stone-500 mt-1 leading-relaxed">{up.tagline}</p>
+                  </div>
+                </div>
+
+                <div class="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+                  <div>
+                    <p class="font-display font-black text-xl text-[#141613]">+£{up.price}</p>
+                    <p class="font-mono text-[10px] text-stone-400">{up.unitLabel}</p>
+                  </div>
+                  {up.alreadyIncluded ? (
+                    <span class="rounded-full bg-[#4F571A] text-white font-display font-extrabold text-[11px] uppercase tracking-wider px-3.5 py-2">
+                      Included ✓
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-add-upgrade={up.id}
+                      class="rounded-full bg-[#F7BA1E] hover:brightness-105 text-[#141613] font-display font-black text-[11px] uppercase tracking-wider px-4 py-2 transition"
+                    >
+                      Add to Stay →
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))
+          }
+        </div>
+        <p id="upgrade-error" class="hidden text-xs font-semibold text-red-700"></p>
+      </section>
+
+      <!-- 5. Scottish Online Concierge & Local Field Guide -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Morrisons Grocery Concierge -->
+        <div class="lg:col-span-5 rounded-3xl bg-[#141613] text-white p-6 space-y-4 border border-white/10">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-[#F7BA1E] font-bold">
+                Online Concierge
+              </p>
+              <h2 class="font-display text-xl font-black mt-0.5">Morrisons Grocery Drop</h2>
+            </div>
+            <span
+              class:list={[
+                'rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase',
+                concierge.paid
+                  ? 'bg-[#4F571A] text-white'
+                  : concierge.requested
+                    ? 'bg-[#F7BA1E]/20 text-[#F7BA1E]'
+                    : 'bg-white/10 text-stone-300',
+              ]}
+            >
+              {concierge.paid ? `Paid £${concierge.amountCharged}` : concierge.requested ? 'Requested' : 'Optional'}
+            </span>
+          </div>
+
+          <p class="text-xs text-stone-300 leading-relaxed">
+            Want chilled Scottish beers, BBQ supplies, oat milk, or breakfast rolls waiting in your tent’s coolbox on arrival? Drop your shopping list below and our team will confirm pricing & a quick pay link.
+          </p>
+
+          <textarea
+            id="ci-concierge-notes"
+            rows="4"
+            placeholder="e.g. 6x Irn Bru, Scottish bacon & tattie scones, sourdough loaf, marshmallows, oat milk, 2x prosecco…"
+            class="w-full rounded-2xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-stone-400 focus:outline-none focus:border-[#F7BA1E]"
+          >{concierge.orderNotes}</textarea>
+
+          <div class="flex items-center justify-between gap-2">
+            <span id="concierge-toast" class="font-mono text-xs text-[#F7BA1E]"></span>
+            <button
+              type="button"
+              id="save-concierge-btn"
+              class="rounded-full bg-[#F7BA1E] hover:brightness-105 text-[#141613] font-display font-black text-xs uppercase tracking-wider px-5 py-2.5 transition"
+            >
+              Save Shopping List →
+            </button>
+          </div>
+        </div>
+
+        <!-- Campsite-Specific Highland Field Guide -->
+        <div class="lg:col-span-7 rounded-3xl bg-white border border-[#7D6E23]/15 p-6 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#7D6E23]">
+                Local Field Guide · {guide.region}
+              </p>
+              <h2 class="font-display text-xl font-black text-[#141613]">{guide.name}</h2>
+            </div>
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener"
+              class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F3EC] px-3.5 py-1.5 font-display font-extrabold text-[11px] uppercase tracking-wider text-[#141613] hover:bg-[#F7BA1E]/30 transition"
+            >
+              <i class="fa-solid fa-map-pin text-[#7D6E23]"></i> Open Pin ↗
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200/80 p-4">
+              <p class="font-mono text-[10px] font-bold uppercase text-[#7D6E23]">Arrival Tip</p>
+              <p class="text-xs text-stone-700 mt-1 leading-relaxed">{guide.arrivalTip}</p>
+            </div>
+            <div class="rounded-2xl bg-[#FDFBF7] border border-stone-200/80 p-4">
+              <p class="font-mono text-[10px] font-bold uppercase text-[#7D6E23]">Weather & Packing</p>
+              <p class="text-xs text-stone-700 mt-1 leading-relaxed">{guide.weatherHint}</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-[#F5F3EC] p-4 space-y-2">
+            <p class="font-mono text-[10px] font-bold uppercase text-[#7D6E23]">Crew’s Top Nearby Picks</p>
+            <ul class="space-y-1.5 text-xs text-[#141613]">
+              {guide.localPicks.map((pick) => (
+                <li class="flex items-start gap-2">
+                  <i class="fa-solid fa-star text-[#F7BA1E] text-[10px] mt-1"></i>
+                  <span>{pick}</span>
+                </li>
+              ))}
+            </ul>
+            <p class="text-[11px] text-stone-500 pt-1 border-t border-[#7D6E23]/15">
+              <strong>Nearest Supplies:</strong> {guide.nearestSupplies}
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 60s Tent & Stove Briefing Modal -->
+    <div
+      id="guide-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-[#141613]/70 backdrop-blur-xs px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="60 second tent and stove guide"
+    >
+      <div class="w-full max-w-lg rounded-3xl bg-[#FDFBF7] border border-[#7D6E23]/20 shadow-2xl overflow-hidden">
+        <div class="bg-[#141613] text-white px-6 py-4 flex items-center justify-between">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-[#F7BA1E]">60-Second Briefing</p>
+            <h3 class="font-display font-black text-lg">Tent & Wood Stove Essentials</h3>
+          </div>
+          <button type="button" id="close-guide-modal" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="p-6 space-y-3 text-sm text-stone-700">
+          <div class="rounded-2xl bg-white border border-stone-200 p-3.5">
+            <p class="font-display font-black text-[#141613]">1. Canvas & Rain Care</p>
+            <p class="text-xs mt-1">Cotton canvas swells when wet to become 100% waterproof. Keep bags & bedding 10cm clear of the walls in heavy Scottish rain so moisture never wicks inside.</p>
+          </div>
+          <div class="rounded-2xl bg-white border border-stone-200 p-3.5">
+            <p class="font-display font-black text-[#141613]">2. Lighting the Frontier Wood Burner</p>
+            <p class="text-xs mt-1">Open the flue damper fully, light a natural firelighter with dry kindling, close the door once roaring, and crack one canvas air vent for crisp airflow. Always keep the fireguard in place.</p>
+          </div>
+          <div class="rounded-2xl bg-white border border-stone-200 p-3.5">
+            <p class="font-display font-black text-[#141613]">3. Morning Check-Out</p>
+            <p class="text-xs mt-1">Pop all rubbish in the campsite bins, zip the tent doors shut, and drop us a quick WhatsApp when you head off — our crew handles the pack-down!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<script is:inline>
+  (() => {
+    const root = document.getElementById('trip-control-deck');
+    if (!root) return;
+    const ref = root.getAttribute('data-ref');
+    const token = root.getAttribute('data-token');
+
+    const toast = document.getElementById('checkin-save-toast');
+    const counterPill = document.getElementById('checkin-counter-pill');
+    const heroBadge = document.getElementById('hero-checkin-badge');
+    const conciergeToast = document.getElementById('concierge-toast');
+    const upgradeError = document.getElementById('upgrade-error');
+
+    async function saveCheckin(payload, reload = false) {
+      if (toast) toast.textContent = 'Saving…';
+      try {
+        const res = await fetch('/api/trip/' + encodeURIComponent(ref) + '/checkin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, ...payload }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (toast) toast.textContent = data.error || 'Could not save';
+          return null;
+        }
+        if (toast) toast.textContent = 'Saved ✓';
+        if (data.checkinProgress) {
+          const p = data.checkinProgress;
+          if (counterPill) counterPill.textContent = p.done + ' / ' + p.total + ' Complete';
+          if (heroBadge) heroBadge.textContent = p.done + '/' + p.total + ' Done';
+        }
+        if (reload) setTimeout(() => window.location.reload(), 350);
+        return data;
+      } catch {
+        if (toast) toast.textContent = 'Offline';
+        return null;
+      }
+    }
+
+    const saveGuestsBtn = document.getElementById('save-guests-btn');
+    if (saveGuestsBtn) {
+      saveGuestsBtn.addEventListener('click', () => {
+        const input = document.getElementById('ci-guests');
+        const names = (input ? input.value : '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        saveCheckin({ guestNames: names, guestsConfirmed: true }, true);
+      });
+    }
+
+    const saveDietaryBtn = document.getElementById('save-dietary-btn');
+    if (saveDietaryBtn) {
+      saveDietaryBtn.addEventListener('click', () => {
+        const input = document.getElementById('ci-dietary');
+        saveCheckin({ dietaryNotes: input ? input.value : '', dietaryConfirmed: true }, true);
+      });
+    }
+
+    const saveEtaBtn = document.getElementById('save-eta-btn');
+    if (saveEtaBtn) {
+      saveEtaBtn.addEventListener('click', () => {
+        const eta = document.getElementById('ci-eta');
+        const reg = document.getElementById('ci-reg');
+        saveCheckin({ eta: eta ? eta.value : '', vehicleReg: reg ? reg.value : '' }, true);
+      });
+    }
+
+    const signTermsBtn = document.getElementById('sign-terms-btn');
+    if (signTermsBtn) {
+      signTermsBtn.addEventListener('click', () => {
+        saveCheckin({ signTerms: true }, true);
+      });
+    }
+
+    const saveConciergeBtn = document.getElementById('save-concierge-btn');
+    if (saveConciergeBtn) {
+      saveConciergeBtn.addEventListener('click', async () => {
+        const notes = document.getElementById('ci-concierge-notes');
+        if (conciergeToast) conciergeToast.textContent = 'Saving…';
+        const data = await saveCheckin({ conciergeOrderNotes: notes ? notes.value : '' }, false);
+        if (conciergeToast) conciergeToast.textContent = data ? 'Shopping list sent to crew ✓' : 'Could not save';
+      });
+    }
+
+    // 1-Tap Stay Upgrades -> Stripe Checkout
+    document.querySelectorAll('[data-add-upgrade]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const addonId = btn.getAttribute('data-add-upgrade');
+        if (upgradeError) upgradeError.classList.add('hidden');
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Opening…';
+        try {
+          const res = await fetch('/api/trip/' + encodeURIComponent(ref) + '/addon-checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, addonId }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.url) {
+            if (upgradeError) {
+              upgradeError.textContent = data.error || 'Unable to start checkout right now.';
+              upgradeError.classList.remove('hidden');
+            }
+            btn.disabled = false;
+            btn.textContent = orig;
+            return;
+          }
+          window.location.href = data.url;
+        } catch {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      });
+    });
+
+    // Pay Remaining Balance -> existing /api/create-balance-checkout
+    const payBalanceBtn = document.getElementById('pay-balance-btn');
+    if (payBalanceBtn) {
+      payBalanceBtn.addEventListener('click', async () => {
+        payBalanceBtn.disabled = true;
+        payBalanceBtn.textContent = 'Opening Stripe…';
+        try {
+          const res = await fetch('/api/create-balance-checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bookingRef: ref }),
+          });
+          const data = await res.json();
+          if (res.ok && data.url) {
+            window.location.href = data.url;
+            return;
+          }
+          payBalanceBtn.disabled = false;
+          payBalanceBtn.textContent = data.error || 'Retry Balance Payment';
+        } catch {
+          payBalanceBtn.disabled = false;
+          payBalanceBtn.textContent = 'Pay Balance Now →';
+        }
+      });
+    }
+
+    // 60s Guide Modal
+    const guideModal = document.getElementById('guide-modal');
+    const openGuide = document.getElementById('open-guide-modal');
+    const closeGuide = document.getElementById('close-guide-modal');
+    if (openGuide && guideModal) {
+      openGuide.addEventListener('click', () => {
+        guideModal.classList.remove('hidden');
+        guideModal.classList.add('flex');
+      });
+    }
+    if (closeGuide && guideModal) {
+      closeGuide.addEventListener('click', () => {
+        guideModal.classList.add('hidden');
+        guideModal.classList.remove('flex');
+      });
+    }
+    if (guideModal) {
+      guideModal.addEventListener('click', (e) => {
+        if (e.target === guideModal) {
+          guideModal.classList.add('hidden');
+          guideModal.classList.remove('flex');
+        }
+      });
+    }
+  })();
+</script>

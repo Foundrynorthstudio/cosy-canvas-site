@@ -1,10 +1,12 @@
 ---
 import OpsShell from '../../../components/OpsShell.astro';
+import { deriveBookingStatus, type BookingSetupStage } from '../../../lib/booking';
 import { getAllBookings } from '../../../lib/booking-store';
-import { assetAlerts } from '../../../lib/ops-assets';
+import { countNewFeatureRequests, getFeatureRequests } from '../../../lib/feature-request-store';
+import { guestPortalPath, isSelfCollectBooking, resolveSetupTracker } from '../../../lib/guest-portal';
+import { assetAlerts, assetDisplayName, derivedSkuCounts } from '../../../lib/ops-assets';
 import {
   addDays,
-  daysBetween,
   formatDate,
   formatGbp,
   isTaskOverdue,
@@ -20,9 +22,17 @@ import {
   vanLoad,
 } from '../../../lib/ops-metrics';
 import { getOpsStore } from '../../../lib/ops-store';
-import { JOB_STAGES, JOB_TYPES, labelFor, OPS_OWNERS, SITE_VISIT_STATUSES } from '../../../lib/ops-types';
+import { JOB_STAGES, JOB_TYPES, labelFor } from '../../../lib/ops-types';
 
-const [store, bookings] = await Promise.all([getOpsStore(), getAllBookings()]);
+export const prerender = false;
+
+const [store, bookings, newRequestsCount, allRequests] = await Promise.all([
+  getOpsStore(),
+  getAllBookings(),
+  countNewFeatureRequests(),
+  getFeatureRequests(),
+]);
+
 const today = todayIso();
 const kpis = opsKpis(store, bookings);
 const kitAlerts = assetAlerts(store);
@@ -43,269 +53,721 @@ const overdueTasks = store.tasks
   .map((task) => ({ task, due: taskDueDate(task, jobById.get(task.jobId)) }))
   .sort((a, b) => a.due.localeCompare(b.due));
 
-const unpaid = unpaidPayments(store).slice(0, 8);
-const visits = store.siteVisits
-  .filter((visit) => visit.status !== 'plan_sent')
-  .sort((a, b) => (a.visitDate || '9999').localeCompare(b.visitDate || '9999'))
-  .slice(0, 5);
-const horizon = addDays(today, 120);
-const setups = cards
-  .filter(({ job }) => (job.stage === 'confirmed' || job.stage === 'agreement_sent') && (job.setupDate || job.arrivalDate))
-  .filter(({ job }) => {
-    const start = job.setupDate || job.arrivalDate;
-    return start >= today && start <= horizon;
+const unpaid = unpaidPayments(store).slice(0, 5);
+
+// Active & upcoming customer bookings for Field Mission Dispatch Cards
+const windowStart = addDays(today, -2);
+const activeBookingsRaw = bookings
+  .filter((b) => {
+    const st = deriveBookingStatus(b);
+    if (st === 'cancelled' || st === 'refunded') return false;
+    return !b.checkoutDate || b.checkoutDate >= windowStart;
   })
+  .sort((a, b) => (a.checkinDate || '9999').localeCompare(b.checkinDate || '9999'))
   .slice(0, 6);
 
-const tiles = [
-  { label: 'Live jobs', value: String(kpis.liveJobs), hint: 'Enquiry to confirmed' },
-  { label: 'Pipeline', value: formatGbp(kpis.pipelineValue), hint: 'All live jobs' },
-  { label: 'Net of commission', value: formatGbp(kpis.netOfCommission), hint: 'After organiser cuts' },
-  { label: 'Still to collect', value: formatGbp(kpis.stillToCollect), hint: 'Quotes minus paid' },
-  { label: 'Tents in play', value: String(kpis.tentsInPlay), hint: 'Quoted or estimated' },
-  {
-    label: 'Overdue',
-    value: formatGbp(kpis.overdueAmount),
-    hint: `${kpis.overdueCount} payment${kpis.overdueCount === 1 ? '' : 's'} · ${overdueTasks.length} task${overdueTasks.length === 1 ? '' : 's'}`,
-    alert: kpis.overdueCount > 0 || overdueTasks.length > 0,
-  },
-];
+const activeMissions = await Promise.all(
+  activeBookingsRaw.map(async (b) => ({
+    booking: b,
+    isDiy: isSelfCollectBooking(b),
+    tracker: resolveSetupTracker(b),
+    portalUrl: await guestPortalPath(b),
+  })),
+);
+
+// Falkirk Drying & Prep Queue (assets currently drying / cleaning / repair)
+const prepQueue = store.assets
+  .filter((a) => a.status === 'drying' || a.status === 'cleaning' || a.status === 'repair' || a.status === 'quarantine')
+  .slice(0, 6)
+  .map((a) => ({
+    asset: a,
+    name: assetDisplayName(a, store),
+  }));
+
+// Live Fleet Utilization Gauges derived from Ops inventory + serialized assets
+const fleetGauges = store.inventory.slice(0, 5).map((item) => {
+  const counts = derivedSkuCounts(store, item);
+  const total = Math.max(1, counts.total || item.qtyTotal || 1);
+  const ready = counts.ready ?? Math.max(0, total - (counts.out || 0));
+  const out = counts.out || 0;
+  const pctReady = Math.min(100, Math.round((ready / total) * 100));
+  return {
+    id: item.id,
+    name: item.name,
+    ready,
+    out,
+    total,
+    pctReady,
+  };
+});
+
+// Booking balances still due
+const bookingBalancesDue = bookings
+  .filter((b) => deriveBookingStatus(b) === 'balance_due' && b.remainingBalance > 0)
+  .sort((a, b) => (a.balanceDueDate || '9999').localeCompare(b.balanceDueDate || '9999'));
+const totalBookingBalancesDue = bookingBalancesDue.reduce((sum, b) => sum + b.remainingBalance, 0);
+
+const openDevRequests = allRequests.filter((r) => r.status !== 'done' && r.status !== 'declined').slice(0, 3);
 ---
 
-<OpsShell title="Dashboard" tab="dashboard" heading="Ops dashboard" intro="Every job from first enquiry to close-out. Drag a card to change its stage." wide>
-  <a slot="actions" href="/studio/ops/jobs#new-job" class="ops-btn"><i class="fa-solid fa-plus"></i> New job</a>
+<OpsShell
+  title="Operations Command Deck"
+  tab="dashboard"
+  eyebrow="Cosy Ops · Mission Control"
+  heading="Operations Command Deck"
+  intro="Live field dispatch, Falkirk depot drying queue, fleet gauges, and cash pulse — with every customer Trip Control Deck synced in real time."
+  wide
+>
+  <a slot="actions" href="/studio/ops/jobs#new-job" class="ops-btn">
+    <i class="fa-solid fa-plus"></i> New Job
+  </a>
+  <a slot="actions" href="/studio/ops/scan" class="ops-btn-ghost">
+    <i class="fa-solid fa-qrcode"></i> Scan Kit QR
+  </a>
 
-  <section class="ops-rise-2 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-    {
-      tiles.map((tile) => (
-        <div class:list={['studio-tile rounded-2xl p-4', tile.alert && 'border-red-200 bg-red-50/70']}>
-          <p class="text-[10px] uppercase tracking-widest font-bold text-stone-500">{tile.label}</p>
-          <p class:list={['font-display text-2xl font-black mt-1 tabular-nums', tile.alert ? 'text-red-700' : 'text-[#111111]']}>{tile.value}</p>
-          <p class="text-[11px] text-stone-500 mt-0.5">{tile.hint}</p>
+  <!-- 1. Deep Peat 6-Button Tactical Command Deck -->
+  <section class="ops-rise rounded-3xl bg-[#141613] text-white p-5 sm:p-6 shadow-xl border border-white/10 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#4F571A] ring-4 ring-[#4F571A]/30"></span>
+        <span class="font-mono text-xs uppercase tracking-[0.22em] text-[#F7BA1E] font-bold">
+          Falkirk Basecamp · Live Telemetry · {formatDate(today)}
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-stone-300">
+        <span class="rounded-full bg-white/8 px-3 py-1">{activeMissions.length} Active Stays</span>
+        <span class="rounded-full bg-white/8 px-3 py-1">{prepQueue.length} In Drying / Prep</span>
+        <span class="rounded-full bg-white/8 px-3 py-1">{kitAlerts.length} Kit Alerts</span>
+      </div>
+    </div>
+
+    <!-- 6 Tactile Command Buttons -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
+      <a
+        href="/studio/ops/scan"
+        class="rounded-2xl bg-[#F7BA1E] hover:brightness-105 text-[#141613] p-3.5 flex flex-col justify-between gap-2 transition shadow-sm"
+      >
+        <div class="flex items-center justify-between">
+          <i class="fa-solid fa-qrcode text-base"></i>
+          <span class="font-mono text-[9px] font-black uppercase bg-[#141613]/15 px-2 py-0.5 rounded-full">Depot</span>
         </div>
-      ))
-    }
+        <div>
+          <p class="font-display font-black text-xs uppercase tracking-wider">Scan Kit QR</p>
+          <p class="text-[11px] opacity-80 mt-0.5">Check kit out or in</p>
+        </div>
+      </a>
+
+      <a
+        href="#field-missions"
+        class="rounded-2xl bg-white/8 hover:bg-white/14 border border-white/10 p-3.5 flex flex-col justify-between gap-2 transition"
+      >
+        <div class="flex items-center justify-between">
+          <i class="fa-solid fa-campground text-base text-[#F7BA1E]"></i>
+          <span class="font-mono text-[9px] font-bold uppercase text-stone-300">{activeMissions.length} live</span>
+        </div>
+        <div>
+          <p class="font-display font-extrabold text-xs uppercase tracking-wider">Confirm Pitch</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">Updates guest portal</p>
+        </div>
+      </a>
+
+      <a
+        href="/studio/logistics"
+        class="rounded-2xl bg-white/8 hover:bg-white/14 border border-white/10 p-3.5 flex flex-col justify-between gap-2 transition"
+      >
+        <div class="flex items-center justify-between">
+          <i class="fa-solid fa-route text-base text-[#F7BA1E]"></i>
+          <span class="font-mono text-[9px] font-bold uppercase text-stone-300">Vans</span>
+        </div>
+        <div>
+          <p class="font-display font-extrabold text-xs uppercase tracking-wider">Build Van Loop</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">Pack sheets & routes</p>
+        </div>
+      </a>
+
+      <a
+        href="/studio/ops/queue"
+        class="rounded-2xl bg-white/8 hover:bg-white/14 border border-white/10 p-3.5 flex flex-col justify-between gap-2 transition"
+      >
+        <div class="flex items-center justify-between">
+          <i class="fa-solid fa-wind text-base text-sky-300"></i>
+          <span class="font-mono text-[9px] font-bold uppercase text-stone-300">{prepQueue.length} queued</span>
+        </div>
+        <div>
+          <p class="font-display font-extrabold text-xs uppercase tracking-wider">Drying & Prep</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">Wet canvas & checks</p>
+        </div>
+      </a>
+
+      <a
+        href="/studio/ops/payments"
+        class="rounded-2xl bg-white/8 hover:bg-white/14 border border-white/10 p-3.5 flex flex-col justify-between gap-2 transition"
+      >
+        <div class="flex items-center justify-between">
+          <i class="fa-solid fa-sterling-sign text-base text-emerald-300"></i>
+          <span class="font-mono text-[9px] font-bold uppercase text-stone-300">{formatGbp(kpis.stillToCollect + totalBookingBalancesDue)}</span>
+        </div>
+        <div>
+          <p class="font-display font-extrabold text-xs uppercase tracking-wider">Chase Balances</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">Stripe links & invoices</p>
+        </div>
+      </a>
+
+      <button
+        type="button"
+        data-open-dev-modal
+        class="rounded-2xl bg-[#4F571A]/40 hover:bg-[#4F571A]/60 border border-[#4F571A] p-3.5 flex flex-col justify-between gap-2 text-left transition"
+      >
+        <div class="flex items-center justify-between w-full">
+          <i class="fa-solid fa-terminal text-base text-[#d8e878]"></i>
+          <span class="font-mono text-[9px] font-bold uppercase text-[#d8e878]">{newRequestsCount} new</span>
+        </div>
+        <div>
+          <p class="font-display font-extrabold text-xs uppercase tracking-wider">Send Dev Request</p>
+          <p class="text-[11px] text-stone-200/80 mt-0.5">Feeds Dev Console</p>
+        </div>
+      </button>
+    </div>
+
+    <!-- Compact 6-Stat Telemetry Bar -->
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 pt-1">
+      <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
+        <p class="font-mono text-[10px] uppercase tracking-wider text-stone-400">Live Ops Jobs</p>
+        <p class="font-display text-2xl font-black mt-0.5 tabular-nums">{kpis.liveJobs}</p>
+      </div>
+      <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
+        <p class="font-mono text-[10px] uppercase tracking-wider text-stone-400">Job Pipeline</p>
+        <p class="font-display text-2xl font-black mt-0.5 tabular-nums">{formatGbp(kpis.pipelineValue)}</p>
+      </div>
+      <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
+        <p class="font-mono text-[10px] uppercase tracking-wider text-stone-400">Net of Comm.</p>
+        <p class="font-display text-2xl font-black mt-0.5 tabular-nums">{formatGbp(kpis.netOfCommission)}</p>
+      </div>
+      <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
+        <p class="font-mono text-[10px] uppercase tracking-wider text-stone-400">Still to Collect</p>
+        <p class="font-display text-2xl font-black mt-0.5 tabular-nums text-[#F7BA1E]">{formatGbp(kpis.stillToCollect + totalBookingBalancesDue)}</p>
+      </div>
+      <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
+        <p class="font-mono text-[10px] uppercase tracking-wider text-stone-400">Tents in Play</p>
+        <p class="font-display text-2xl font-black mt-0.5 tabular-nums">{kpis.tentsInPlay}</p>
+      </div>
+      <div
+        class:list={[
+          'rounded-2xl border px-4 py-3',
+          kpis.overdueCount > 0 || overdueTasks.length > 0
+            ? 'bg-red-500/20 border-red-400/40'
+            : 'bg-white/5 border-white/10',
+        ]}
+      >
+        <p class="font-mono text-[10px] uppercase tracking-wider text-stone-300">Overdue Alerts</p>
+        <p class="font-display text-2xl font-black mt-0.5 tabular-nums">
+          {kpis.overdueCount + overdueTasks.length}
+        </p>
+      </div>
+    </div>
   </section>
 
-  <div class="grid grid-cols-1 gap-6 items-start">
-    <section class="ops-rise-3 min-w-0">
-      <div class="relative overflow-x-auto pb-3 -mx-1 px-1">
-        <div class="grid grid-flow-col auto-cols-[minmax(12.5rem,1fr)] gap-3">
-          {
-            columns.map((column) => (
-              <div
-                data-kanban-column
-                data-stage={column.id}
-                data-label={column.label}
-                class:list={[
-                  'rounded-3xl p-3 min-h-[24rem] border transition-shadow',
-                  column.id === 'lost' || column.id === 'closed' ? 'bg-stone-100/70 border-stone-200' : 'bg-[#EFE8DA]/70 border-[#7D6E23]/15',
-                ]}
-              >
-                <div class="flex items-center justify-between px-1 pb-3">
-                  <p class="font-display text-xs font-black uppercase tracking-wider text-[#111111]">{column.label}</p>
-                  <span data-kanban-count class="text-[11px] font-mono font-bold text-[#7D6E23]">
-                    {column.cards.length}
-                  </span>
-                </div>
-                <div data-kanban-list class="space-y-2.5">
-                  {column.cards.map(({ job, fin, van, next }) => (
-                    <article
-                      data-kanban-card
-                      data-id={job.id}
-                      draggable="true"
-                      class="rounded-2xl bg-white border border-stone-200 p-3.5 shadow-sm hover:border-[#F7BA1E]/70 transition-colors"
-                    >
-                      <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="block">
-                        <p class="font-display font-black text-sm text-[#111111] leading-snug">{job.title}</p>
-                        <p class="text-[11px] text-stone-500 mt-0.5 truncate">
-                          {clientName(job.clientId)} · {labelFor(JOB_TYPES, job.type)}
-                        </p>
-                      </a>
-                      <p class="text-[11px] text-stone-600 mt-2">
-                        {job.arrivalDate ? formatDate(job.arrivalDate) : 'Dates TBC'}
-                        {fin.daysToGo != null && fin.daysToGo >= 0 && <span class="text-stone-400"> · {fin.daysToGo}d to go</span>}
-                      </p>
-                      <div class="flex items-center justify-between gap-2 mt-2">
-                        <span class="font-display font-black text-sm tabular-nums">{formatGbp(fin.quoteTotal)}</span>
-                        {fin.commissionAmount > 0 && (
-                          <span class="text-[10px] text-stone-500">net {formatGbp(fin.quoteTotal - fin.commissionAmount)}</span>
+  <!-- 2. Mission Control Split Deck: Field Dispatch Cards + Live Depot Widgets -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    <!-- Left 7 cols: Live Field Mission Cards -->
+    <section id="field-missions" class="xl:col-span-7 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7D6E23] font-bold">
+            Live Customer Sync · 1-Click Dispatch
+          </p>
+          <h2 class="font-display text-xl font-black text-[#111111]">Upcoming Field Missions</h2>
+        </div>
+        <a
+          href="/studio/bookings"
+          class="text-xs font-display font-extrabold uppercase tracking-wider text-[#7D6E23] hover:text-[#111111]"
+        >
+          All Bookings ({bookings.length}) →
+        </a>
+      </div>
+
+      {
+        activeMissions.length === 0 ? (
+          <div class="rounded-3xl bg-white border border-stone-200 p-8 text-center space-y-2">
+            <p class="font-display font-black text-base text-[#111111]">No active stays scheduled right now</p>
+            <p class="text-xs text-stone-500">
+              Confirmed bookings appear here automatically with 1-click Packed / En Route / Pitched controls that sync straight to each guest’s Trip Control Deck.
+            </p>
+          </div>
+        ) : (
+          <div class="space-y-3">
+            {activeMissions.map(({ booking, isDiy, tracker, portalUrl }) => {
+              const stageButtons: { id: BookingSetupStage; label: string; icon: string }[] = isDiy
+                ? [
+                    { id: 'packed', label: 'Packed', icon: 'fa-box-open' },
+                    { id: 'depot_ready', label: 'Depot Ready ✓', icon: 'fa-check-double' },
+                  ]
+                : [
+                    { id: 'packed', label: 'Packed', icon: 'fa-box-open' },
+                    { id: 'en_route', label: 'En Route', icon: 'fa-truck-fast' },
+                    { id: 'pitched', label: 'Pitched ✓', icon: 'fa-campground' },
+                  ];
+              return (
+                <article
+                  data-mission-card={booking.bookingRef}
+                  class="rounded-3xl bg-white border border-[#7D6E23]/15 p-5 shadow-xs space-y-4 hover:border-[#F7BA1E]/70 transition"
+                >
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="space-y-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-mono text-xs font-bold text-[#7D6E23]">{booking.bookingRef}</span>
+                        <span class="rounded-full bg-[#F5F3EC] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-stone-700">
+                          {isDiy ? 'DIY Self-Collect' : 'Pitch & Set-Up'}
+                        </span>
+                        {booking.dietaryNotes && (
+                          <span class="rounded-full bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold">
+                            <i class="fa-solid fa-utensils mr-1"></i>Dietary Note
+                          </span>
+                        )}
+                        {booking.remainingBalance > 0 && (
+                          <span class="rounded-full bg-red-50 text-red-700 border border-red-200 px-2.5 py-0.5 font-mono text-[10px] font-bold">
+                            Bal £{booking.remainingBalance}
+                          </span>
                         )}
                       </div>
-                      <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F7BA1E]/15 border border-[#F7BA1E]/30 px-2 py-0.5 text-[10px] text-stone-700">
-                        <i class="fa-solid fa-truck text-[#7D6E23]"></i>
-                        {van.summary}
+                      <h3 class="font-display text-lg font-black text-[#111111]">
+                        {booking.customerName}{' '}
+                        <span class="text-sm font-semibold text-stone-500">
+                          · {booking.campsiteLocation || 'Falkirk Depot'}
+                        </span>
+                      </h3>
+                      <p class="text-xs text-stone-500">
+                        {booking.checkinDate} → {booking.checkoutDate} · {booking.tentType} · {booking.guests} guests
+                        {booking.checkin?.eta ? ` · ETA ${booking.checkin.eta}` : ''}
                       </p>
-                      <p class="text-[11px] text-stone-500 mt-2 line-clamp-2">{next.text}</p>
-                      <label class="sr-only" for={`move-${job.id}`}>Move {job.title}</label>
-                      <select
-                        id={`move-${job.id}`}
-                        data-kanban-move
-                        class="mt-2 w-full rounded-lg border border-stone-200 bg-stone-50 text-[11px] px-2 py-1"
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <a
+                        href={portalUrl}
+                        target="_blank"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F3EC] hover:bg-[#F7BA1E]/25 px-3 py-1.5 text-[11px] font-display font-extrabold uppercase tracking-wider text-[#141613] transition"
+                        title="Open this guest's live Trip Control Deck"
                       >
-                        {JOB_STAGES.map((stage) => (
-                          <option value={stage.id} selected={stage.id === job.stage}>
-                            {stage.label}
-                          </option>
-                        ))}
-                      </select>
-                    </article>
-                  ))}
+                        Guest View <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                      </a>
+                      <a
+                        href={`/studio/bookings/${encodeURIComponent(booking.bookingRef)}`}
+                        class="inline-flex items-center rounded-full border border-stone-200 hover:border-[#141613] px-3 py-1.5 text-[11px] font-bold text-stone-600"
+                      >
+                        Manage
+                      </a>
+                    </div>
+                  </div>
+
+                  <!-- 1-Click Live Stage Buttons -->
+                  <div class="flex flex-wrap items-center gap-2">
+                    {stageButtons.map((btn) => {
+                      const active = tracker.currentStage === btn.id;
+                      return (
+                        <button
+                          type="button"
+                          data-mission-stage={btn.id}
+                          data-ref={booking.bookingRef}
+                          class:list={[
+                            'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[11px] font-display font-extrabold uppercase tracking-wider border transition',
+                            active
+                              ? btn.id === 'pitched' || btn.id === 'depot_ready'
+                                ? 'bg-[#4F571A] border-[#4F571A] text-white'
+                                : 'bg-[#141613] border-[#141613] text-[#F7BA1E]'
+                              : 'bg-[#FDFBF7] border-stone-200 text-stone-600 hover:border-[#F7BA1E] hover:text-[#111111]',
+                          ]}
+                        >
+                          <i class={`fa-solid ${btn.icon} text-[10px]`}></i>
+                          {btn.label}
+                        </button>
+                      );
+                    })}
+                    <span data-mission-feedback={booking.bookingRef} class="font-mono text-[11px] text-[#4F571A] font-bold ml-1"></span>
+                  </div>
+
+                  <!-- Inline Crew Note -> pushes straight to Guest Portal -->
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      data-mission-note-input={booking.bookingRef}
+                      value={booking.crewNote || ''}
+                      placeholder="Pitch update for guest (e.g. Pitched on #14 by the river, fairy lights on!)…"
+                      class="flex-1 rounded-xl bg-[#FDFBF7] border border-stone-200 px-3 py-2 text-xs text-[#111111] focus:outline-none focus:border-[#F7BA1E]"
+                    />
+                    <button
+                      type="button"
+                      data-save-mission-note={booking.bookingRef}
+                      class="rounded-xl bg-[#F5F3EC] hover:bg-[#F7BA1E] text-[#141613] font-display font-extrabold text-[11px] uppercase tracking-wider px-3.5 py-2 transition"
+                    >
+                      Push to Guest
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
+      }
+    </section>
+
+    <!-- Right 5 cols: Drying Queue + Live Fleet Gauges + Cash & Dev Loop -->
+    <aside class="xl:col-span-5 space-y-5">
+      <!-- Falkirk Drying & Prep Queue -->
+      <div class="rounded-3xl bg-white border border-[#7D6E23]/15 p-5 shadow-xs space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7D6E23] font-bold">Falkirk Depot</p>
+            <h3 class="font-display font-black text-base text-[#111111]">Drying & Prep Queue</h3>
+          </div>
+          <a href="/studio/ops/queue" class="text-[11px] font-bold uppercase tracking-wider text-[#7D6E23] hover:text-[#111111]">
+            Full Queue →
+          </a>
+        </div>
+
+        {
+          prepQueue.length === 0 ? (
+            <p class="rounded-2xl bg-[#4F571A]/10 text-[#4F571A] px-4 py-3 text-xs font-bold">
+              <i class="fa-solid fa-circle-check mr-1.5"></i> All canvas dry & checked — zero kit stuck in prep!
+            </p>
+          ) : (
+            <div class="space-y-2">
+              {prepQueue.map(({ asset, name }) => (
+                <div
+                  data-prep-row={asset.id}
+                  class="flex items-center justify-between gap-3 rounded-2xl bg-[#FDFBF7] border border-stone-200/90 px-3.5 py-2.5"
+                >
+                  <div class="min-w-0">
+                    <p class="font-display font-bold text-xs text-[#111111] truncate">
+                      <span class="font-mono text-[#7D6E23] mr-1">{asset.code}</span>
+                      {name}
+                    </p>
+                    <p class="font-mono text-[10px] uppercase text-stone-500 mt-0.5">
+                      {asset.status} {asset.location ? `· ${asset.location}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-mark-asset-ready={asset.id}
+                    class="shrink-0 rounded-full bg-[#4F571A] hover:brightness-110 text-white font-display font-extrabold text-[10px] uppercase tracking-wider px-3 py-1.5 transition"
+                  >
+                    Mark Ready ✓
+                  </button>
                 </div>
-                <p data-kanban-empty class:list={['text-[11px] text-stone-400 text-center py-8', column.cards.length > 0 && 'hidden']}>
-                  Drop a job here
-                </p>
-              </div>
-            ))
+              ))}
+            </div>
+          )
+        }
+      </div>
+
+      <!-- Live Fleet Utilization Gauges -->
+      <div class="rounded-3xl bg-white border border-[#7D6E23]/15 p-5 shadow-xs space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7D6E23] font-bold">Live Stock</p>
+            <h3 class="font-display font-black text-base text-[#111111]">Fleet Readiness Gauges</h3>
+          </div>
+          <a href="/studio/inventory" class="text-[11px] font-bold uppercase tracking-wider text-[#7D6E23] hover:text-[#111111]">
+            All SKUs →
+          </a>
+        </div>
+
+        <div class="space-y-3">
+          {
+            fleetGauges.length === 0 ? (
+              <p class="text-xs text-stone-500">Add inventory SKUs in Stock to see live fleet gauges.</p>
+            ) : (
+              fleetGauges.map((g) => (
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-[#111111] truncate pr-2">{g.name}</span>
+                    <span class="font-mono text-[11px] text-stone-600 shrink-0">
+                      <strong class="text-[#4F571A]">{g.ready}</strong> / {g.total} ready
+                      {g.out > 0 ? ` · ${g.out} out` : ''}
+                    </span>
+                  </div>
+                  <div class="h-2.5 w-full rounded-full bg-[#F5F3EC] overflow-hidden">
+                    <div
+                      class:list={[
+                        'ops-bar h-full rounded-full',
+                        g.pctReady < 35 ? 'bg-red-500' : g.pctReady < 70 ? 'bg-[#F7BA1E]' : 'bg-[#4F571A]',
+                      ]}
+                      style={`width: ${Math.max(6, g.pctReady)}%`}
+                    ></div>
+                  </div>
+                </div>
+              ))
+            )
           }
         </div>
       </div>
-    </section>
 
-    <aside class="ops-rise-3 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <section class="studio-panel rounded-3xl p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-display text-base font-black">Kit alerts</h2>
-          <a href="/studio/ops/queue" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">Queue</a>
+      <!-- Cash & Balances Pulse -->
+      <div class="rounded-3xl bg-white border border-[#7D6E23]/15 p-5 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7D6E23] font-bold">Cash Pulse</p>
+            <h3 class="font-display font-black text-base text-[#111111]">Balances & Unpaid Invoices</h3>
+          </div>
+          <a href="/studio/ops/payments" class="text-[11px] font-bold uppercase tracking-wider text-[#7D6E23]">
+            Payments →
+          </a>
         </div>
+
         {
-          kitAlerts.length === 0 ? (
-            <p class="text-sm text-stone-500">No drying, reproof or missing-kit flags.</p>
+          unpaid.length === 0 && bookingBalancesDue.length === 0 ? (
+            <p class="text-xs text-stone-500">All invoices & stay balances are paid up.</p>
           ) : (
-            <ul class="space-y-2">
-              {kitAlerts.slice(0, 6).map((alert) => (
-                <li class="rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
-                  <a href={alert.href} class="block">
-                    <p class="text-sm font-semibold text-[#111111] leading-snug">{alert.title}</p>
-                    <p class="text-[11px] text-amber-800 mt-0.5">{alert.detail}</p>
-                  </a>
-                </li>
+            <div class="space-y-2">
+              {bookingBalancesDue.slice(0, 3).map((b) => (
+                <a
+                  href={`/studio/bookings/${encodeURIComponent(b.bookingRef)}`}
+                  class="flex items-center justify-between gap-2 rounded-2xl bg-[#FDFBF7] border border-stone-200 px-3.5 py-2.5 hover:border-[#F7BA1E] transition"
+                >
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-[#111111] truncate">{b.customerName} ({b.bookingRef})</p>
+                    <p class="font-mono text-[10px] text-stone-500">Due {b.balanceDueDate || b.checkinDate}</p>
+                  </div>
+                  <span class="font-display font-black text-sm text-[#7D6E23] tabular-nums">£{b.remainingBalance}</span>
+                </a>
               ))}
-              {kitAlerts.length > 6 && <li class="text-[11px] text-stone-500 px-1">+{kitAlerts.length - 6} more</li>}
-            </ul>
-          )
-        }
-      </section>
-
-      <section class="studio-panel rounded-3xl p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-display text-base font-black">Overdue tasks</h2>
-          <a href="/studio/ops/tasks" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">Board</a>
-        </div>
-        {
-          overdueTasks.length === 0 ? (
-            <p class="text-sm text-stone-500">Nothing overdue.</p>
-          ) : (
-            <ul class="space-y-2">
-              {overdueTasks.slice(0, 6).map(({ task, due }) => (
-                <li class="rounded-xl bg-red-50 border border-red-100 px-3 py-2">
-                  <a href={task.jobId ? `/studio/ops/jobs/${encodeURIComponent(task.jobId)}#tasks` : '/studio/ops/tasks'} class="block">
-                    <p class="text-sm font-semibold text-[#111111] leading-snug">{task.title}</p>
-                    <p class="text-[11px] text-red-700 mt-0.5">
-                      {daysBetween(due, today)}d late · {labelFor(OPS_OWNERS, task.owner)}
-                      {task.jobId && <span class="text-stone-500"> · {jobById.get(task.jobId)?.title}</span>}
-                    </p>
-                  </a>
-                </li>
-              ))}
-              {overdueTasks.length > 6 && <li class="text-[11px] text-stone-500 px-1">+{overdueTasks.length - 6} more on the board</li>}
-            </ul>
-          )
-        }
-      </section>
-
-      <section class="studio-panel rounded-3xl p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-display text-base font-black">Money in</h2>
-          <a href="/studio/ops/payments" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">Ledger</a>
-        </div>
-        {
-          unpaid.length === 0 ? (
-            <p class="text-sm text-stone-500">No unpaid invoices.</p>
-          ) : (
-            <ul class="space-y-2">
-              {unpaid.map((payment) => {
+              {unpaid.slice(0, 3).map((payment) => {
                 const status = paymentStatus(payment, today);
+                const job = jobById.get(payment.jobId);
                 return (
-                  <li class="rounded-xl bg-white border border-stone-200 px-3 py-2.5">
-                    <div class="flex items-start justify-between gap-2">
-                      <a href={`/studio/ops/jobs/${encodeURIComponent(payment.jobId)}#payments`} class="min-w-0">
-                        <p class="text-sm font-semibold truncate">
-                          {payment.invoiceNo} · {jobById.get(payment.jobId)?.title || 'Job'}
-                        </p>
-                        <p class="text-[11px] text-stone-500">
-                          {formatGbp(payment.amount)} · due {formatDate(payment.dueDate, false)}
-                        </p>
-                      </a>
-                      <span class={`shrink-0 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full border ${PAYMENT_STATUS_CLASS[status]}`}>
+                  <a
+                    href={`/studio/ops/jobs/${encodeURIComponent(payment.jobId)}`}
+                    class="flex items-center justify-between gap-2 rounded-2xl bg-[#FDFBF7] border border-stone-200 px-3.5 py-2.5 hover:border-[#F7BA1E] transition"
+                  >
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-[#111111] truncate">{job?.title || payment.label}</p>
+                      <span class={`inline-block rounded-full px-2 py-0.5 text-[9px] font-bold uppercase mt-0.5 ${PAYMENT_STATUS_CLASS[status]}`}>
                         {PAYMENT_STATUS_LABEL[status]}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      data-ops-action
-                      data-endpoint={`/api/studio/ops/payments/${encodeURIComponent(payment.id)}/actions`}
-                      data-payload={JSON.stringify({ action: 'mark-paid' })}
-                      data-confirm={`Mark ${payment.invoiceNo} (${formatGbp(payment.amount)}) as paid today?`}
-                      class="mt-2 text-[10px] font-extrabold uppercase tracking-wider text-[#7D6E23] hover:text-[#111111]"
-                    >
-                      Mark paid
-                    </button>
-                  </li>
+                    <span class="font-display font-black text-sm text-[#111111] tabular-nums">{formatGbp(payment.amount)}</span>
+                  </a>
                 );
               })}
-            </ul>
+            </div>
           )
         }
-      </section>
+      </div>
 
-      <section class="studio-panel rounded-3xl p-5">
-        <h2 class="font-display text-base font-black mb-3">Next set-ups</h2>
-        {
-          setups.length === 0 ? (
-            <p class="text-sm text-stone-500">No set-ups in the next 4 months.</p>
-          ) : (
-            <ul class="space-y-2">
-              {setups.map(({ job, van }) => (
-                <li>
-                  <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="block rounded-xl bg-[#FAF7EE] border border-[#7D6E23]/15 px-3 py-2 hover:border-[#F7BA1E]">
-                    <p class="text-sm font-semibold">{job.title}</p>
-                    <p class="text-[11px] text-stone-600 mt-0.5">
-                      <i class="fa-solid fa-truck text-[#7D6E23] mr-1"></i>
-                      {van.summary}
-                    </p>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </section>
-
-      <section class="studio-panel rounded-3xl p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-display text-base font-black">Site visits</h2>
-          <a href="/studio/ops/site-visits" class="text-[11px] font-bold text-[#7D6E23] uppercase tracking-wider">All</a>
+      <!-- Claude MCP + Studio Dev Loop Pulse -->
+      <div class="rounded-3xl bg-[#141613] text-white border border-white/10 p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#F7BA1E] font-bold">Claude MCP ↔ Cursor</p>
+            <h3 class="font-display font-black text-base">Dev Loop Status</h3>
+          </div>
+          <a
+            href="/studio/dev"
+            class="rounded-full bg-[#F7BA1E] text-[#141613] font-display font-black text-[10px] uppercase tracking-wider px-3 py-1"
+          >
+            Open Dev →
+          </a>
         </div>
+
         {
-          visits.length === 0 ? (
-            <p class="text-sm text-stone-500">No visits waiting.</p>
+          openDevRequests.length === 0 ? (
+            <p class="text-xs text-stone-400">No open requests — drop an idea with “Send Dev Request” anytime.</p>
           ) : (
-            <ul class="space-y-2">
-              {visits.map((visit) => (
-                <li>
-                  <a href={`/studio/ops/site-visits/${encodeURIComponent(visit.id)}`} class="block rounded-xl bg-white border border-stone-200 px-3 py-2 hover:border-[#F7BA1E]">
-                    <p class="text-sm font-semibold">{visit.title}</p>
-                    <p class="text-[11px] text-stone-500">
-                      {formatDate(visit.visitDate)} · {labelFor(SITE_VISIT_STATUSES, visit.status)}
-                    </p>
-                  </a>
-                </li>
+            <div class="space-y-2">
+              {openDevRequests.map((req) => (
+                <a
+                  href={`/studio/dev?id=${encodeURIComponent(req.id)}`}
+                  class="block rounded-2xl bg-white/8 hover:bg-white/14 px-3.5 py-2.5 transition"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-[10px] font-bold text-[#F7BA1E]">{req.id}</span>
+                    <span class="font-mono text-[9px] uppercase text-stone-300">{req.status.replace('_', ' ')}</span>
+                  </div>
+                  <p class="text-xs font-bold text-white mt-0.5 truncate">{req.title}</p>
+                </a>
               ))}
-            </ul>
+            </div>
           )
         }
-      </section>
+      </div>
     </aside>
   </div>
+
+  <!-- 3. Full Drag-and-Drop Ops Job Pipeline (preserved below the Command Deck) -->
+  <section class="ops-rise-3 space-y-3 pt-2">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7D6E23] font-bold">
+          Weddings, Festivals & Corporate Villages
+        </p>
+        <h2 class="font-display text-xl font-black text-[#111111]">Job Pipeline Board</h2>
+      </div>
+      <a href="/studio/ops/jobs" class="text-xs font-display font-extrabold uppercase tracking-wider text-[#7D6E23]">
+        All Jobs Table →
+      </a>
+    </div>
+
+    <div class="relative overflow-x-auto pb-3 -mx-1 px-1">
+      <div class="grid grid-flow-col auto-cols-[minmax(12.5rem,1fr)] gap-3">
+        {
+          columns.map((column) => (
+            <div
+              data-kanban-column
+              data-stage={column.id}
+              data-label={column.label}
+              class:list={[
+                'rounded-3xl p-3 min-h-[20rem] border transition-shadow',
+                column.id === 'lost' || column.id === 'closed'
+                  ? 'bg-stone-100/70 border-stone-200'
+                  : 'bg-[#EFE8DA]/70 border-[#7D6E23]/15',
+              ]}
+            >
+              <div class="flex items-center justify-between px-1 pb-3">
+                <p class="font-display text-xs font-black uppercase tracking-wider text-[#111111]">{column.label}</p>
+                <span data-kanban-count class="text-[11px] font-mono font-bold text-[#7D6E23]">
+                  {column.cards.length}
+                </span>
+              </div>
+              <div data-kanban-list class="space-y-2.5">
+                {column.cards.map(({ job, fin, van, next }) => (
+                  <article
+                    data-kanban-card
+                    data-id={job.id}
+                    draggable="true"
+                    class="rounded-2xl bg-white border border-stone-200 p-3.5 shadow-sm hover:border-[#F7BA1E]/70 transition-colors"
+                  >
+                    <a href={`/studio/ops/jobs/${encodeURIComponent(job.id)}`} class="block">
+                      <p class="font-display font-black text-sm text-[#111111] leading-snug">{job.title}</p>
+                      <p class="text-[11px] text-stone-500 mt-0.5 truncate">
+                        {clientName(job.clientId)} · {labelFor(JOB_TYPES, job.type)}
+                      </p>
+                    </a>
+                    <p class="text-[11px] text-stone-600 mt-2">
+                      {job.arrivalDate ? formatDate(job.arrivalDate) : 'Dates TBC'}
+                      {fin.daysToGo != null && fin.daysToGo >= 0 && <span class="text-stone-400"> · {fin.daysToGo}d to go</span>}
+                    </p>
+                    <div class="flex items-center justify-between gap-2 mt-2">
+                      <span class="font-display font-black text-sm tabular-nums">{formatGbp(fin.quoteTotal)}</span>
+                      {fin.commissionAmount > 0 && (
+                        <span class="text-[10px] text-stone-500">net {formatGbp(fin.quoteTotal - fin.commissionAmount)}</span>
+                      )}
+                    </div>
+                    <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F7BA1E]/15 border border-[#F7BA1E]/30 px-2 py-0.5 text-[10px] text-stone-700">
+                      <i class="fa-solid fa-truck text-[#7D6E23]"></i>
+                      {van.summary}
+                    </p>
+                    <p class="text-[11px] text-stone-500 mt-2 line-clamp-2">{next.text}</p>
+                    <label class="sr-only" for={`move-${job.id}`}>Move {job.title}</label>
+                    <select
+                      id={`move-${job.id}`}
+                      data-kanban-move
+                      class="mt-2 w-full rounded-lg border border-stone-200 bg-stone-50 text-[11px] px-2 py-1"
+                    >
+                      {JOB_STAGES.map((stage) => (
+                        <option value={stage.id} selected={stage.id === job.stage}>
+                          {stage.label}
+                        </option>
+                      ))}
+                    </select>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
 </OpsShell>
+
+<script is:inline>
+  (() => {
+    // 1-Click Live Field Mission Stage Updates -> syncs to Customer Trip Control Deck
+    document.querySelectorAll('[data-mission-stage]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ref = btn.getAttribute('data-ref');
+        const stage = btn.getAttribute('data-mission-stage');
+        const feedback = document.querySelector('[data-mission-feedback="' + ref + '"]');
+        if (feedback) feedback.textContent = 'Syncing…';
+        try {
+          const res = await fetch('/api/studio/bookings/' + encodeURIComponent(ref), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ setupStage: stage }),
+          });
+          if (!res.ok) {
+            if (feedback) feedback.textContent = 'Error';
+            return;
+          }
+          if (feedback) feedback.textContent = 'Synced to guest portal ✓';
+          const card = document.querySelector('[data-mission-card="' + ref + '"]');
+          if (card) {
+            card.querySelectorAll('[data-mission-stage]').forEach((sibling) => {
+              const s = sibling.getAttribute('data-mission-stage');
+              const isActive = s === stage;
+              sibling.className =
+                'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[11px] font-display font-extrabold uppercase tracking-wider border transition ' +
+                (isActive
+                  ? s === 'pitched' || s === 'depot_ready'
+                    ? 'bg-[#4F571A] border-[#4F571A] text-white'
+                    : 'bg-[#141613] border-[#141613] text-[#F7BA1E]'
+                  : 'bg-[#FDFBF7] border-stone-200 text-stone-600 hover:border-[#F7BA1E] hover:text-[#111111]');
+            });
+          }
+        } catch {
+          if (feedback) feedback.textContent = 'Offline';
+        }
+      });
+    });
+
+    // Push Crew Note to Customer Trip Control Deck
+    document.querySelectorAll('[data-save-mission-note]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ref = btn.getAttribute('data-save-mission-note');
+        const input = document.querySelector('[data-mission-note-input="' + ref + '"]');
+        const feedback = document.querySelector('[data-mission-feedback="' + ref + '"]');
+        if (!input) return;
+        if (feedback) feedback.textContent = 'Pushing…';
+        try {
+          const res = await fetch('/api/studio/bookings/' + encodeURIComponent(ref), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ crewNote: input.value.trim() }),
+          });
+          if (feedback) feedback.textContent = res.ok ? 'Note live on guest portal ✓' : 'Error';
+        } catch {
+          if (feedback) feedback.textContent = 'Offline';
+        }
+      });
+    });
+
+    // 1-Click Mark Drying/Prep Asset Ready
+    document.querySelectorAll('[data-mark-asset-ready]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const assetId = btn.getAttribute('data-mark-asset-ready');
+        btn.disabled = true;
+        btn.textContent = 'Saving…';
+        try {
+          const res = await fetch('/api/studio/ops/assets/' + encodeURIComponent(assetId), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'ready' }),
+          });
+          if (res.ok) {
+            const row = document.querySelector('[data-prep-row="' + assetId + '"]');
+            if (row) {
+              row.classList.add('opacity-50');
+              btn.textContent = 'Ready ✓';
+            }
+          } else {
+            btn.disabled = false;
+            btn.textContent = 'Retry';
+          }
+        } catch {
+          btn.disabled = false;
+          btn.textContent = 'Retry';
+        }
+      });
+    });
+  })();
+</script>
